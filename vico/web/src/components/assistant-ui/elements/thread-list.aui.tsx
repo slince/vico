@@ -84,15 +84,24 @@ const ThreadListHeader: FC<{
   onCloseSearch,
 }) => {
   const { t } = useTranslation("assistant");
+  // 搜索输入框引用：清空关键字后把焦点还给它，避免焦点落在刚点过的按钮上
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  // 搜索态：header 整条替换为搜索输入框，关闭按钮inlaid 在输入框内部
+  // 搜索态：header 整条替换为搜索输入框，放大镜与关闭按钮都在输入框内部
   if (searchOpen) {
+    const hasQuery = search.trim().length > 0;
     return (
       <div data-slot="aui_thread-list-header" className="flex items-center px-2 py-1">
         {/* 边框/圆角/焦点环统一由容器持有，内部 input 去掉自身边框与内边距，
-            关闭按钮作为容器的最后一个子元素，视觉上是一个完整控件 */}
+            放大镜与按钮作为容器子元素，视觉上是一个完整控件 */}
         <div className="border-input dark:bg-input/30 flex h-7 flex-1 items-center gap-1 rounded-md border px-2.5 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+          <SearchIcon
+            size={13}
+            aria-hidden="true"
+            className="text-muted-foreground/80 shrink-0"
+          />
           <Input
+            ref={inputRef}
             autoFocus
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
@@ -102,9 +111,21 @@ const ThreadListHeader: FC<{
           />
           <button
             type="button"
-            onClick={onCloseSearch}
-            aria-label={t("threadList.closeSearch")}
-            title={t("threadList.closeSearch")}
+            // 有内容时先清空关键字（保持焦点以便继续输入），空的时候才退出搜索
+            onClick={() => {
+              if (hasQuery) {
+                onSearchChange("");
+                inputRef.current?.focus();
+                return;
+              }
+              onCloseSearch();
+            }}
+            aria-label={
+              hasQuery ? t("threadList.clearSearch") : t("threadList.closeSearch")
+            }
+            title={
+              hasQuery ? t("threadList.clearSearch") : t("threadList.closeSearch")
+            }
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 grid size-5 shrink-0 place-items-center rounded-full transition-colors focus-visible:ring-[3px] focus-visible:outline-none"
           >
             <X size={12} />

@@ -41,6 +41,7 @@
     "workspaceView": "Group by workspace",
     "ungrouped": "Ungrouped",
     "closeSearch": "Close search",
+    "clearSearch": "Clear search",
     "newInWorkspace": "New chat in this workspace",
     "groupCount": "{{count}} chats",
     "reorderGroup": "Reorder group"
