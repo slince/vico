@@ -85,29 +85,31 @@ const ThreadListHeader: FC<{
 }) => {
   const { t } = useTranslation("assistant");
 
-  // 搜索态：header 整条替换为搜索输入框 + 关闭按钮
+  // 搜索态：header 整条替换为搜索输入框，关闭按钮inlaid 在输入框内部
   if (searchOpen) {
     return (
-      <div data-slot="aui_thread-list-header" className="flex items-center gap-1 px-2 py-1">
-        <Input
-          autoFocus
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder={t("threadList.search")}
-          aria-label={t("threadList.search")}
-          className="h-7 flex-1 text-sm"
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onCloseSearch}
-          aria-label={t("threadList.closeSearch")}
-          title={t("threadList.closeSearch")}
-          className="size-7 shrink-0"
-        >
-          <X size={14} />
-        </Button>
+      <div data-slot="aui_thread-list-header" className="flex items-center px-2 py-1">
+        {/* 边框/圆角/焦点环统一由容器持有，内部 input 去掉自身边框与内边距，
+            关闭按钮作为容器的最后一个子元素，视觉上是一个完整控件 */}
+        <div className="border-input dark:bg-input/30 flex h-7 flex-1 items-center gap-1 rounded-md border px-2.5 transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+          <Input
+            autoFocus
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder={t("threadList.search")}
+            aria-label={t("threadList.search")}
+            className="h-6 flex-1 border-0 bg-transparent px-0 text-sm shadow-none dark:bg-transparent focus-visible:ring-0"
+          />
+          <button
+            type="button"
+            onClick={onCloseSearch}
+            aria-label={t("threadList.closeSearch")}
+            title={t("threadList.closeSearch")}
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 grid size-5 shrink-0 place-items-center rounded-full transition-colors focus-visible:ring-[3px] focus-visible:outline-none"
+          >
+            <X size={12} />
+          </button>
+        </div>
       </div>
     );
   }
