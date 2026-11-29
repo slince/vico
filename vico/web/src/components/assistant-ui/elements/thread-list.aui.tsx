@@ -36,6 +36,7 @@ import {
   ArchiveRestoreIcon,
   ChevronDown,
   Folder,
+  FolderOpen,
   FolderTree,
   GripVertical,
   List,
@@ -528,12 +529,20 @@ const WorkspaceThreadGroupSection: FC<{
           title={group.workspace}
           className="text-muted-foreground group-hover:text-foreground flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-xs font-medium transition-colors"
         >
-          {/* 默认展示 folder；悬浮切换为折叠方向箭头。两图标重叠在固定宽度网格内，避免切换时 title 位移 */}
+          {/* 展开态用「打开的文件夹」，收起态用「闭合文件夹」；悬浮再切换为折叠方向箭头。
+              各图标重叠在固定宽度网格内，避免切换时 title 位移 */}
           <span className="relative grid size-3.5 shrink-0 place-items-center">
-            <Folder
-              size={13}
-              className="col-start-1 row-start-1 transition-opacity duration-150 group-hover:opacity-0"
-            />
+            {isCollapsed ? (
+              <Folder
+                size={13}
+                className="col-start-1 row-start-1 transition-opacity duration-150 group-hover:opacity-0"
+              />
+            ) : (
+              <FolderOpen
+                size={13}
+                className="col-start-1 row-start-1 transition-opacity duration-150 group-hover:opacity-0"
+              />
+            )}
             <ChevronDown
               size={14}
               className={cn(
