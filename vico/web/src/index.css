@@ -879,7 +879,9 @@
   padding-inline-start: 1.875rem;
 }
 
-/* 会话标题走马灯：仅标题溢出时由 JS 渲染 .thread-title-marquee；默认暂停，悬浮所在条目时向左循环 */
+/* 会话标题走马灯：仅标题溢出时由 JS 渲染 .thread-title-marquee。
+   不悬浮时完全不加动画（transform 归零，标题保持原状，不会停在滚动中途）；
+   悬浮所在条目才开始向左循环滚动，移出即撤掉动画、回到起始位置 */
 @keyframes thread-title-marquee {
   from {
     transform: translateX(0);
@@ -889,11 +891,6 @@
   }
 }
 
-.thread-title-marquee {
-  animation: thread-title-marquee var(--marquee-duration, 12s) linear infinite;
-  animation-play-state: paused;
-}
-
 .group:hover .thread-title-marquee {
-  animation-play-state: running;
+  animation: thread-title-marquee var(--marquee-duration, 12s) linear infinite;
 }
