@@ -84,12 +84,9 @@ const ThreadListHeader: FC<{
   onCloseSearch,
 }) => {
   const { t } = useTranslation("assistant");
-  // 搜索输入框引用：清空关键字后把焦点还给它，避免焦点落在刚点过的按钮上
-  const inputRef = useRef<HTMLInputElement>(null);
 
   // 搜索态：header 整条替换为搜索输入框，放大镜与关闭按钮都在输入框内部
   if (searchOpen) {
-    const hasQuery = search.trim().length > 0;
     return (
       <div data-slot="aui_thread-list-header" className="flex items-center px-2 py-1">
         {/* 边框/圆角/焦点环统一由容器持有，内部 input 去掉自身边框与内边距，
@@ -101,7 +98,6 @@ const ThreadListHeader: FC<{
             className="text-muted-foreground/80 shrink-0"
           />
           <Input
-            ref={inputRef}
             autoFocus
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
@@ -111,21 +107,10 @@ const ThreadListHeader: FC<{
           />
           <button
             type="button"
-            // 有内容时先清空关键字（保持焦点以便继续输入），空的时候才退出搜索
-            onClick={() => {
-              if (hasQuery) {
-                onSearchChange("");
-                inputRef.current?.focus();
-                return;
-              }
-              onCloseSearch();
-            }}
-            aria-label={
-              hasQuery ? t("threadList.clearSearch") : t("threadList.closeSearch")
-            }
-            title={
-              hasQuery ? t("threadList.clearSearch") : t("threadList.closeSearch")
-            }
+            // 点一下即退出搜索（关键字由 onCloseSearch 一并清空）
+            onClick={onCloseSearch}
+            aria-label={t("threadList.closeSearch")}
+            title={t("threadList.closeSearch")}
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 grid size-5 shrink-0 place-items-center rounded-full transition-colors focus-visible:ring-[3px] focus-visible:outline-none"
           >
             <X size={12} />

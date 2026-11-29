@@ -43,7 +43,6 @@
     "workspaceView": "按工作区分组",
     "ungrouped": "未分组",
     "closeSearch": "关闭搜索",
-    "clearSearch": "清空搜索",
     "newInWorkspace": "在此工作区新建对话",
     "groupCount": "{{count}} 个会话",
     "reorderGroup": "拖拽调整分组顺序"
