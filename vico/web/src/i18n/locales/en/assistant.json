@@ -42,7 +42,8 @@
     "ungrouped": "Ungrouped",
     "closeSearch": "Close search",
     "newInWorkspace": "New chat in this workspace",
-    "groupCount": "{{count}} chats"
+    "groupCount": "{{count}} chats",
+    "reorderGroup": "Reorder group"
   },
   "welcome": { "title": "How can I help you?" },
   "thinking": { "runningTool": "Running {{tool}}" },

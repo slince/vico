@@ -15,11 +15,29 @@ import {
   useAuiState,
 } from "@assistant-ui/react";
 import {
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import {CSS} from "@dnd-kit/utilities";
+import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   ChevronDown,
   Folder,
   FolderTree,
+  GripVertical,
   List,
   Loader2Icon,
   MoreHorizontalIcon,
@@ -308,19 +326,32 @@ export type WorkspaceThreadGroup = {
   total: number;
 };
 
+/** 工作区分组手动顺序（string[]，元素为 workspace 原文，未分组为空串） */
+export const WORKSPACE_ORDER_STORAGE_KEY = "thread_list_workspace_order";
+
+/** dnd-kit 不接受空字符串 id，未分组（key 为空串）统一加前缀 */
+const WORKSPACE_SORTABLE_PREFIX = "ws:";
+const toSortableId = (key: string) => `${WORKSPACE_SORTABLE_PREFIX}${key}`;
+
 /**
  * 按工作区分组线程：从 thread 的 custom.workspace 取工作区，无 workspace 的
- * 归入「未分组」。先按搜索词过滤标题，分组按名称字母序排列（未分组垫底），
- * 组内会话保持后端时间序；分组顺序不随会话增删而跳变。
+ * 归入「未分组」。先按搜索词过滤标题，分组顺序以用户拖拽保存的手动顺序为准：
+ * 已记录的分组按记录顺序排列，未记录的新分组统一置顶（多个新分组按名称字母序），
+ * 组内会话保持后端时间序。因顺序不参与「最近活动」计算，删改会话不会引起分组跳位。
  */
 export const useWorkspaceGroups = (searchQuery = "") => {
   const threadIds = useAuiState((s) => s.threads.threadIds);
   const threadItems = useAuiState((s) => s.threads.threadItems);
   const { t } = useTranslation("assistant");
+  // 手动分组顺序（跨会话持久化）
+  const [order, setOrder] = usePersistedState<string[]>(
+    WORKSPACE_ORDER_STORAGE_KEY,
+    [],
+  );
 
   const query = searchQuery.trim().toLowerCase();
 
-  return useMemo(() => {
+  const result = useMemo(() => {
     const itemsById = new Map(threadItems.map((item) => [item.id, item]));
     const fallback = t("threadList.newChat");
 
@@ -360,6 +391,11 @@ export const useWorkspaceGroups = (searchQuery = "") => {
     }
 
     const collator = new Intl.Collator(undefined, { sensitivity: "base" });
+    // 记录顺序按首次出现去重取值，避免脏数据（重复 key）导致凌乱的位次
+    const orderIndex = new Map<string, number>();
+    for (let i = 0; i < order.length; i++) {
+      if (!orderIndex.has(order[i])) orderIndex.set(order[i], i);
+    }
     const groups: WorkspaceThreadGroup[] = [...byWorkspace.entries()]
       .map(([workspace, indices]) => ({
         workspace,
@@ -371,14 +407,20 @@ export const useWorkspaceGroups = (searchQuery = "") => {
         total: allByWorkspace.get(workspace)?.length ?? 0,
       }))
       .sort((a, b) => {
-        // 未分组固定排在最后
-        if (!a.workspace) return 1;
-        if (!b.workspace) return -1;
-        // 先按展示名字母序，重名时回退到完整路径
+        const aKey = a.workspace ?? "";
+        const bKey = b.workspace ?? "";
+        const aIndex = orderIndex.get(aKey);
+        const bIndex = orderIndex.get(bKey);
+        // 两组都已被记录：按用户拖拽保存的手动顺序
+        if (aIndex !== undefined && bIndex !== undefined) {
+          return aIndex - bIndex;
+        }
+        // 只有一组未被记录：新出现的分组统一插到最上面
+        if (aIndex !== undefined) return 1;
+        if (bIndex !== undefined) return -1;
+        // 多个新分组之间按展示名字母序，重名时回退到完整路径
         const labelCmp = collator.compare(a.label, b.label);
-        return labelCmp !== 0
-          ? labelCmp
-          : collator.compare(a.workspace, b.workspace);
+        return labelCmp !== 0 ? labelCmp : collator.compare(aKey, bKey);
       });
 
     return {
@@ -388,7 +430,9 @@ export const useWorkspaceGroups = (searchQuery = "") => {
       // 全量工作区 key（未分组用空串），不受搜索过滤影响，用于清理过期折叠记录
       allKeys: [...allByWorkspace.keys()].map((w) => w ?? ""),
     };
-  }, [threadIds, threadItems, query, t]);
+  }, [threadIds, threadItems, query, t, order]);
+
+  return { ...result, order, setOrder };
 };
 
 const ThreadListItemGroups: FC<{ searchQuery?: string }> = ({
@@ -442,9 +486,114 @@ const ThreadListItemGroups: FC<{ searchQuery?: string }> = ({
 /** 工作区分组折叠状态 localStorage key — 下次进入沿用上次折叠选择 */
 const WORKSPACE_COLLAPSED_STORAGE_KEY = "thread_list_workspace_collapsed";
 
-/** 工作区分组列表 — 手风琴折叠，每组标题展示 workspace 名与会话数 */
+/** 单个工作区分组 — 用 dnd-kit 拖拽手柄排序，整组随拖拽位移 */
+const WorkspaceThreadGroupSection: FC<{
+  group: WorkspaceThreadGroup;
+  threadIds: readonly string[];
+  isCollapsed: boolean;
+  /** 搜索态禁用拖拽（只展示命中的子集，重排会打乱未命中分组的位次） */
+  sortingEnabled: boolean;
+  onToggle: (nextCollapsed: boolean) => void;
+  onCreate: (workspace: string | undefined) => void;
+}> = ({ group, threadIds, isCollapsed, sortingEnabled, onToggle, onCreate }) => {
+  const { t } = useTranslation("assistant");
+  const key = group.workspace ?? "";
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: toSortableId(key), disabled: !sortingEnabled });
+
+  return (
+    <div
+      ref={setNodeRef}
+      data-slot="aui_thread-workspace-group"
+      data-dragging={isDragging ? "" : undefined}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        "flex flex-col gap-0.5",
+        isDragging && "relative z-10 opacity-70",
+      )}
+    >
+      {/* 整个 header 共享悬浮背景；count、拖拽手柄与新建 + 图标悬浮后才显示 */}
+      <div className="group flex w-full items-center gap-0.5 rounded-md px-2.5 py-1 hover:bg-muted transition-colors">
+        <button
+          type="button"
+          onClick={() => onToggle(!isCollapsed)}
+          aria-expanded={!isCollapsed}
+          title={group.workspace}
+          className="text-muted-foreground group-hover:text-foreground flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-xs font-medium transition-colors"
+        >
+          {/* 默认展示 folder；悬浮切换为折叠方向箭头。两图标重叠在固定宽度网格内，避免切换时 title 位移 */}
+          <span className="relative grid size-3.5 shrink-0 place-items-center">
+            <Folder
+              size={13}
+              className="col-start-1 row-start-1 transition-opacity duration-150 group-hover:opacity-0"
+            />
+            <ChevronDown
+              size={14}
+              className={cn(
+                "col-start-1 row-start-1 opacity-0 transition-all duration-150 group-hover:opacity-100",
+                isCollapsed ? "-rotate-90" : "rotate-0",
+              )}
+            />
+          </span>
+          <span className="flex-1 min-w-0 truncate text-left">{group.label}</span>
+        </button>
+        <span
+          className="text-muted-foreground/70 text-[10px] opacity-0 transition-opacity group-hover:opacity-100 tabular-nums"
+          title={t("threadList.groupCount", { count: group.total })}
+          aria-label={t("threadList.groupCount", { count: group.total })}
+        >
+          {sortingEnabled ? group.total : `${group.indices.length}/${group.total}`}
+        </span>
+        {sortingEnabled && (
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={t("threadList.reorderGroup")}
+            title={t("threadList.reorderGroup")}
+            className="text-muted-foreground/60 hover:text-foreground shrink-0 cursor-grab touch-none rounded-md p-1 opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
+          >
+            <GripVertical size={13} />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => onCreate(group.workspace)}
+          aria-label={t("threadList.newInWorkspace")}
+          title={t("threadList.newInWorkspace")}
+          className="text-muted-foreground/60 hover:text-foreground shrink-0 cursor-pointer rounded-md p-1.5 opacity-0 transition-opacity group-hover:opacity-100"
+        >
+          <PlusIcon size={14} />
+        </button>
+      </div>
+      {!isCollapsed && (
+        // 会话项与 workspace 同宽（背景全宽），文字缩进交由 CSS 处理
+        <div className="flex flex-col gap-0.5">
+          {group.indices.map((index) => (
+            <ThreadListPrimitive.ItemByIndex
+              key={threadIds[index]}
+              index={index}
+              components={{ ThreadListItem }}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** 工作区分组列表 — 手风琴折叠 + 拖拽排序，顺序持久化到 localStorage */
 const WorkspaceThreadListGroups: FC<{ searchQuery?: string }> = ({ searchQuery = "" }) => {
-  const { threadIds, filteredIndices, groups, allKeys } = useWorkspaceGroups(searchQuery);
+  const { threadIds, filteredIndices, groups, allKeys, setOrder } =
+    useWorkspaceGroups(searchQuery);
   const { t } = useTranslation("assistant");
   const navigate = useNavigate();
   const aui = useAui();
@@ -456,6 +605,33 @@ const WorkspaceThreadListGroups: FC<{ searchQuery?: string }> = ({ searchQuery =
   );
 
   const searching = !!searchQuery.trim();
+  const sortingEnabled = !searching;
+
+  // 分组 key（未分组为空串）与排序上下文 id 保持同一顺序
+  const groupKeys = useMemo(
+    () => groups.map((group) => group.workspace ?? ""),
+    [groups],
+  );
+  const sortableIds = useMemo(
+    () => groupKeys.map(toSortableId),
+    [groupKeys],
+  );
+
+  // 指针需移动 4px 才启动拖拽，避免与折叠 / 新建按钮的点击冲突；键盘可拖拽（无障碍）
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  // 拖拽结束：以当前完整顺序（含未记录的新分组）为基准整体落盘
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const from = sortableIds.indexOf(String(active.id));
+    const to = sortableIds.indexOf(String(over.id));
+    if (from < 0 || to < 0) return;
+    setOrder(arrayMove(groupKeys, from, to));
+  };
 
   // 清理已不存在分组的折叠记录，避免 localStorage 只增不减（基于全量工作区，不受搜索过滤影响）
   const knownKeys = useMemo(() => new Set(allKeys), [allKeys]);
@@ -497,71 +673,31 @@ const WorkspaceThreadListGroups: FC<{ searchQuery?: string }> = ({ searchQuery =
   }
 
   return (
-    <>
-      {groups.map((group) => {
-        const key = group.workspace ?? "";
-        // 搜索态忽略折叠，保证命中会话全部可见
-        const isCollapsed = !searching && collapsed[key] === true;
-        return (
-          <div key={key || "__ungrouped__"} data-slot="aui_thread-workspace-group" className="flex flex-col gap-0.5">
-            {/* 整个 header 共享悬浮背景；count 与新建 + 图标悬浮后才显示 */}
-            <div className="group flex w-full items-center gap-0.5 rounded-md px-2.5 py-1 hover:bg-muted transition-colors">
-              <button
-                type="button"
-                onClick={() => setCollapsed((prev) => ({ ...prev, [key]: !isCollapsed }))}
-                aria-expanded={!isCollapsed}
-                title={group.workspace}
-                className="text-muted-foreground group-hover:text-foreground flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-xs font-medium transition-colors"
-              >
-                {/* 默认展示 folder；悬浮切换为折叠方向箭头。两图标重叠在固定宽度网格内，避免切换时 title 位移 */}
-                <span className="relative grid size-3.5 shrink-0 place-items-center">
-                  <Folder
-                    size={13}
-                    className="col-start-1 row-start-1 transition-opacity duration-150 group-hover:opacity-0"
-                  />
-                  <ChevronDown
-                    size={14}
-                    className={cn(
-                      "col-start-1 row-start-1 opacity-0 transition-all duration-150 group-hover:opacity-100",
-                      isCollapsed ? "-rotate-90" : "rotate-0",
-                    )}
-                  />
-                </span>
-                <span className="flex-1 min-w-0 truncate text-left">{group.label}</span>
-              </button>
-              <span
-                className="text-muted-foreground/70 text-[10px] opacity-0 transition-opacity group-hover:opacity-100 tabular-nums"
-                title={t("threadList.groupCount", { count: group.total })}
-                aria-label={t("threadList.groupCount", { count: group.total })}
-              >
-                {searching ? `${group.indices.length}/${group.total}` : group.total}
-              </span>
-              <button
-                type="button"
-                onClick={() => handleCreate(group.workspace)}
-                aria-label={t("threadList.newInWorkspace")}
-                title={t("threadList.newInWorkspace")}
-                className="text-muted-foreground/60 hover:text-foreground shrink-0 cursor-pointer rounded-md p-1.5 opacity-0 transition-opacity group-hover:opacity-100"
-              >
-                <PlusIcon size={14} />
-              </button>
-            </div>
-            {!isCollapsed && (
-              // 会话项与 workspace 同宽（背景全宽），文字缩进交由 CSS 处理
-              <div className="flex flex-col gap-0.5">
-                {group.indices.map((index) => (
-                  <ThreadListPrimitive.ItemByIndex
-                    key={threadIds[index]}
-                    index={index}
-                    components={{ ThreadListItem }}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={handleDragEnd}
+    >
+      <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
+        {groups.map((group) => {
+          const key = group.workspace ?? "";
+          return (
+            <WorkspaceThreadGroupSection
+              key={key || "__ungrouped__"}
+              group={group}
+              threadIds={threadIds}
+              // 搜索态忽略折叠，保证命中会话全部可见
+              isCollapsed={!searching && collapsed[key] === true}
+              sortingEnabled={sortingEnabled}
+              onToggle={(nextCollapsed) =>
+                setCollapsed((prev) => ({ ...prev, [key]: nextCollapsed }))
+              }
+              onCreate={handleCreate}
+            />
+          );
+        })}
+      </SortableContext>
+    </DndContext>
   );
 };
 
