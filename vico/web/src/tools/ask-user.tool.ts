@@ -9,7 +9,7 @@
 import {z} from 'zod/v4';
 import {HelpCircle} from 'lucide-react';
 import {AskUserRenderer} from './ToolUIs/ask-user-ui';
-import type {ToolRunActivitySummary, VicoToolkitDefinitionEntry} from './tool-summary';
+import type {ToolRunActivitySummary, ToolRunActivityText, VicoToolkitDefinitionEntry} from './tool-summary';
 
 const askUserOptionSchema = z.object({
   label: z.string(),
@@ -42,9 +42,9 @@ export type AskUserResult = z.infer<typeof askUserOutputSchema>;
  * ask_user 的 RunActivity 摘要 — 关键参数是首个问题（缺省显示问题数）。
  */
 export function summarizeAskUser(args: AskUserArgs): ToolRunActivitySummary {
-  const description = args.questions?.[0]?.question
-    ? `Asking "${args.questions[0].question}"`
-    : `Asking ${args.questions?.length ?? 0} questions`;
+  const description: ToolRunActivityText = args.questions?.[0]?.question
+    ? { key: 'tool.summarize.askUserOne', values: { question: args.questions[0].question } }
+    : { key: 'tool.summarize.askUserMany', values: { n: args.questions?.length ?? 0 } };
 
   return {
     icon: HelpCircle,

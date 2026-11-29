@@ -28,7 +28,7 @@ export type ReadResult = z.infer<typeof readOutputSchema>;
 export function summarizeRead(args: ReadArgs): ToolRunActivitySummary {
   return {
     icon: FileText,
-    description: `Reading ${args.path}`,
+    description: { key: 'tool.summarize.read', values: { path: args.path } },
   };
 }
 

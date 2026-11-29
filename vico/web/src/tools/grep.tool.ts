@@ -35,8 +35,8 @@ export function summarizeGrep(args: GrepArgs): ToolRunActivitySummary {
   return {
     icon: Search,
     description: args.path
-      ? `Searching ${args.pattern} in ${args.path}`
-      : `Searching ${args.pattern}`,
+      ? { key: 'tool.summarize.grepInPath', values: { pattern: args.pattern, path: args.path } }
+      : { key: 'tool.summarize.grep', values: { pattern: args.pattern } },
   };
 }
 

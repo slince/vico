@@ -77,7 +77,7 @@ export const browserClickTool: VicoToolkitDefinitionEntry<BrowserClickArgs, Brow
 export function summarizeBrowserNavigate(args: BrowserNavigateArgs): ToolRunActivitySummary {
   return {
     icon: Globe,
-    description: `Navigating to ${args.url}`,
+    description: { key: 'tool.summarize.browserNavigate', values: { url: args.url } },
   };
 }
 
@@ -87,7 +87,7 @@ export function summarizeBrowserNavigate(args: BrowserNavigateArgs): ToolRunActi
 export function summarizeBrowserSnapshot(args: BrowserSnapshotArgs): ToolRunActivitySummary {
   return {
     icon: Camera,
-    description: `Snapshotting ${args.url}`,
+    description: { key: 'tool.summarize.browserSnapshot', values: { url: args.url } },
   };
 }
 
@@ -97,6 +97,9 @@ export function summarizeBrowserSnapshot(args: BrowserSnapshotArgs): ToolRunActi
 export function summarizeBrowserClick(args: BrowserClickArgs): ToolRunActivitySummary {
   return {
     icon: MousePointerClick,
-    description: `Clicking ${args.selector ?? args.text}`,
+    description: {
+      key: 'tool.summarize.browserClick',
+      values: { target: args.selector ?? args.text },
+    },
   };
 }

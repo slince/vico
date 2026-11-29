@@ -9,7 +9,7 @@
 import {z} from 'zod/v4';
 import {Brain} from 'lucide-react';
 import {SemanticMemoryRenderer} from './ToolUIs/semantic-memory-ui';
-import type {ToolRunActivitySummary, VicoToolkitDefinitionEntry} from './tool-summary';
+import type {ToolRunActivitySummary, ToolRunActivityText, VicoToolkitDefinitionEntry} from './tool-summary';
 
 const semanticMemorySchema = z.discriminatedUnion('mode', [
   z.object({
@@ -36,12 +36,12 @@ export type SemanticMemoryResult = z.infer<typeof semanticMemoryOutputSchema>;
  * update_semantic_memory 的 RunActivity 摘要 — 按模式给出不同动作描述。
  */
 export function summarizeSemanticMemory(args: SemanticMemoryArgs): ToolRunActivitySummary {
-  const description =
+  const description: ToolRunActivityText =
     args.mode === 'append'
-      ? 'Appending to semantic memory'
+      ? { key: 'tool.summarize.semanticMemoryAppend' }
       : args.mode === 'replace'
-        ? 'Replacing a semantic memory fragment'
-        : 'Overwriting semantic memory';
+        ? { key: 'tool.summarize.semanticMemoryReplace' }
+        : { key: 'tool.summarize.semanticMemoryOverwrite' };
   return {
     icon: Brain,
     description,

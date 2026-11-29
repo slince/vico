@@ -35,7 +35,7 @@ export type BashResult = z.infer<typeof bashOutputSchema>;
 export function summarizeBash(args: BashArgs): ToolRunActivitySummary {
   return {
     icon: Terminal,
-    description: `Execute shell "${args.command}"`,
+    description: { key: 'tool.summarize.bash', values: { command: args.command } },
   };
 }
 

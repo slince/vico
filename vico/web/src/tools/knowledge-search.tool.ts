@@ -29,7 +29,7 @@ export type KnowledgeSearchResult = z.infer<typeof knowledgeSearchOutputSchema>;
 export function summarizeKnowledgeSearch(args: KnowledgeSearchArgs): ToolRunActivitySummary {
   return {
     icon: Search,
-    description: `Searching knowledge base for "${args.query}"`,
+    description: { key: 'tool.summarize.knowledgeSearch', values: { query: args.query } },
   };
 }
 

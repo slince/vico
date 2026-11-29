@@ -27,7 +27,7 @@ export type GlobResult = z.infer<typeof globOutputSchema>;
 export function summarizeGlob(args: GlobArgs): ToolRunActivitySummary {
   return {
     icon: FileSearch,
-    description: `Searching files matching ${args.pattern}`,
+    description: { key: 'tool.summarize.glob', values: { pattern: args.pattern } },
   };
 }
 

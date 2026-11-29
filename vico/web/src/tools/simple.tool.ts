@@ -8,7 +8,7 @@
 import {z} from 'zod/v4';
 import {ListChecks} from 'lucide-react';
 import {TodoWriteRenderer} from './ToolUIs/todo-ui';
-import type {ToolRunActivitySummary, VicoToolkitDefinitionEntry} from './tool-summary';
+import type {ToolRunActivitySummary, ToolRunActivityText, VicoToolkitDefinitionEntry} from './tool-summary';
 
 // ── todo_write ──
 const todoEntrySchema = z.object({
@@ -30,9 +30,9 @@ export type TodoWriteResult = z.infer<typeof todoWriteOutputSchema>;
  * todo_write 的 RunActivity 摘要 — 关键参数是首条任务内容（缺省显示任务数）。
  */
 export function summarizeTodoWrite(args: TodoWriteArgs): ToolRunActivitySummary {
-  const description = args.tasks?.[0]?.content
-    ? `Updating todo: ${args.tasks[0].content}`
-    : `Updating ${args.tasks?.length ?? 0} tasks`;
+  const description: ToolRunActivityText = args.tasks?.[0]?.content
+    ? { key: 'tool.summarize.todoWriteOne', values: { content: args.tasks[0].content } }
+    : { key: 'tool.summarize.todoWriteMany', values: { n: args.tasks?.length ?? 0 } };
 
   return {
     icon: ListChecks,

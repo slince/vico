@@ -173,6 +173,29 @@
       "rejected": "已拒絕回答",
       "answer": "回答：{{answer}}",
       "waiting": "等待回答..."
+    },
+    "summarize": {
+      "bash": "執行指令 {{command}}",
+      "read": "讀取 {{path}}",
+      "write": "寫入 {{path}}",
+      "edit": "編輯 {{path}}",
+      "glob": "搜尋檔案 {{pattern}}",
+      "grep": "搜尋 {{pattern}}",
+      "grepInPath": "在 {{path}} 中搜尋 {{pattern}}",
+      "todoWriteOne": "更新待辦：{{content}}",
+      "todoWriteMany": "更新 {{n}} 項待辦",
+      "askUserOne": "詢問「{{question}}」",
+      "askUserMany": "詢問 {{n}} 個問題",
+      "browserNavigate": "開啟 {{url}}",
+      "browserSnapshot": "讀取頁面 {{url}}",
+      "browserClick": "點擊 {{target}}",
+      "webFetch": "請求 {{url}}",
+      "knowledgeSearch": "檢索知識庫「{{query}}」",
+      "delegate": "委派子任務 {{task}}",
+      "getWeather": "查詢 {{location}} 的天氣",
+      "semanticMemoryAppend": "追加語意記憶",
+      "semanticMemoryReplace": "取代語意記憶片段",
+      "semanticMemoryOverwrite": "覆寫語意記憶"
     }
   },
   "modal": {

@@ -18,10 +18,14 @@ function useThinkingLabel() {
       (part) => part.type === "tool-call" && part.result === undefined,
     );
     if (pending?.type === "tool-call") {
-      // 优先展示工具 summarize 的 description（已含动作动词，如 "Reading …"），无摘要时兜底工具名
-      const description = tools[pending.toolName]
-        ?.summarize?.(pending.args)
-        ?.description?.trim();
+      // 优先展示工具 summarize 的 i18n 描述（key + 插值参数），无摘要时兜底工具名
+      const descriptor = tools[pending.toolName]?.summarize?.(pending.args)?.description;
+      // 入参仍在流式解析（半截 JSON）时插值参数可能缺失，此时不渲染「读取 」这类残句
+      const valuesReady =
+        descriptor?.values === undefined ||
+        Object.values(descriptor.values).every((value) => value !== undefined);
+      const description =
+        descriptor && valuesReady ? t(descriptor.key, descriptor.values).trim() : undefined;
       return description || t("thinking.runningTool", {tool: pending.toolName});
     }
     // 只要 agent 还在运行就持续显示：有 pending 工具展示其 description，否则始终 "Thinking"

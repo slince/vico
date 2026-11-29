@@ -28,7 +28,7 @@ export type WriteResult = z.infer<typeof writeOutputSchema>;
 export function summarizeWrite(args: WriteArgs): ToolRunActivitySummary {
   return {
     icon: FilePlus,
-    description: `Writing ${args.path}`,
+    description: { key: 'tool.summarize.write', values: { path: args.path } },
   };
 }
 

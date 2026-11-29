@@ -176,6 +176,29 @@
       "rejected": "已拒绝回答",
       "answer": "回答：{{answer}}",
       "waiting": "等待回答..."
+    },
+    "summarize": {
+      "bash": "执行命令 {{command}}",
+      "read": "读取 {{path}}",
+      "write": "写入 {{path}}",
+      "edit": "编辑 {{path}}",
+      "glob": "搜索文件 {{pattern}}",
+      "grep": "搜索 {{pattern}}",
+      "grepInPath": "在 {{path}} 中搜索 {{pattern}}",
+      "todoWriteOne": "更新待办：{{content}}",
+      "todoWriteMany": "更新 {{n}} 项待办",
+      "askUserOne": "询问「{{question}}」",
+      "askUserMany": "询问 {{n}} 个问题",
+      "browserNavigate": "打开 {{url}}",
+      "browserSnapshot": "读取页面 {{url}}",
+      "browserClick": "点击 {{target}}",
+      "webFetch": "请求 {{url}}",
+      "knowledgeSearch": "检索知识库「{{query}}」",
+      "delegate": "委派子任务 {{task}}",
+      "getWeather": "查询 {{location}} 的天气",
+      "semanticMemoryAppend": "追加语义记忆",
+      "semanticMemoryReplace": "替换语义记忆片段",
+      "semanticMemoryOverwrite": "覆盖语义记忆"
     }
   },
   "modal": {

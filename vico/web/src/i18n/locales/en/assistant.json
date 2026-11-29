@@ -173,6 +173,29 @@
       "rejected": "Answer declined",
       "answer": "Answer: {{answer}}",
       "waiting": "Waiting for answer..."
+    },
+    "summarize": {
+      "bash": "Execute shell \"{{command}}\"",
+      "read": "Reading {{path}}",
+      "write": "Writing {{path}}",
+      "edit": "Editing {{path}}",
+      "glob": "Searching files matching {{pattern}}",
+      "grep": "Searching {{pattern}}",
+      "grepInPath": "Searching {{pattern}} in {{path}}",
+      "todoWriteOne": "Updating todo: {{content}}",
+      "todoWriteMany": "Updating {{n}} tasks",
+      "askUserOne": "Asking \"{{question}}\"",
+      "askUserMany": "Asking {{n}} questions",
+      "browserNavigate": "Navigating to {{url}}",
+      "browserSnapshot": "Snapshotting {{url}}",
+      "browserClick": "Clicking {{target}}",
+      "webFetch": "Fetching {{url}}",
+      "knowledgeSearch": "Searching knowledge base for \"{{query}}\"",
+      "delegate": "Delegating {{task}}",
+      "getWeather": "Getting weather for {{location}}",
+      "semanticMemoryAppend": "Appending to semantic memory",
+      "semanticMemoryReplace": "Replacing a semantic memory fragment",
+      "semanticMemoryOverwrite": "Overwriting semantic memory"
     }
   },
   "modal": {

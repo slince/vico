@@ -29,7 +29,7 @@ export type EditResult = z.infer<typeof editOutputSchema>;
 export function summarizeEdit(args: EditArgs): ToolRunActivitySummary {
   return {
     icon: FilePen,
-    description: `Editing ${args.path}`,
+    description: { key: 'tool.summarize.edit', values: { path: args.path } },
   };
 }
 
