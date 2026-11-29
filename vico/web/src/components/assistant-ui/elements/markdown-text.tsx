@@ -9,16 +9,19 @@ import {
   useIsMarkdownCodeBlock,
 } from "@assistant-ui/react-markdown";
 import remarkGfm from "remark-gfm";
-import { type FC, memo, useMemo, useRef } from "react";
-import { useAuiState, type TextMessagePartProps } from "@assistant-ui/react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import {type FC, memo, useMemo, useRef} from "react";
+import {type TextMessagePartProps, useAuiState} from "@assistant-ui/react";
+import {CheckIcon, CopyIcon} from "lucide-react";
 
-import { FileLink } from "@/components/assistant-ui/elements/file-link";
-import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
-import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
-import { isFileLinkHref } from "@/lib/file-link";
-import { collectFilePaths, resolveFileMention } from "@/lib/file-mentions";
-import { cn } from "@/lib/utils";
+import {FileLink} from "@/components/assistant-ui/elements/file-link";
+import {TooltipIconButton} from "@/components/assistant-ui/elements/tooltip-icon-button";
+import {useCopyToClipboard} from "@/hooks/use-copy-to-clipboard";
+import {isFileLinkHref} from "@/lib/file-link";
+import {collectFilePaths, resolveFileMention} from "@/lib/file-mentions";
+import {cn} from "@/lib/utils";
+import {MermaidDiagram} from "@/components/assistant-ui/elements/mermaid-diagram.aui";
+import {SyntaxHighlighter} from "./shiki-highlighter.aui";
+
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   components?: Parameters<typeof memoizeMarkdownComponents>[0];
@@ -62,6 +65,9 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({ components }) => {
       remarkPlugins={[remarkGfm]}
       className="aui-md"
       components={markdownComponents}
+      componentsByLanguage={{
+        mermaid: { SyntaxHighlighter: MermaidDiagram },
+      }}
       defer
     />
   );
@@ -143,6 +149,7 @@ function buildFileComponents(filePaths: readonly string[]) {
 }
 
 const defaultComponents = memoizeMarkdownComponents({
+  SyntaxHighlighter,
   h1: ({ className, ...props }) => (
     <h1
       className={cn(
