@@ -180,15 +180,25 @@ export default function AgentChat() {
     </div>
   );
 
+  // 与 /chat 一致：用 -m-6 抵消 Layout main 的 p-6，让顶栏与左侧紧贴内容区边缘
   return (
-    <AgentRuntime
-      key={activeThreadId}
-      agentId={agent.id}
-      threadId={activeThreadId}
-      headerActions={headerActions}
-      headerLeading={<AgentAvatar icon={agent.avatar_icon} color={agent.avatar_color} name={agent.name} className="size-7" />}
-      titleOverride={agent.name}
-    />
+    <div className="flex h-[calc(100vh)] -m-6">
+      <AgentRuntime
+        key={activeThreadId}
+        agentId={agent.id}
+        threadId={activeThreadId}
+        headerActions={headerActions}
+        headerLeading={
+          <AgentAvatar
+            icon={agent.avatar_icon}
+            color={agent.avatar_color}
+            name={agent.name}
+            className="size-7"
+          />
+        }
+        titleOverride={agent.name}
+      />
+    </div>
   );
 }
 
