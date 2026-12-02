@@ -116,7 +116,7 @@ export default function AgentDetail() {
     mutationFn: () => api(`/agents/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
-      navigate('/settings?section=agents');
+      navigate('/agents');
     },
   });
 
@@ -190,7 +190,7 @@ export default function AgentDetail() {
         <EmptyDescription>
           {t('agentNotFoundDesc')}
         </EmptyDescription>
-        <Button variant="outline" onClick={() => navigate('/settings?section=agents')}>
+        <Button variant="outline" onClick={() => navigate('/agents')}>
           {t('backToList')}
         </Button>
       </Empty>
@@ -212,7 +212,7 @@ export default function AgentDetail() {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => navigate('/settings?section=agents')}
+          onClick={() => navigate('/agents')}
           aria-label={t('backToList')}
         >
           <ArrowLeft size={20} />

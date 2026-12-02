@@ -5,7 +5,7 @@ import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, Edit3, Bot } from 'lucide-react';
+import { Plus, Trash2, Settings2, MessageCircle, Bot } from 'lucide-react';
 
 // 3. API
 import { api } from '@/api/client';
@@ -47,6 +47,8 @@ import {
 
 // 5. Sub-components
 import CreateAgentDialog from './agents/CreateAgentDialog';
+import AgentEditDialog from './agents/AgentEditDialog';
+import { AgentAvatar } from '@/components/agent-avatar';
 
 /** Agent 数据形状（来自 API 返回） */
 interface Agent {
@@ -54,6 +56,8 @@ interface Agent {
   name: string;
   enabled: boolean;
   is_default?: number;
+  avatar_icon?: string;
+  avatar_color?: string;
   system_prompt?: string;
   skills?: string[];
   kb_id?: string | null;
@@ -72,6 +76,7 @@ export default function Agents() {
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
+  const [editTarget, setEditTarget] = useState<Agent | null>(null);
 
   const { data: agents, isLoading } = useQuery<Agent[]>({
     queryKey: ['agents'],
@@ -209,7 +214,14 @@ export default function Agents() {
           >
             <CardHeader className="pb-2">
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <AgentAvatar
+                    icon={agent.avatar_icon}
+                    color={agent.avatar_color}
+                    name={agent.name}
+                    className="size-9"
+                  />
+                  <div className="min-w-0 flex-1">
                   <Link
                     to={`/agents/${agent.id}`}
                     className="hover:text-primary transition-colors"
@@ -222,6 +234,7 @@ export default function Agents() {
                     {t('skillsCount', { count: agent.skills?.length || 0 })} &middot;{' '}
                     {t('knowledgeCount', { count: agent.kb_id ? 1 : 0 })}
                   </CardDescription>
+                  </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {agent.is_default === 1 ? (
@@ -258,12 +271,28 @@ export default function Agents() {
             <Separator />
 
             <CardFooter className="pt-3 pb-3 flex items-center justify-between">
-              <Button variant="outline" size="sm" asChild>
-                <Link to={`/agents/${agent.id}`}>
-                  <Edit3 size={14} className="mr-1.5" />
-                  {t('tabConfig')}
-                </Link>
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={`/agents/${agent.id}`}>
+                    <MessageCircle size={14} className="mr-1.5" />
+                    {t('chatPreview')}
+                  </Link>
+                </Button>
+                <Button variant="ghost" size="icon" className="size-8" asChild>
+                  <Link to={`/agents/${agent.id}/config`} title={t('tabConfig')}>
+                    <Settings2 size={14} />
+                  </Link>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  title={t('editDialog.title')}
+                  onClick={() => setEditTarget(agent)}
+                >
+                  <Bot size={14} />
+                </Button>
+              </div>
               {agent.is_default !== 1 && (
                 <AlertDialog
                   open={deleteTarget?.id === agent.id}
@@ -311,6 +340,14 @@ export default function Agents() {
           </Card>
         ))}
       </div>
+
+      <AgentEditDialog
+        agent={editTarget}
+        open={!!editTarget}
+        onOpenChange={(next) => {
+          if (!next) setEditTarget(null);
+        }}
+      />
     </div>
   );
 }

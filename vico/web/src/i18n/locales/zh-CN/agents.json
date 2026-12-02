@@ -59,5 +59,41 @@
   "skillsEmptyDesc": "请先在 Skill 管理页面安装 Skill 插件",
   "knowledgeBoundCount": "已绑定 {{count}} 个知识库",
   "knowledgeEmptyTitle": "暂无可用知识库",
-  "knowledgeEmptyDesc": "请先创建知识库并上传文档"
+  "knowledgeEmptyDesc": "请先创建知识库并上传文档",
+  "notFound": "Agent 未找到",
+  "config": "配置",
+  "editDialog": {
+    "title": "编辑 Agent",
+    "description": "修改名称与头像，配置项请进入配置页。",
+    "name": "名称",
+    "icon": "图标",
+    "color": "底色"
+  },
+  "avatar": {
+    "icons": {
+      "bot": "机器人",
+      "sparkles": "闪光",
+      "brain": "大脑",
+      "rocket": "火箭",
+      "star": "星星",
+      "wand": "魔法棒",
+      "code": "代码",
+      "book": "文档",
+      "flask": "实验"
+    },
+    "colors": {
+      "slate": "石板灰",
+      "blue": "蓝色",
+      "violet": "紫色",
+      "emerald": "翠绿",
+      "amber": "琥珀",
+      "rose": "玫红"
+    }
+  },
+  "thread": {
+    "title": "切换会话",
+    "current": "当前会话",
+    "main": "主对话",
+    "new": "新建对话"
+  }
 }

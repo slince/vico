@@ -34,7 +34,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { value: 'users', labelKey: 'users.tab', icon: Users, adminOnly: true },
   { value: 'models', labelKey: 'llm.tab', icon: Cpu, adminOnly: false },
   { value: 'threads', labelKey: 'threads.tab', icon: MessageSquare, adminOnly: true },
-  { value: 'agents', labelKey: 'agents.tab', icon: Bot, adminOnly: true },
   { value: 'skills', labelKey: 'skills.tab', icon: Puzzle, adminOnly: true },
   { value: 'knowledge', labelKey: 'knowledge.tab', icon: Database, adminOnly: true },
 ];

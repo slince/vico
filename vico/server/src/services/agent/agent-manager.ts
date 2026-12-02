@@ -138,6 +138,8 @@ export class AgentManager {
     await db.insert(agents).values({
       id,
       name: data.name,
+      avatar_icon: data.avatar_icon,
+      avatar_color: data.avatar_color,
       system_prompt: data.system_prompt,
       model_id: data.model_id,
       temperature: data.temperature,

@@ -13,6 +13,10 @@ export type BuiltinToolsConfig = Record<string, BuiltinToolEntry>;
 export interface AgentRow {
   id: string;
   name: string;
+  /** 头像图标 key */
+  avatar_icon: string;
+  /** 头像底色 key */
+  avatar_color: string;
   system_prompt: string;
   model_id: string;
   temperature: number;
@@ -75,6 +79,8 @@ const builtinToolEntrySchema = z.union([
 /** 创建 Agent 的输入校验 */
 export const createAgentSchema = z.object({
   name: z.string().min(1, 'Agent 名称不能为空'),
+  avatar_icon: z.string().max(32).optional().default('bot'),
+  avatar_color: z.string().max(24).optional().default('slate'),
   system_prompt: z.string().optional().default(''),
   model_id: z.string().optional().default(''),
   temperature: z.number().min(0).max(2).optional().default(0.7),
@@ -89,6 +95,8 @@ export type CreateAgentInput = z.infer<typeof createAgentSchema>;
 /** 更新 Agent 的输入校验（所有字段可选） */
 export const updateAgentSchema = z.object({
   name: z.string().min(1).optional(),
+  avatar_icon: z.string().max(32).optional(),
+  avatar_color: z.string().max(24).optional(),
   system_prompt: z.string().optional(),
   model_id: z.string().optional(),
   temperature: z.number().min(0).max(2).optional(),

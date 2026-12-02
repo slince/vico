@@ -1,5 +1,5 @@
 // 1. React
-import {type FC} from 'react';
+import {type FC, type ReactNode} from 'react';
 
 // 2. Third-party
 import {useTranslation} from 'react-i18next';
@@ -29,6 +29,12 @@ function formatTokens(tokens: number): string {
 
 interface ChatPanelProps {
   threadId?: string;
+  /** 顶部标题覆盖 — Agent 主对话页用 Agent 名称替代会话标题 */
+  titleOverride?: string;
+  /** 标题左侧插槽 — 例如 Agent 头像 */
+  headerLeading?: ReactNode;
+  /** 标题右侧动作插槽 — 例如「配置」入口 */
+  headerActions?: ReactNode;
 }
 
 /** 自定义欢迎组件 — 空会话时展示当前 Agent 名称与开始对话提示 */
@@ -101,7 +107,12 @@ function ThreadWithSuggestions() {
   );
 }
 
-export function ChatPanel({ threadId }: ChatPanelProps) {
+export function ChatPanel({
+  threadId,
+  titleOverride,
+  headerLeading,
+  headerActions,
+}: ChatPanelProps) {
   const toggleFileExplorer = useFileExplorerStore((s) => s.toggleFileExplorer);
   const fileExplorerOpen = useFileExplorerStore((s) => s.fileExplorerOpen);
   const { fontSize } = useFontSize();
@@ -119,9 +130,11 @@ export function ChatPanel({ threadId }: ChatPanelProps) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* 顶部工具栏 — 左侧标题 + 右侧 token 用量 / 面板开关 */}
         <div className="h-12 flex items-center px-4 border-b shrink-0 gap-2">
+          {headerLeading}
           <span className="text-sm font-medium truncate flex-1 min-w-0">
-            {title ?? t("newChat")}
+            {titleOverride ?? title ?? t("newChat")}
           </span>
+          {headerActions}
           <ContextDisplayUsage />
           {threadId && !fileExplorerOpen && (
             <Button

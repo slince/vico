@@ -20,6 +20,10 @@ export const model_configs = sqliteTable('model_configs', {
 export const agents = sqliteTable('agents', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  /** 头像图标 key（对应前端内置图标表，如 bot / sparkles / brain） */
+  avatar_icon: text('avatar_icon').notNull().default('bot'),
+  /** 头像底色 key（对应前端预设色板，如 slate / blue / violet） */
+  avatar_color: text('avatar_color').notNull().default('slate'),
   system_prompt: text('system_prompt').notNull().default(''),
   model_id: text('model_id').notNull(),
   temperature: real('temperature').notNull().default(0.7),
@@ -133,6 +137,22 @@ export const exec_approvals = sqliteTable('exec_approvals', {
 }, (table) => ({
   statusIdx: index('idx_ea_status').on(table.status),
 }));
+
+/**
+ * Agent 主对话绑定表 — 每个用户在每个 Agent 下固定一条长期主对话。
+ *
+ * 首次进入 Agent 页面时创建会话并写入绑定，之后复用；
+ * 会话被删除时由接口检测并重建，避免悬挂引用。
+ */
+export const agent_main_threads = sqliteTable('agent_main_threads', {
+  user_id: text('user_id').notNull(),
+  agent_id: text('agent_id').notNull(),
+  thread_id: text('thread_id').notNull(),
+  created_at: integer('created_at').notNull(),
+  updated_at: integer('updated_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.user_id, t.agent_id] }),
+]);
 
 /** Thread — 会话线程表 */
 export const threads = sqliteTable('threads', {

@@ -59,5 +59,41 @@
   "skillsEmptyDesc": "Please install skills from the Skill management page first",
   "knowledgeBoundCount": "{{count}} knowledge base(s) bound",
   "knowledgeEmptyTitle": "No Knowledge Bases Available",
-  "knowledgeEmptyDesc": "Please create a knowledge base and upload documents first"
+  "knowledgeEmptyDesc": "Please create a knowledge base and upload documents first",
+  "notFound": "Agent not found",
+  "config": "Settings",
+  "editDialog": {
+    "title": "Edit agent",
+    "description": "Change the name and avatar. Other options live on the config page.",
+    "name": "Name",
+    "icon": "Icon",
+    "color": "Color"
+  },
+  "avatar": {
+    "icons": {
+      "bot": "Bot",
+      "sparkles": "Sparkles",
+      "brain": "Brain",
+      "rocket": "Rocket",
+      "star": "Star",
+      "wand": "Wand",
+      "code": "Code",
+      "book": "Docs",
+      "flask": "Lab"
+    },
+    "colors": {
+      "slate": "Slate",
+      "blue": "Blue",
+      "violet": "Violet",
+      "emerald": "Emerald",
+      "amber": "Amber",
+      "rose": "Rose"
+    }
+  },
+  "thread": {
+    "title": "Switch conversation",
+    "current": "Conversation",
+    "main": "Main conversation",
+    "new": "New conversation"
+  }
 }

@@ -6,6 +6,8 @@ import Login from '@/pages/Login';
 import Dashboard from '@/pages/Dashboard';
 import AppCenter from '@/pages/AppCenter';
 import LightApp from '@/pages/LightApp';
+import Agents from '@/pages/Agents';
+import AgentChat from '@/pages/AgentChat';
 import AgentDetail from '@/pages/AgentDetail';
 import KnowledgeDetail from '@/pages/KnowledgeDetail';
 import Settings from '@/pages/Settings';
@@ -47,7 +49,11 @@ export const router = createBrowserRouter([
           { path: 'chat/:threadId', element: <Chat /> },
           { path: 'tasks', element: <ScheduledTasks /> },
           { path: 'tasks/:id', element: <ScheduledTaskDetail /> },
-          { path: 'agents/:id', element: <SettingsLayout activeSection="agents"><AgentDetail /></SettingsLayout> },
+          // Agent：列表 → 主对话 / 子会话 → 完整配置
+          { path: 'agents', element: <Agents /> },
+          { path: 'agents/:id', element: <AgentChat /> },
+          { path: 'agents/:id/t/:threadId', element: <AgentChat /> },
+          { path: 'agents/:id/config', element: <AgentDetail /> },
           { path: 'knowledge/:id', element: <SettingsLayout activeSection="knowledge"><KnowledgeDetail /></SettingsLayout> },
           { path: 'settings', element: <Settings /> },
         ],

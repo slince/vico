@@ -1,7 +1,10 @@
 import {Hono} from 'hono';
+import {and, eq} from 'drizzle-orm';
 import type {Variables} from '../index.js';
 import {getAuthContext} from './helpers.js';
 import {getContainer} from '../container.js';
+import {getAgent} from '../agent/get-agent.js';
+import {schema} from '../db/db.js';
 
 export function agentRoutes(app: Hono<{ Variables: Variables }>) {
   // ── 列表 ──
@@ -61,6 +64,63 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
       throw e;
     }
     return c.json({ message: 'deleted' });
+  });
+
+  // ── 主对话 ──
+  /**
+   * 获取（必要时创建）当前用户在该 Agent 下的主对话。
+   *
+   * 绑定关系落在 agent_main_threads；若绑定的会话已被删除，则重建并覆盖，
+   * 保证前端拿到的 threadId 永远可用。
+   */
+  app.get('/api/v1/agents/:id/main-thread', async (c) => {
+    const auth = await getAuthContext(c);
+    if (auth instanceof Response) return auth;
+
+    const agentId = c.req.param('id');
+    const agentManager = getContainer().get('agentManager');
+    const detail = await agentManager.getById(agentId);
+    if (!detail) return c.json({ error: 'Agent not found' }, 404);
+
+    const db = getContainer().get('db');
+    const threadManager = getContainer().get('threadManager');
+    const bindingTable = schema.agent_main_threads;
+
+    const binding = await db.select().from(bindingTable)
+      .where(and(
+        eq(bindingTable.user_id, auth.userId),
+        eq(bindingTable.agent_id, agentId),
+      ))
+      .get();
+
+    if (binding) {
+      const existing = await threadManager.getById(auth.userId, binding.thread_id);
+      if (existing) return c.json({ threadId: binding.thread_id });
+    }
+
+    const agent = await getAgent(agentId);
+    const thread = await agent.createThread({ userId: auth.userId });
+    const now = Date.now();
+
+    if (binding) {
+      await db.update(bindingTable)
+        .set({ thread_id: thread.id, updated_at: now })
+        .where(and(
+          eq(bindingTable.user_id, auth.userId),
+          eq(bindingTable.agent_id, agentId),
+        ))
+        .run();
+    } else {
+      await db.insert(bindingTable).values({
+        user_id: auth.userId,
+        agent_id: agentId,
+        thread_id: thread.id,
+        created_at: now,
+        updated_at: now,
+      }).run();
+    }
+
+    return c.json({ threadId: thread.id });
   });
 
   // ── 替换知识库 ──

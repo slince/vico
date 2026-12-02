@@ -3,9 +3,11 @@
   "dashboard": "儀表板",
   "apps": "應用中心",
   "chat": "對話",
-  "teams": "Agent 團隊",
   "settings": "設定",
   "logout": "登出",
   "expand": "展開選單",
-  "tasks": "定時任務"
+  "tasks": "定時任務",
+  "agents": "Agent",
+  "agentsEmpty": "暫無 Agent",
+  "editAgent": "編輯 Agent"
 }

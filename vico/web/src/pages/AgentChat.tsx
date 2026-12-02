@@ -1,0 +1,229 @@
+// 1. React
+import { useEffect, useMemo } from 'react';
+
+// 2. 第三方
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useParams } from 'react-router-dom';
+import { AssistantRuntimeProvider, Tools, useAui } from '@assistant-ui/react';
+import { ChevronDown, MessageSquarePlus, Settings, SlidersHorizontal } from 'lucide-react';
+
+// 3. API / Hooks / Store
+import { api } from '@/api/client';
+import { useAssistantRuntime } from '@/hooks/use-assistant-runtime';
+import { useAgentSelection } from '@/stores/agent-selection';
+import { toolkit } from '@/tools/toolkit';
+
+// 4. UI / 子组件
+import { AgentAvatar } from '@/components/agent-avatar';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ChatPanel } from './chat/ChatPanel';
+
+interface AgentSummary {
+  id: string;
+  name: string;
+  avatar_icon?: string;
+  avatar_color?: string;
+  enabled?: number;
+  is_default?: number;
+}
+
+interface ThreadSummary {
+  id: string;
+  title: string | null;
+  updatedAt?: number;
+}
+
+/**
+ * 单个 Agent 的对话页。
+ *
+ * 路由：
+ * - `/agents/:id`           → 该 Agent 的主对话（首访时后端建好并绑定）
+ * - `/agents/:id/t/:threadId` → 该 Agent 下的任意会话（主对话或用户新建的会话）
+ *
+ * 与 `/chat` 的区别：ChatProvider 只在 `/chat` 挂载 runtime，这里自建 runtime 并
+ * 通过 `agentId` 固定对话所属 Agent。
+ */
+export default function AgentChat() {
+  const { i18n } = useTranslation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { id: agentId, threadId: routeThreadId } = useParams<{ id: string; threadId?: string }>();
+  const setSelectedAgent = useAgentSelection((s) => s.setSelectedAgent);
+
+  const { data: agent, isLoading: agentLoading } = useQuery({
+    queryKey: ['agent', agentId],
+    queryFn: () => api<AgentSummary>(`/agents/${agentId}`),
+    enabled: !!agentId,
+  });
+
+  // 主对话：进入 `/agents/:id` 时用它兜底，同时用于「主对话」标记
+  const { data: mainThread, isLoading: mainLoading } = useQuery({
+    queryKey: ['agent', agentId, 'main-thread'],
+    queryFn: () => api<{ threadId: string }>(`/agents/${agentId}/main-thread`),
+    enabled: !!agentId,
+    staleTime: Infinity,
+  });
+
+  const { data: threads } = useQuery({
+    queryKey: ['agent', agentId, 'threads'],
+    queryFn: () => api<ThreadSummary[]>(`/threads?agent_id=${agentId}`),
+    enabled: !!agentId,
+  });
+
+  const activeThreadId = routeThreadId ?? mainThread?.threadId;
+
+  // 把当前 Agent 同步到 composer 的 Agent 选择器，保证新建会话时带上同一个 Agent
+  useEffect(() => {
+    if (agent) {
+      setSelectedAgent(agent as never);
+    }
+  }, [agent, setSelectedAgent]);
+
+  const { mutate: createThread, isPending: creating } = useMutation({
+    mutationFn: () => api<ThreadSummary>('/threads', {
+      method: 'POST',
+      body: JSON.stringify({ agentId }),
+    }),
+    onSuccess: (thread) => {
+      queryClient.invalidateQueries({ queryKey: ['agent', agentId, 'threads'] });
+      navigate(`/agents/${agentId}/t/${thread.id}`);
+    },
+  });
+
+  if (agentLoading || mainLoading) {
+    return (
+      <div className="flex h-full flex-col gap-3 p-6">
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-full w-full" />
+      </div>
+    );
+  }
+
+  if (!agent) {
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+        {i18n.t('agents.notFound')}
+      </div>
+    );
+  }
+
+  const isMain = !!activeThreadId && activeThreadId === mainThread?.threadId;
+  const orderedThreads = useMemo(() => {
+    if (!threads) return [];
+    const main = threads.find((t) => t.id === mainThread?.threadId);
+    const rest = threads.filter((t) => t.id !== mainThread?.threadId);
+    return main ? [main, ...rest] : rest;
+  }, [threads, mainThread]);
+
+  const headerActions = (
+    <div className="flex items-center gap-1">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" className="gap-1 px-2 text-xs">
+            <SlidersHorizontal className="size-4" />
+            <span className="hidden sm:inline">
+              {isMain ? i18n.t('agents.thread.main') : i18n.t('agents.thread.current')}
+            </span>
+            <ChevronDown className="size-3 opacity-60" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuLabel>{i18n.t('agents.thread.title')}</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {orderedThreads.slice(0, 10).map((thread) => (
+            <DropdownMenuItem
+              key={thread.id}
+              onSelect={() => {
+                navigate(
+                  thread.id === mainThread?.threadId
+                    ? `/agents/${agentId}`
+                    : `/agents/${agentId}/t/${thread.id}`,
+                );
+              }}
+              className="gap-2"
+            >
+              <span className="truncate">
+                {thread.id === mainThread?.threadId
+                  ? i18n.t('agents.thread.main')
+                  : thread.title || i18n.t('chat.newChat')}
+              </span>
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem disabled={creating} onSelect={() => createThread()} className="gap-2">
+            <MessageSquarePlus className="size-4" />
+            {i18n.t('agents.thread.new')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-8"
+        title={i18n.t('agents.config')}
+        onClick={() => navigate(`/agents/${agentId}/config`)}
+      >
+        <Settings className="size-4" />
+      </Button>
+    </div>
+  );
+
+  return (
+    <AgentRuntime
+      key={activeThreadId}
+      agentId={agent.id}
+      threadId={activeThreadId}
+      headerActions={headerActions}
+      headerLeading={<AgentAvatar icon={agent.avatar_icon} color={agent.avatar_color} name={agent.name} className="size-7" />}
+      titleOverride={agent.name}
+    />
+  );
+}
+
+interface AgentRuntimeProps {
+  agentId: string;
+  threadId?: string;
+  headerLeading: React.ReactNode;
+  headerActions: React.ReactNode;
+  titleOverride: string;
+}
+
+/**
+ * runtime 必须挂在 key 变化即重建的独立组件里：切会话时整体重建，
+ * 避免 assistant-ui 内部状态串会话。
+ */
+function AgentRuntime({ agentId, threadId, headerLeading, headerActions, titleOverride }: AgentRuntimeProps) {
+  const runtime = useAssistantRuntime({ agentId, threadId });
+  const aui = useAui({ tools: Tools({ toolkit }) });
+
+  if (!runtime) {
+    return (
+      <div className="flex h-full flex-col gap-3 p-6">
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-full w-full" />
+      </div>
+    );
+  }
+
+  return (
+    <AssistantRuntimeProvider runtime={runtime} aui={aui}>
+      <ChatPanel
+        threadId={threadId}
+        headerLeading={headerLeading}
+        headerActions={headerActions}
+        titleOverride={titleOverride}
+      />
+    </AssistantRuntimeProvider>
+  );
+}

@@ -6,7 +6,6 @@ import {useAuth} from '@/hooks/use-auth';
 
 // 3. 页面
 import Threads from './Threads';
-import Agents from './Agents';
 import Skills from './Skills';
 import KnowledgeBases from './KnowledgeBases';
 
@@ -43,8 +42,7 @@ export default function Settings() {
       {section === 'users' && <UserManagement />}
       {section === 'models' && <ModelManagement isAdmin={isAdmin} />}
       {section === 'threads' && <Threads />}
-      {section === 'agents' && <Agents />}
-      {section === 'skills' && <Skills />}
+            {section === 'skills' && <Skills />}
       {section === 'knowledge' && <KnowledgeBases />}
     </SettingsLayout>
   );

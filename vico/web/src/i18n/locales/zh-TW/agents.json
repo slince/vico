@@ -59,5 +59,41 @@
   "skillsEmptyDesc": "請先在 Skill 管理頁面安裝 Skill 外掛",
   "knowledgeBoundCount": "已綁定 {{count}} 個知識庫",
   "knowledgeEmptyTitle": "暫無可用知識庫",
-  "knowledgeEmptyDesc": "請先建立知識庫並上傳文件"
+  "knowledgeEmptyDesc": "請先建立知識庫並上傳文件",
+  "notFound": "找不到 Agent",
+  "config": "設定",
+  "editDialog": {
+    "title": "編輯 Agent",
+    "description": "修改名稱與頭像，設定項請進入設定頁。",
+    "name": "名稱",
+    "icon": "圖示",
+    "color": "底色"
+  },
+  "avatar": {
+    "icons": {
+      "bot": "機器人",
+      "sparkles": "閃光",
+      "brain": "大腦",
+      "rocket": "火箭",
+      "star": "星星",
+      "wand": "魔法棒",
+      "code": "程式",
+      "book": "文件",
+      "flask": "實驗"
+    },
+    "colors": {
+      "slate": "石板灰",
+      "blue": "藍色",
+      "violet": "紫色",
+      "emerald": "翠綠",
+      "amber": "琥珀",
+      "rose": "玫紅"
+    }
+  },
+  "thread": {
+    "title": "切換工作階段",
+    "current": "目前工作階段",
+    "main": "主對話",
+    "new": "新對話"
+  }
 }

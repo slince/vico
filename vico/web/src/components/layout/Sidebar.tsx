@@ -1,9 +1,13 @@
 import {useMemo, useState} from 'react';
-import {NavLink, useNavigate} from 'react-router-dom';
+import {NavLink, useLocation, useNavigate} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
+import {useQuery} from '@tanstack/react-query';
 import {OverlayScrollbarsComponent} from 'overlayscrollbars-react';
 import type {PartialOptions} from 'overlayscrollbars';
 import {useAuth} from '@/hooks/use-auth';
+import {api} from '@/api/client';
+import {AgentAvatar} from '@/components/agent-avatar';
+import AgentEditDialog, {type EditableAgent} from '@/pages/agents/AgentEditDialog';
 import {usePersistedState} from '@/hooks/use-persisted-state';
 import {useChat} from '@/providers/chat-provider';
 import {cn} from '@/lib/utils';
@@ -20,6 +24,7 @@ import {
   Puzzle,
   Settings as SettingsIcon,
   CalendarClock,
+  Pencil,
   Users,
 } from 'lucide-react';
 import {Tooltip, TooltipContent, TooltipTrigger,} from '@/components/ui/tooltip';
@@ -40,6 +45,7 @@ const THREAD_LIST_SCROLL_OPTIONS: PartialOptions = {
 export function Sidebar() {
   const { user, logout } = useAuth();
   const { t } = useTranslation('sidebar');
+  const location = useLocation();
   const { t: tSettings } = useTranslation('settings');
   const navigate = useNavigate();
 
@@ -49,6 +55,8 @@ export function Sidebar() {
   // 侧边栏折叠态持久化，下次进入沿用
   const [collapsed, setCollapsed] = usePersistedState<boolean>('sidebar_collapsed', false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  // 二级列表中正在编辑的 Agent — 非空时弹出编辑弹窗
+  const [editingAgent, setEditingAgent] = useState<EditableAgent | null>(null);
 
   const toggle = () => setCollapsed((prev) => !prev);
 
@@ -63,9 +71,24 @@ export function Sidebar() {
   const navItems = useMemo(() => [
     { to: '/dashboard', label: t('dashboard'), icon: LayoutDashboard },
     { to: '/apps', label: t('apps'), icon: AppWindow },
+    { to: '/agents', label: t('agents'), icon: Bot },
     { to: '/tasks', label: t('tasks'), icon: CalendarClock },
     { to: '/chat', label: t('chat'), icon: MessageCircle },
   ], [t]);
+
+  // Agent 一级菜单下的二级列表 — 进入 /agents 路由时自动展开
+  const inAgentRoute =
+    location.pathname === '/agents' || location.pathname.startsWith('/agents/');
+  const currentAgentId = inAgentRoute
+    ? location.pathname.split('/')[2] ?? ''
+    : '';
+
+  const {data: agentList} = useQuery<AgentMenuItem[]>({
+    queryKey: ['agents'],
+    queryFn: () => api('/agents'),
+    enabled: inAgentRoute,
+    staleTime: 30_000,
+  });
 
   // 设置子项列表，与 Settings 页左侧 nav 保持一致，admin 项按角色过滤
   const settingsItems = useMemo(() => [
@@ -73,7 +96,6 @@ export function Sidebar() {
     { value: 'users', label: tSettings('users.tab'), icon: Users, adminOnly: true },
     { value: 'models', label: tSettings('llm.tab'), icon: Cpu, adminOnly: false },
     { value: 'threads', label: tSettings('threads.tab'), icon: MessageSquare, adminOnly: true },
-    { value: 'agents', label: tSettings('agents.tab'), icon: Bot, adminOnly: true },
     { value: 'skills', label: tSettings('skills.tab'), icon: Puzzle, adminOnly: true },
     { value: 'knowledge', label: tSettings('knowledge.tab'), icon: Database, adminOnly: true },
   ].filter((i) => !i.adminOnly || isAdmin), [tSettings, isAdmin]);
@@ -153,7 +175,57 @@ export function Sidebar() {
               </Tooltip>
             );
           }
-          return <div key={to}>{link}</div>;
+
+          // 「Agent」项下方就地展开二级 Agent 列表：头像 + 名称
+          return (
+            <div key={to}>
+              {link}
+              {to === '/agents' && inAgentRoute && (
+                <div className="mt-0.5 ml-4 space-y-0.5 border-l border-sidebar-border pl-2">
+                  {(agentList ?? []).map((agent) => (
+                    <div key={agent.id} className="group/agent relative flex items-center">
+                      <NavLink
+                        to={`/agents/${agent.id}`}
+                        className={cn(
+                          'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
+                          agent.id === currentAgentId
+                            ? 'bg-black/5 dark:bg-white/5 text-sidebar-accent-foreground font-medium'
+                            : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-sidebar-foreground',
+                        )}
+                      >
+                        <AgentAvatar
+                          icon={agent.avatar_icon}
+                          color={agent.avatar_color}
+                          name={agent.name}
+                          className="size-5"
+                        />
+                        <span className="truncate">{agent.name}</span>
+                      </NavLink>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          title={t('editAgent')}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setEditingAgent(agent);
+                          }}
+                          className="absolute right-1 shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-black/5 hover:text-foreground group-hover/agent:opacity-100 dark:hover:bg-white/5"
+                        >
+                          <Pencil size={12} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {(agentList ?? []).length === 0 && (
+                    <p className="text-muted-foreground px-2 py-1.5 text-xs">
+                      {t('agentsEmpty')}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
         })}
       </nav>
 
@@ -234,6 +306,22 @@ export function Sidebar() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <AgentEditDialog
+        agent={editingAgent}
+        open={!!editingAgent}
+        onOpenChange={(next) => {
+          if (!next) setEditingAgent(null);
+        }}
+      />
     </aside>
   );
+}
+
+/** 侧边栏二级 Agent 列表项的最小字段 */
+interface AgentMenuItem {
+  id: string;
+  name: string;
+  avatar_icon?: string;
+  avatar_color?: string;
 }

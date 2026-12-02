@@ -3,9 +3,11 @@
   "dashboard": "Dashboard",
   "apps": "Apps",
   "chat": "Chat",
-  "teams": "Agent Teams",
   "settings": "Settings",
   "logout": "Logout",
   "expand": "Expand menu",
-  "tasks": "Scheduled tasks"
+  "tasks": "Scheduled tasks",
+  "agents": "Agent",
+  "agentsEmpty": "No agents yet",
+  "editAgent": "Edit agent"
 }
