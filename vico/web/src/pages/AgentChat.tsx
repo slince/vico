@@ -54,7 +54,8 @@ interface ThreadSummary {
  * 通过 `agentId` 固定对话所属 Agent。
  */
 export default function AgentChat() {
-  const { i18n } = useTranslation();
+  // agents 为默认命名空间；跨命名空间取会话文案需显式带前缀（threads:xxx）
+  const { t } = useTranslation(['agents', 'threads']);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { id: agentId, threadId: routeThreadId } = useParams<{ id: string; threadId?: string }>();
@@ -112,7 +113,7 @@ export default function AgentChat() {
   if (!agent) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        {i18n.t('agents.notFound')}
+        {t('notFound')}
       </div>
     );
   }
@@ -133,13 +134,13 @@ export default function AgentChat() {
           <Button variant="ghost" size="sm" className="gap-1 px-2 text-xs">
             <SlidersHorizontal className="size-4" />
             <span className="hidden sm:inline">
-              {isMain ? i18n.t('agents.thread.main') : i18n.t('agents.thread.current')}
+              {isMain ? t('thread.main') : t('thread.current')}
             </span>
             <ChevronDown className="size-3 opacity-60" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
-          <DropdownMenuLabel>{i18n.t('agents.thread.title')}</DropdownMenuLabel>
+          <DropdownMenuLabel>{t('thread.title')}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {orderedThreads.slice(0, 10).map((thread) => (
             <DropdownMenuItem
@@ -155,15 +156,15 @@ export default function AgentChat() {
             >
               <span className="truncate">
                 {thread.id === mainThread?.threadId
-                  ? i18n.t('agents.thread.main')
-                  : thread.title || i18n.t('chat.newChat')}
+                  ? t('thread.main')
+                  : thread.title || t('threads:newChat')}
               </span>
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={creating} onSelect={() => createThread()} className="gap-2">
             <MessageSquarePlus className="size-4" />
-            {i18n.t('agents.thread.new')}
+            {t('thread.new')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -172,7 +173,7 @@ export default function AgentChat() {
         variant="ghost"
         size="icon"
         className="size-8"
-        title={i18n.t('agents.config')}
+        title={t('config')}
         onClick={() => navigate(`/agents/${agentId}/config`)}
       >
         <Settings className="size-4" />
