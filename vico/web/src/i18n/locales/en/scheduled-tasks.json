@@ -1,0 +1,135 @@
+{
+  "title": "Scheduled tasks",
+  "description": "Wake an agent on a schedule with a prompt; output is delivered to a new or an existing conversation.",
+  "newTask": "New task",
+  "refresh": "Refresh",
+  "neverRun": "Never run",
+  "empty": {
+    "title": "No scheduled tasks yet",
+    "description": "Create a task, pick an agent, a schedule and a delivery target — it runs automatically."
+  },
+  "columns": {
+    "name": "Task",
+    "agent": "Agent",
+    "schedule": "Schedule",
+    "nextRun": "Next run",
+    "lastRun": "Last run",
+    "status": "Status"
+  },
+  "status": {
+    "active": "Active",
+    "paused": "Paused",
+    "pausedHint": "Paused"
+  },
+  "schedule": {
+    "hourly": "Hourly",
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "custom": "Custom cron",
+    "descHourly": "Every hour at minute {{minute}}",
+    "descDaily": "Every day at {{time}}",
+    "descWeekly": "Every {{weekday}} at {{time}}",
+    "descCustom": "Custom {{cron}}"
+  },
+  "weekday": {
+    "0": "Sunday",
+    "1": "Monday",
+    "2": "Tuesday",
+    "3": "Wednesday",
+    "4": "Thursday",
+    "5": "Friday",
+    "6": "Saturday"
+  },
+  "form": {
+    "createTitle": "New scheduled task",
+    "editTitle": "Edit scheduled task",
+    "description": "When due, the selected agent runs one full conversation with this prompt.",
+    "name": "Task name",
+    "namePlaceholder": "e.g. Morning industry digest",
+    "prompt": "Prompt",
+    "promptPlaceholder": "Describe what the task should do, e.g. search today's AI news, list 5 key points with sources.",
+    "promptHint": "The prompt is sent to the agent as the first user message of the conversation.",
+    "agent": "Agent",
+    "agentPlaceholder": "Select an agent",
+    "scheduleType": "Schedule",
+    "minute": "Minute",
+    "minuteOption": "Minute {{minute}}",
+    "time": "Time",
+    "weekday": "Weekday",
+    "cron": "Cron expression",
+    "cronPlaceholder": "0 9 * * 1-5",
+    "cronHint": "Standard 5 fields: minute hour day month weekday. Supports * ranges, steps and lists.",
+    "cronPreview": "Cron preview",
+    "delivery": "Delivery",
+    "targetThread": "Target conversation",
+    "targetThreadPlaceholder": "Select a conversation",
+    "untitledThread": "Untitled conversation",
+    "noThread": "No conversations yet — create one in Chat first.",
+    "cancel": "Cancel",
+    "create": "Create",
+    "save": "Save",
+    "created": "Scheduled task created",
+    "saved": "Scheduled task updated",
+    "errors": {
+      "name": "Task name is required",
+      "prompt": "Prompt is required",
+      "agent": "Please select an agent",
+      "cronEmpty": "Cron expression is required",
+      "cronSegments": "Cron must have 5 fields: minute hour day month weekday",
+      "cronField": "Cron value out of range or invalid syntax",
+      "thread": "Please select a conversation"
+    },
+    "approvalMode": "Approval policy"
+  },
+  "delivery": {
+    "newThread": "New conversation each run",
+    "existingThread": "Deliver to an existing conversation",
+    "hint": {
+      "new-thread": "Each run opens a fresh conversation, keeping history isolated.",
+      "existing-thread": "Each run appends to the same conversation, accumulating context."
+    }
+  },
+  "detail": {
+    "back": "Back to list",
+    "notFound": "Scheduled task not found or deleted.",
+    "agentLabel": "Agent",
+    "edit": "Edit",
+    "pause": "Pause",
+    "resume": "Resume",
+    "runNow": "Run now",
+    "running": "Running",
+    "runSuccess": "Task finished",
+    "runFailed": "Task failed",
+    "openThread": "Open conversation",
+    "paused": "Task paused",
+    "resumed": "Task resumed",
+    "scheduleTitle": "Run configuration",
+    "scheduleLabel": "Schedule",
+    "cronLabel": "Cron",
+    "nextRunLabel": "Next run",
+    "lastRunLabel": "Last run",
+    "lastResultLabel": "Last result",
+    "timezoneLabel": "Timezone",
+    "runCountLabel": "Total runs",
+    "deliveryLabel": "Delivery",
+    "lastThreadLabel": "Latest output conversation",
+    "viewThread": "Open conversation",
+    "promptTitle": "Prompt",
+    "success": "Success",
+    "approvalLabel": "Approval policy"
+  },
+  "approval": {
+    "hint": {
+      "readonly": "Read-only tools pass automatically; edits need approval. Scheduled runs are unattended, so an approval-gated write waits until timeout.",
+      "full-access": "Everything passes without approval. Takes effect unattended, so use only with trusted agents."
+    }
+  },
+  "delete": {
+    "action": "Delete",
+    "title": "Delete this scheduled task?",
+    "description": "“{{name}}” will stop triggering after deletion. Conversations it produced are kept. This cannot be undone.",
+    "cancel": "Cancel",
+    "confirm": "Delete",
+    "success": "Scheduled task deleted"
+  }
+}

@@ -2,6 +2,7 @@ import {serve} from '@hono/node-server';
 import {bootstrap} from './bootstrap.js';
 import {app, wss} from './app.js';
 import {getContainer} from './container.js';
+import {startScheduler} from './scheduled/scheduler.js';
 
 // better-auth 会话用户/会话对象（getAuth 返回 any，类型随 auth 实现演进，这里保持宽松）
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,6 +18,9 @@ async function main() {
   const container = getContainer();
   const logger = container.get('logger');
   const serverConfig = container.getConfig('server');
+
+  // 定时任务调度器（进程内轮询，30s 一次）
+  startScheduler(logger);
 
   // websocket.server 注入 wss：@hono/node-server 在 HTTP upgrade 时把连接交给 WebSocketServer 处理
   serve({

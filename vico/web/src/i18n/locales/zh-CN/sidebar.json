@@ -6,5 +6,6 @@
   "teams": "Agent 团队",
   "settings": "设置",
   "logout": "退出登录",
-  "expand": "展开菜单"
+  "expand": "展开菜单",
+  "tasks": "定时任务"
 }

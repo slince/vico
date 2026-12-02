@@ -19,6 +19,7 @@ import {
   PanelLeft,
   Puzzle,
   Settings as SettingsIcon,
+  CalendarClock,
   Users,
 } from 'lucide-react';
 import {Tooltip, TooltipContent, TooltipTrigger,} from '@/components/ui/tooltip';
@@ -62,6 +63,7 @@ export function Sidebar() {
   const navItems = useMemo(() => [
     { to: '/dashboard', label: t('dashboard'), icon: LayoutDashboard },
     { to: '/apps', label: t('apps'), icon: AppWindow },
+    { to: '/tasks', label: t('tasks'), icon: CalendarClock },
     { to: '/chat', label: t('chat'), icon: MessageCircle },
   ], [t]);
 

@@ -1,0 +1,1 @@
+ALTER TABLE `scheduled_tasks` ADD `approval_mode` text DEFAULT 'readonly' NOT NULL;

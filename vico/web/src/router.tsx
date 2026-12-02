@@ -11,6 +11,8 @@ import KnowledgeDetail from '@/pages/KnowledgeDetail';
 import Settings from '@/pages/Settings';
 import SettingsLayout from '@/pages/settings/SettingsLayout';
 import Chat from '@/pages/Chat';
+import ScheduledTasks from '@/pages/scheduled-tasks';
+import ScheduledTaskDetail from '@/pages/scheduled-tasks/TaskDetail';
 
 function AuthWrapper() {
   return (
@@ -43,6 +45,8 @@ export const router = createBrowserRouter([
           { path: 'apps/:appId', element: <LightApp /> },
           { path: 'chat', element: <Chat /> },
           { path: 'chat/:threadId', element: <Chat /> },
+          { path: 'tasks', element: <ScheduledTasks /> },
+          { path: 'tasks/:id', element: <ScheduledTaskDetail /> },
           { path: 'agents/:id', element: <SettingsLayout activeSection="agents"><AgentDetail /></SettingsLayout> },
           { path: 'knowledge/:id', element: <SettingsLayout activeSection="knowledge"><KnowledgeDetail /></SettingsLayout> },
           { path: 'settings', element: <Settings /> },

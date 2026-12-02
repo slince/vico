@@ -1,5 +1,8 @@
 {
-  "composer": { "placeholder": "Type a message...", "send": "Send" },
+  "composer": {
+    "placeholder": "Type a message...",
+    "send": "Send"
+  },
   "message": {
     "thinking": "Thinking...",
     "copy": "Copy",
@@ -45,8 +48,12 @@
     "groupCount": "{{count}} chats",
     "reorderGroup": "Reorder group"
   },
-  "welcome": { "title": "How can I help you?" },
-  "thinking": { "runningTool": "Running {{tool}}" },
+  "welcome": {
+    "title": "How can I help you?"
+  },
+  "thinking": {
+    "runningTool": "Running {{tool}}"
+  },
   "thread": {
     "scrollToBottom": "Scroll to bottom",
     "sendMessage": "Send message",
@@ -58,7 +65,10 @@
     "edit": "Edit",
     "cancel": "Cancel",
     "update": "Update",
-    "branch": { "previous": "Previous", "next": "Next" },
+    "branch": {
+      "previous": "Previous",
+      "next": "Next"
+    },
     "export": "Export as Markdown",
     "archive": "Archive",
     "delete": "Delete"
@@ -110,13 +120,20 @@
       "exitCode": "Exit code: {{code}}"
     },
     "fileRead": {
-      "title": { "read": "Read File", "glob": "Find Files", "grep": "Search Content" },
+      "title": {
+        "read": "Read File",
+        "glob": "Find Files",
+        "grep": "Search Content"
+      },
       "noMatch": "No matches found",
       "copy": "Copy file content",
       "startLine": "Line {{line}}"
     },
     "fileWrite": {
-      "title": { "write": "Write File", "edit": "Edit File" },
+      "title": {
+        "write": "Write File",
+        "edit": "Edit File"
+      },
       "created": "Created",
       "updated": "Updated",
       "lines": "{{n}} lines",
@@ -125,14 +142,24 @@
       "path": "Path: {{path}}"
     },
     "browser": {
-      "title": { "browser_navigate": "Navigate", "browser_snapshot": "Page Snapshot", "browser_click": "Click Element" },
+      "title": {
+        "browser_navigate": "Navigate",
+        "browser_snapshot": "Page Snapshot",
+        "browser_click": "Click Element"
+      },
       "noTitle": "(No title)",
       "url": "URL: {{url}}",
       "selector": "Selector: {{selector}}"
     },
     "simple": {
-      "title": { "todo_write": "Todo List" },
-      "status": { "pending": "Pending", "in_progress": "In Progress", "completed": "Completed" },
+      "title": {
+        "todo_write": "Todo List"
+      },
+      "status": {
+        "pending": "Pending",
+        "in_progress": "In Progress",
+        "completed": "Completed"
+      },
       "noTasks": "No tasks"
     },
     "webFetch": {
@@ -206,5 +233,24 @@
     "mute": "Mute",
     "unmute": "Unmute",
     "disconnect": "Disconnect"
+  },
+  "approvalMode": {
+    "trigger": "Approval policy",
+    "approve-all": {
+      "label": "Review mode",
+      "description": "Every tool call needs approval"
+    },
+    "readonly": {
+      "label": "Read-only",
+      "description": "Read-only tools pass automatically; edits need approval"
+    },
+    "workspace": {
+      "label": "In-workspace edits",
+      "description": "Full access inside the workspace; outside needs approval"
+    },
+    "full-access": {
+      "label": "Full access",
+      "description": "Everything passes without approval"
+    }
   }
 }

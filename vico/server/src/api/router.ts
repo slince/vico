@@ -15,6 +15,7 @@ import { fsRoutes } from './fs.js';
 import { providerRoutes } from './providers.js';
 import { terminalRoutes } from './terminal.js';
 import { appRoutes } from './apps.js';
+import { scheduledTaskRoutes } from './scheduled-tasks.js';
 export function registerRoutes(app: Hono<{ Variables: Variables }>) {
   authRoutes(app);
   agentRoutes(app);
@@ -31,4 +32,5 @@ export function registerRoutes(app: Hono<{ Variables: Variables }>) {
   providerRoutes(app);
   terminalRoutes(app);
   appRoutes(app);
+  scheduledTaskRoutes(app);
 }

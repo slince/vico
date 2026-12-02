@@ -1,0 +1,135 @@
+{
+  "title": "定时任务",
+  "description": "按计划自动唤起 Agent 执行提示词，产物投递到新会话或指定会话。",
+  "newTask": "新建任务",
+  "refresh": "刷新",
+  "neverRun": "从未运行",
+  "empty": {
+    "title": "还没有定时任务",
+    "description": "创建一条任务，选择 Agent、运行时机与投递方式，到点自动执行。"
+  },
+  "columns": {
+    "name": "任务",
+    "agent": "关联 Agent",
+    "schedule": "运行时机",
+    "nextRun": "下次运行",
+    "lastRun": "最后运行",
+    "status": "状态"
+  },
+  "status": {
+    "active": "运行中",
+    "paused": "已暂停",
+    "pausedHint": "已暂停"
+  },
+  "schedule": {
+    "hourly": "每小时",
+    "daily": "每天",
+    "weekly": "每周",
+    "custom": "自定义 cron",
+    "descHourly": "每小时第 {{minute}} 分",
+    "descDaily": "每天 {{time}}",
+    "descWeekly": "每{{weekday}} {{time}}",
+    "descCustom": "自定义 {{cron}}"
+  },
+  "weekday": {
+    "0": "周日",
+    "1": "周一",
+    "2": "周二",
+    "3": "周三",
+    "4": "周四",
+    "5": "周五",
+    "6": "周六"
+  },
+  "form": {
+    "createTitle": "新建定时任务",
+    "editTitle": "编辑定时任务",
+    "description": "任务到点后会以所选 Agent 身份，用这段提示词跑一次完整会话。",
+    "name": "任务名称",
+    "namePlaceholder": "例如：每天早上汇总行业新闻",
+    "prompt": "提示词",
+    "promptPlaceholder": "描述这个定时任务要做什么，例如：搜索今天的 AI 行业动态，输出 5 条要点并注明来源。",
+    "promptHint": "提示词会作为会话的第一条用户消息发给 Agent。",
+    "agent": "Agent",
+    "agentPlaceholder": "选择执行的 Agent",
+    "scheduleType": "运行时机",
+    "minute": "分钟",
+    "minuteOption": "第 {{minute}} 分",
+    "time": "时间",
+    "weekday": "星期",
+    "cron": "cron 表达式",
+    "cronPlaceholder": "0 9 * * 1-5",
+    "cronHint": "标准五段格式：分 时 日 月 周，支持 * / 区间 / 步长 / 逗号列表。",
+    "cronPreview": "cron 预览",
+    "delivery": "投递方式",
+    "targetThread": "目标会话",
+    "targetThreadPlaceholder": "选择要投递的会话",
+    "untitledThread": "未命名会话",
+    "noThread": "暂无可用会话，请先在对话页创建。",
+    "cancel": "取消",
+    "create": "创建",
+    "save": "保存",
+    "created": "定时任务已创建",
+    "saved": "定时任务已更新",
+    "errors": {
+      "name": "请填写任务名称",
+      "prompt": "请填写提示词",
+      "agent": "请选择 Agent",
+      "cronEmpty": "cron 表达式不能为空",
+      "cronSegments": "cron 必须是五段：分 时 日 月 周",
+      "cronField": "cron 取值超出范围或语法不合法",
+      "thread": "请选择要投递的会话"
+    },
+    "approvalMode": "审批策略"
+  },
+  "delivery": {
+    "newThread": "每次新建会话",
+    "existingThread": "投递到已有会话",
+    "hint": {
+      "new-thread": "每次运行都会新开一个会话，历史不互相干扰。",
+      "existing-thread": "每次运行都会追加到同一个会话里，上下文连续累积。"
+    }
+  },
+  "detail": {
+    "back": "返回列表",
+    "notFound": "定时任务不存在或已被删除。",
+    "agentLabel": "Agent",
+    "edit": "编辑",
+    "pause": "暂停",
+    "resume": "恢复",
+    "runNow": "立即运行",
+    "running": "运行中",
+    "runSuccess": "任务已执行完成",
+    "runFailed": "任务执行失败",
+    "openThread": "查看会话",
+    "paused": "任务已暂停",
+    "resumed": "任务已恢复",
+    "scheduleTitle": "运行配置",
+    "scheduleLabel": "运行时机",
+    "cronLabel": "cron",
+    "nextRunLabel": "下次运行",
+    "lastRunLabel": "最后运行",
+    "lastResultLabel": "上次结果",
+    "timezoneLabel": "时区",
+    "runCountLabel": "累计运行次数",
+    "deliveryLabel": "投递方式",
+    "lastThreadLabel": "最近产出会话",
+    "viewThread": "打开会话",
+    "promptTitle": "提示词",
+    "success": "成功",
+    "approvalLabel": "审批策略"
+  },
+  "approval": {
+    "hint": {
+      "readonly": "只读工具自动通过，修改需审批。定时任务无人值守，需要审批的写操作会一直等到超时失败。",
+      "full-access": "不做任何审批直接通过。无人值守下会直接生效，请只在可信 Agent 上使用。"
+    }
+  },
+  "delete": {
+    "action": "删除",
+    "title": "确认删除这个定时任务？",
+    "description": "「{{name}}」删除后不再触发，已产生的会话会保留。此操作不可撤销。",
+    "cancel": "取消",
+    "confirm": "确认删除",
+    "success": "定时任务已删除"
+  }
+}

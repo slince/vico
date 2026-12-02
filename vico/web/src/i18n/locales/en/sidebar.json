@@ -6,5 +6,6 @@
   "teams": "Agent Teams",
   "settings": "Settings",
   "logout": "Logout",
-  "expand": "Expand menu"
+  "expand": "Expand menu",
+  "tasks": "Scheduled tasks"
 }

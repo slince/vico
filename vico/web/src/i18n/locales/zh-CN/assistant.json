@@ -1,5 +1,10 @@
 {
-  "composer": { "placeholder": "输入消息...", "send": "发送", "inputLabel": "消息输入", "cancelSending": "取消发送" },
+  "composer": {
+    "placeholder": "输入消息...",
+    "send": "发送",
+    "inputLabel": "消息输入",
+    "cancelSending": "取消发送"
+  },
   "message": {
     "thinking": "思考中...",
     "reasoning": "思考过程",
@@ -47,8 +52,12 @@
     "groupCount": "{{count}} 个会话",
     "reorderGroup": "拖拽调整分组顺序"
   },
-  "welcome": { "title": "请问有什么可以帮您？" },
-  "thinking": { "runningTool": "正在运行 {{tool}}" },
+  "welcome": {
+    "title": "请问有什么可以帮您？"
+  },
+  "thinking": {
+    "runningTool": "正在运行 {{tool}}"
+  },
   "thread": {
     "scrollToBottom": "滚动到底部",
     "sendMessage": "发送消息",
@@ -60,7 +69,10 @@
     "edit": "编辑",
     "cancel": "取消",
     "update": "更新",
-    "branch": { "previous": "上一条", "next": "下一条" },
+    "branch": {
+      "previous": "上一条",
+      "next": "下一条"
+    },
     "export": "导出为 Markdown",
     "archive": "归档",
     "delete": "删除"
@@ -113,13 +125,20 @@
       "copy": "复制命令"
     },
     "fileRead": {
-      "title": { "read": "读取文件", "glob": "查找文件", "grep": "搜索内容" },
+      "title": {
+        "read": "读取文件",
+        "glob": "查找文件",
+        "grep": "搜索内容"
+      },
       "noMatch": "未找到匹配",
       "copy": "复制文件内容",
       "startLine": "起始行 {{line}}"
     },
     "fileWrite": {
-      "title": { "write": "写入文件", "edit": "编辑文件" },
+      "title": {
+        "write": "写入文件",
+        "edit": "编辑文件"
+      },
       "created": "已创建",
       "updated": "已更新",
       "lines": "{{n}} 行",
@@ -128,14 +147,24 @@
       "path": "路径：{{path}}"
     },
     "browser": {
-      "title": { "browser_navigate": "浏览器导航", "browser_snapshot": "页面快照", "browser_click": "点击元素" },
+      "title": {
+        "browser_navigate": "浏览器导航",
+        "browser_snapshot": "页面快照",
+        "browser_click": "点击元素"
+      },
       "noTitle": "（无标题）",
       "url": "URL：{{url}}",
       "selector": "选择器：{{selector}}"
     },
     "simple": {
-      "title": { "todo_write": "任务清单" },
-      "status": { "pending": "待处理", "in_progress": "进行中", "completed": "已完成" },
+      "title": {
+        "todo_write": "任务清单"
+      },
+      "status": {
+        "pending": "待处理",
+        "in_progress": "进行中",
+        "completed": "已完成"
+      },
       "noTasks": "无任务"
     },
     "webFetch": {
@@ -219,5 +248,24 @@
   "feedback": {
     "helpful": "有帮助",
     "notHelpful": "没有帮助"
+  },
+  "approvalMode": {
+    "trigger": "审批政策模式",
+    "approve-all": {
+      "label": "审查模式",
+      "description": "任何工具都需要审批"
+    },
+    "readonly": {
+      "label": "只读模式",
+      "description": "只读工具自动通过，修改需审批"
+    },
+    "workspace": {
+      "label": "工作区内修改",
+      "description": "工作区内完全权限，越界需审批"
+    },
+    "full-access": {
+      "label": "完全权限",
+      "description": "不做任何审批直接通过"
+    }
   }
 }

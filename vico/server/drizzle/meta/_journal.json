@@ -113,6 +113,20 @@
       "when": 1795356020031,
       "tag": "0016_light_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796000000000,
+      "tag": "0017_scheduled_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796100000000,
+      "tag": "0018_scheduled_task_approval_mode",
+      "breakpoints": true
     }
   ]
 }

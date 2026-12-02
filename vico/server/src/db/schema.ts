@@ -180,3 +180,38 @@ export const light_apps = sqliteTable('light_apps', {
   installed_at: integer('installed_at').notNull(),
   updated_at: integer('updated_at').notNull(),
 });
+
+/**
+ * 定时任务表 — 用户录入的自动化任务。
+ *
+ * 运行时机统一收敛成 cron：`schedule_type` + `schedule_config` 只用于前端回填表单，
+ * 调度与计算下次运行一律以 `cron_expression` 为准。
+ * `delivery_mode` 决定产物投递位置：new-thread 每次新建会话，existing-thread 投递到指定会话。
+ */
+export const scheduled_tasks = sqliteTable('scheduled_tasks', {
+  id: text('id').primaryKey(),
+  user_id: text('user_id').notNull().references(() => user.id),
+  name: text('name').notNull(),
+  prompt: text('prompt').notNull(),
+  agent_id: text('agent_id').notNull().references(() => agents.id),
+  schedule_type: text('schedule_type').notNull().default('daily'),
+  schedule_config: text('schedule_config').notNull().default('{}'),
+  cron_expression: text('cron_expression').notNull(),
+  timezone: text('timezone').notNull().default('Asia/Shanghai'),
+  delivery_mode: text('delivery_mode').notNull().default('new-thread'),
+  /** 审批策略：无人值守只开放 readonly / full-access 两档（其它档需要人工批准） */
+  approval_mode: text('approval_mode').notNull().default('readonly'),
+  target_thread_id: text('target_thread_id'),
+  status: text('status').notNull().default('active'),
+  next_run_at: integer('next_run_at'),
+  last_run_at: integer('last_run_at'),
+  last_run_status: text('last_run_status'),
+  last_run_error: text('last_run_error'),
+  last_thread_id: text('last_thread_id'),
+  run_count: integer('run_count').notNull().default(0),
+  created_at: integer('created_at').notNull(),
+  updated_at: integer('updated_at').notNull(),
+}, (table) => ({
+  userIdx: index('idx_scheduled_tasks_user').on(table.user_id),
+  dueIdx: index('idx_scheduled_tasks_due').on(table.status, table.next_run_at),
+}));

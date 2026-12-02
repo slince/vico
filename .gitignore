@@ -10,3 +10,5 @@ data/
 tsconfig.tsbuildinfo
 .pnpm-store/*
 vico/**/*.js
+
+.DS_Store
