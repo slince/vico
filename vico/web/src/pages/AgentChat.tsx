@@ -1,5 +1,5 @@
 // 1. React
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 
 // 2. 第三方
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -118,12 +118,13 @@ export default function AgentChat() {
   }
 
   const isMain = !!activeThreadId && activeThreadId === mainThread?.threadId;
-  const orderedThreads = useMemo(() => {
-    if (!threads) return [];
-    const main = threads.find((t) => t.id === mainThread?.threadId);
-    const rest = threads.filter((t) => t.id !== mainThread?.threadId);
-    return main ? [main, ...rest] : rest;
-  }, [threads, mainThread]);
+  // 普通计算即可 —— 不能放在上面的 early return 之后用 useMemo，否则 hooks 数量在
+  // loading → loaded 两次渲染间不一致，直接抛 "Rendered more hooks than during previous render"
+  const threadList = threads ?? [];
+  const mainThreadItem = threadList.find((t) => t.id === mainThread?.threadId);
+  const orderedThreads = mainThreadItem
+    ? [mainThreadItem, ...threadList.filter((t) => t.id !== mainThreadItem.id)]
+    : threadList;
 
   const headerActions = (
     <div className="flex items-center gap-1">
