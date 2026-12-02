@@ -229,134 +229,109 @@ export function TaskFormDialog({ open, onOpenChange, task, onSaved }: TaskFormDi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{isEdit ? t('form.editTitle') : t('form.createTitle')}</DialogTitle>
           <DialogDescription>{t('form.description')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-5 py-2">
-          {/* 任务名称 */}
-          <div className="space-y-2">
-            <Label htmlFor="task-name">{t('form.name')}</Label>
-            <Input
-              id="task-name"
-              value={name}
-              maxLength={64}
-              placeholder={t('form.namePlaceholder')}
-              onChange={(e) => setName(e.target.value)}
-              aria-invalid={errors.name || undefined}
-            />
-            {errors.name && <p className="text-xs text-destructive">{t('form.errors.name')}</p>}
-          </div>
-
-          {/* 提示词 */}
-          <div className="space-y-2">
-            <Label htmlFor="task-prompt">{t('form.prompt')}</Label>
-            <Textarea
-              id="task-prompt"
-              value={prompt}
-              rows={5}
-              maxLength={8000}
-              placeholder={t('form.promptPlaceholder')}
-              onChange={(e) => setPrompt(e.target.value)}
-              aria-invalid={errors.prompt || undefined}
-            />
-            {errors.prompt
-              ? <p className="text-xs text-destructive">{t('form.errors.prompt')}</p>
-              : <p className="text-xs text-muted-foreground">{t('form.promptHint')}</p>}
-          </div>
-
-          {/* Agent */}
-          <div className="space-y-2">
-            <Label>{t('form.agent')}</Label>
-            <Select value={agentId} onValueChange={setAgentId}>
-              <SelectTrigger aria-invalid={errors.agent || undefined}>
-                <SelectValue placeholder={t('form.agentPlaceholder')} />
-              </SelectTrigger>
-              <SelectContent>
-                {(agents ?? []).map((agent) => (
-                  <SelectItem key={agent.id} value={agent.id}>{agent.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.agent && <p className="text-xs text-destructive">{t('form.errors.agent')}</p>}
-          </div>
-
-          {/* 运行时机：第一级 */}
-          <div className="space-y-2">
-            <Label>{t('form.scheduleType')}</Label>
-            <Select
-              value={scheduleType}
-              onValueChange={(value) => setScheduleType(value as ScheduleType)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="hourly">{t('schedule.hourly')}</SelectItem>
-                <SelectItem value="daily">{t('schedule.daily')}</SelectItem>
-                <SelectItem value="weekly">{t('schedule.weekly')}</SelectItem>
-                <SelectItem value="custom">{t('schedule.custom')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* 运行时机：第二级，随第一级联动 */}
-          {scheduleType === 'hourly' && (
+        <div className="grid gap-6 py-2 sm:min-h-[520px] sm:grid-cols-[minmax(0,1fr)_20rem]">
+          {/* 左栏：任务名称 + 提示词 */}
+          <div className="flex min-h-0 flex-col gap-5">
+            {/* 任务名称 */}
             <div className="space-y-2">
-              <Label htmlFor="task-minute">{t('form.minute')}</Label>
-              <Select value={String(minute)} onValueChange={(v) => setMinute(Number(v))}>
-                <SelectTrigger id="task-minute">
-                  <SelectValue />
+              <Label htmlFor="task-name">{t('form.name')}</Label>
+              <Input
+                id="task-name"
+                value={name}
+                maxLength={64}
+                placeholder={t('form.namePlaceholder')}
+                onChange={(e) => setName(e.target.value)}
+                aria-invalid={errors.name || undefined}
+              />
+              {errors.name && <p className="text-xs text-destructive">{t('form.errors.name')}</p>}
+            </div>
+
+            {/* 提示词：占满左栏剩余高度 */}
+            <div className="flex min-h-0 flex-1 flex-col gap-2">
+              <Label htmlFor="task-prompt">{t('form.prompt')}</Label>
+              <Textarea
+                id="task-prompt"
+                value={prompt}
+                rows={12}
+                maxLength={8000}
+                placeholder={t('form.promptPlaceholder')}
+                onChange={(e) => setPrompt(e.target.value)}
+                aria-invalid={errors.prompt || undefined}
+                className="min-h-[240px] flex-1 resize-none"
+              />
+              {errors.prompt
+                ? <p className="text-xs text-destructive">{t('form.errors.prompt')}</p>
+                : <p className="text-xs text-muted-foreground">{t('form.promptHint')}</p>}
+            </div>
+          </div>
+
+          {/* 右栏：Agent / 运行时机 / 审批策略 / 投递方式 */}
+          <div className="space-y-5">
+            {/* Agent */}
+            <div className="space-y-2">
+              <Label>{t('form.agent')}</Label>
+              <Select value={agentId} onValueChange={setAgentId}>
+                <SelectTrigger aria-invalid={errors.agent || undefined}>
+                  <SelectValue placeholder={t('form.agentPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {Array.from({ length: 60 }, (_, i) => i).map((m) => (
-                    <SelectItem key={m} value={String(m)}>
-                      {t('form.minuteOption', { minute: m })}
-                    </SelectItem>
+                  {(agents ?? []).map((agent) => (
+                    <SelectItem key={agent.id} value={agent.id}>{agent.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {errors.agent && <p className="text-xs text-destructive">{t('form.errors.agent')}</p>}
             </div>
-          )}
 
-          {scheduleType === 'daily' && (
+            {/* 运行时机：第一级 */}
             <div className="space-y-2">
-              <Label htmlFor="task-time">{t('form.time')}</Label>
-              <Input
-                id="task-time"
-                type="time"
-                value={`${pad2(hour)}:${pad2(minute)}`}
-                onChange={(e) => {
-                  const [h, m] = e.target.value.split(':');
-                  if (h) setHour(Number(h));
-                  if (m) setMinute(Number(m));
-                }}
-                className="w-40"
-              />
+              <Label>{t('form.scheduleType')}</Label>
+              <Select
+                value={scheduleType}
+                onValueChange={(value) => setScheduleType(value as ScheduleType)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="hourly">{t('schedule.hourly')}</SelectItem>
+                  <SelectItem value="daily">{t('schedule.daily')}</SelectItem>
+                  <SelectItem value="weekly">{t('schedule.weekly')}</SelectItem>
+                  <SelectItem value="custom">{t('schedule.custom')}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-          )}
 
-          {scheduleType === 'weekly' && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            {/* 运行时机：第二级，随第一级联动 */}
+            {scheduleType === 'hourly' && (
               <div className="space-y-2">
-                <Label>{t('form.weekday')}</Label>
-                <Select value={String(weekday)} onValueChange={(v) => setWeekday(Number(v))}>
-                  <SelectTrigger>
+                <Label htmlFor="task-minute">{t('form.minute')}</Label>
+                <Select value={String(minute)} onValueChange={(v) => setMinute(Number(v))}>
+                  <SelectTrigger id="task-minute">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {WEEKDAY_ORDER.map((d) => (
-                      <SelectItem key={d} value={String(d)}>{t(`weekday.${d}`)}</SelectItem>
+                    {Array.from({ length: 60 }, (_, i) => i).map((m) => (
+                      <SelectItem key={m} value={String(m)}>
+                        {t('form.minuteOption', { minute: m })}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
+            )}
+
+            {scheduleType === 'daily' && (
               <div className="space-y-2">
-                <Label htmlFor="task-time-weekly">{t('form.time')}</Label>
+                <Label htmlFor="task-time">{t('form.time')}</Label>
                 <Input
-                  id="task-time-weekly"
+                  id="task-time"
                   type="time"
                   value={`${pad2(hour)}:${pad2(minute)}`}
                   onChange={(e) => {
@@ -364,102 +339,134 @@ export function TaskFormDialog({ open, onOpenChange, task, onSaved }: TaskFormDi
                     if (h) setHour(Number(h));
                     if (m) setMinute(Number(m));
                   }}
+                  className="w-40"
                 />
               </div>
-            </div>
-          )}
+            )}
 
-          {scheduleType === 'custom' && (
+            {scheduleType === 'weekly' && (
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>{t('form.weekday')}</Label>
+                  <Select value={String(weekday)} onValueChange={(v) => setWeekday(Number(v))}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {WEEKDAY_ORDER.map((d) => (
+                        <SelectItem key={d} value={String(d)}>{t(`weekday.${d}`)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="task-time-weekly">{t('form.time')}</Label>
+                  <Input
+                    id="task-time-weekly"
+                    type="time"
+                    value={`${pad2(hour)}:${pad2(minute)}`}
+                    onChange={(e) => {
+                      const [h, m] = e.target.value.split(':');
+                      if (h) setHour(Number(h));
+                      if (m) setMinute(Number(m));
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {scheduleType === 'custom' && (
+              <div className="space-y-2">
+                <Label htmlFor="task-cron">{t('form.cron')}</Label>
+                <Input
+                  id="task-cron"
+                  value={cronText}
+                  placeholder={t('form.cronPlaceholder')}
+                  onChange={(e) => setCronText(e.target.value)}
+                  aria-invalid={
+                    errors.cronEmpty || errors.cronSegments || errors.cronField || undefined
+                  }
+                />
+                {errors.cronEmpty && <p className="text-xs text-destructive">{t('form.errors.cronEmpty')}</p>}
+                {errors.cronSegments && <p className="text-xs text-destructive">{t('form.errors.cronSegments')}</p>}
+                {errors.cronField && <p className="text-xs text-destructive">{t('form.errors.cronField')}</p>}
+                <p className="text-xs text-muted-foreground">{t('form.cronHint')}</p>
+              </div>
+            )}
+
+            {/* 审批策略：只给两档，其它档需要人工批准，无人值守跑不通 */}
             <div className="space-y-2">
-              <Label htmlFor="task-cron">{t('form.cron')}</Label>
-              <Input
-                id="task-cron"
-                value={cronText}
-                placeholder={t('form.cronPlaceholder')}
-                onChange={(e) => setCronText(e.target.value)}
-                aria-invalid={
-                  errors.cronEmpty || errors.cronSegments || errors.cronField || undefined
-                }
-              />
-              {errors.cronEmpty && <p className="text-xs text-destructive">{t('form.errors.cronEmpty')}</p>}
-              {errors.cronSegments && <p className="text-xs text-destructive">{t('form.errors.cronSegments')}</p>}
-              {errors.cronField && <p className="text-xs text-destructive">{t('form.errors.cronField')}</p>}
-              <p className="text-xs text-muted-foreground">{t('form.cronHint')}</p>
-            </div>
-          )}
-
-          {/* 审批策略：只给两档，其它档需要人工批准，无人值守跑不通 */}
-          <div className="space-y-2">
-            <Label>{t('form.approvalMode')}</Label>
-            <Select
-              value={approvalMode}
-              onValueChange={(v) => setApprovalMode(v as TaskApprovalMode)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="readonly">
-                  {t('approvalMode.readonly.label', { ns: 'assistant' })}
-                </SelectItem>
-                <SelectItem value="full-access">
-                  {t('approvalMode.full-access.label', { ns: 'assistant' })}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              {t(`approval.hint.${approvalMode}`)}
-            </p>
-          </div>
-
-          {/* cron 预览 */}
-          {cronPreview && (
-            <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              {t('form.cronPreview')}：<span className="font-mono text-foreground">{cronPreview}</span>
-            </div>
-          )}
-
-          {/* 投递方式：第一级 */}
-          <div className="space-y-2">
-            <Label>{t('form.delivery')}</Label>
-            <Select
-              value={deliveryMode}
-              onValueChange={(v) => setDeliveryMode(v as 'new-thread' | 'existing-thread')}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="new-thread">{t('delivery.newThread')}</SelectItem>
-                <SelectItem value="existing-thread">{t('delivery.existingThread')}</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">{t(`delivery.hint.${deliveryMode}`)}</p>
-          </div>
-
-          {/* 投递方式：第二级，仅「已有会话」时出现 */}
-          {deliveryMode === 'existing-thread' && (
-            <div className="space-y-2">
-              <Label>{t('form.targetThread')}</Label>
-              <Select value={threadId} onValueChange={setThreadId}>
-                <SelectTrigger aria-invalid={errors.thread || undefined}>
-                  <SelectValue placeholder={t('form.targetThreadPlaceholder')} />
+              <Label>{t('form.approvalMode')}</Label>
+              <Select
+                value={approvalMode}
+                onValueChange={(v) => setApprovalMode(v as TaskApprovalMode)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(threads ?? []).map((thread) => (
-                    <SelectItem key={thread.id} value={thread.id}>
-                      {thread.title?.trim() || t('form.untitledThread')}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="readonly">
+                    {t('approvalMode.readonly.label', { ns: 'assistant' })}
+                  </SelectItem>
+                  <SelectItem value="full-access">
+                    {t('approvalMode.full-access.label', { ns: 'assistant' })}
+                  </SelectItem>
                 </SelectContent>
               </Select>
-              {errors.thread
-                ? <p className="text-xs text-destructive">{t('form.errors.thread')}</p>
-                : (threads?.length ?? 0) === 0 && (
-                  <p className="text-xs text-muted-foreground">{t('form.noThread')}</p>
-                )}
+              <p className="text-xs text-muted-foreground">
+                {t(`approval.hint.${approvalMode}`)}
+              </p>
             </div>
-          )}
+
+            {/* cron 预览 */}
+            {cronPreview && (
+              <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                {t('form.cronPreview')}：<span className="font-mono text-foreground">{cronPreview}</span>
+              </div>
+            )}
+
+            {/* 投递方式：第一级 */}
+            <div className="space-y-2">
+              <Label>{t('form.delivery')}</Label>
+              <Select
+                value={deliveryMode}
+                onValueChange={(v) => setDeliveryMode(v as 'new-thread' | 'existing-thread')}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="new-thread">{t('delivery.newThread')}</SelectItem>
+                  <SelectItem value="existing-thread">{t('delivery.existingThread')}</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">{t(`delivery.hint.${deliveryMode}`)}</p>
+            </div>
+
+            {/* 投递方式：第二级，仅「已有会话」时出现 */}
+            {deliveryMode === 'existing-thread' && (
+              <div className="space-y-2">
+                <Label>{t('form.targetThread')}</Label>
+                <Select value={threadId} onValueChange={setThreadId}>
+                  <SelectTrigger aria-invalid={errors.thread || undefined}>
+                    <SelectValue placeholder={t('form.targetThreadPlaceholder')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(threads ?? []).map((thread) => (
+                      <SelectItem key={thread.id} value={thread.id}>
+                        {thread.title?.trim() || t('form.untitledThread')}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.thread
+                  ? <p className="text-xs text-destructive">{t('form.errors.thread')}</p>
+                  : (threads?.length ?? 0) === 0 && (
+                    <p className="text-xs text-muted-foreground">{t('form.noThread')}</p>
+                  )}
+                </div>
+            )}
+          </div>
         </div>
 
         <DialogFooter>
