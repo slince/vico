@@ -9,5 +9,6 @@
   "tasks": "定時任務",
   "agents": "Agent",
   "agentsEmpty": "暫無 Agent",
-  "editAgent": "編輯 Agent"
+  "editAgent": "編輯 Agent",
+  "createAgent": "建立 Agent"
 }

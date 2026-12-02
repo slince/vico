@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {NavLink, useLocation, useNavigate} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
 import {useQuery} from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import {useAuth} from '@/hooks/use-auth';
 import {api} from '@/api/client';
 import {AgentAvatar} from '@/components/agent-avatar';
 import AgentEditDialog, {type EditableAgent} from '@/pages/agents/AgentEditDialog';
+import CreateAgentDialog from '@/pages/agents/CreateAgentDialog';
 import {usePersistedState} from '@/hooks/use-persisted-state';
 import {useChat} from '@/providers/chat-provider';
 import {cn} from '@/lib/utils';
@@ -24,7 +25,9 @@ import {
   Puzzle,
   Settings as SettingsIcon,
   CalendarClock,
+  ChevronDown,
   Pencil,
+  Plus,
   Users,
 } from 'lucide-react';
 import {Tooltip, TooltipContent, TooltipTrigger,} from '@/components/ui/tooltip';
@@ -57,6 +60,10 @@ export function Sidebar() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   // 二级列表中正在编辑的 Agent — 非空时弹出编辑弹窗
   const [editingAgent, setEditingAgent] = useState<EditableAgent | null>(null);
+  // 「Agent」菜单 hover 的 + 快速创建
+  const [createOpen, setCreateOpen] = useState(false);
+  // 「Agent」二级列表是否展开 — 点击一级菜单可收起/展开
+  const [agentsOpen, setAgentsOpen] = useState(false);
 
   const toggle = () => setCollapsed((prev) => !prev);
 
@@ -82,6 +89,11 @@ export function Sidebar() {
   const currentAgentId = inAgentRoute
     ? location.pathname.split('/')[2] ?? ''
     : '';
+
+  // 通过其它入口（如创建后跳转）进入 Agent 路由时，自动展开二级列表
+  useEffect(() => {
+    if (inAgentRoute) setAgentsOpen(true);
+  }, [inAgentRoute]);
 
   const {data: agentList} = useQuery<AgentMenuItem[]>({
     queryKey: ['agents'],
@@ -150,6 +162,16 @@ export function Sidebar() {
           const link = (
             <NavLink
               to={to}
+              onClick={(e) => {
+                if (to !== '/agents') return;
+                // 已展开 → 只收起，不跳转；已收起 → 展开并进入 Agent 列表
+                if (agentsOpen) {
+                  e.preventDefault();
+                  setAgentsOpen(false);
+                } else {
+                  setAgentsOpen(true);
+                }
+              }}
               className={({ isActive }) =>
                 cn(
                   'text-sm transition-colors cursor-pointer',
@@ -178,10 +200,36 @@ export function Sidebar() {
 
           // 「Agent」项下方就地展开二级 Agent 列表：头像 + 名称
           return (
-            <div key={to}>
+            <div key={to} className="group/navitem">
+              <div className="relative">
               {link}
-              {to === '/agents' && inAgentRoute && (
-                <div className="mt-0.5 ml-4 space-y-0.5 border-l border-sidebar-border pl-2">
+              {/* Agent 菜单 hover 浮现「+」— 快速创建 Agent */}
+              {to === '/agents' && (
+                <button
+                  type="button"
+                  title={t('createAgent')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setCreateOpen(true);
+                  }}
+                  className="absolute right-6 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-black/10 hover:text-foreground group-hover/navitem:opacity-100 dark:hover:bg-white/10"
+                >
+                  <Plus size={14} />
+                </button>
+              )}
+              {/* 展开/收起指示箭头 */}
+              {to === '/agents' && (
+                <span className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  <ChevronDown
+                    size={14}
+                    className={cn('transition-transform duration-200', !agentsOpen && '-rotate-90')}
+                  />
+                </span>
+              )}
+              </div>
+              {to === '/agents' && inAgentRoute && agentsOpen && (
+                <div className="mt-0.5 space-y-0.5 pl-9">
                   {(agentList ?? []).map((agent) => (
                     <div key={agent.id} className="group/agent relative flex items-center">
                       <NavLink
@@ -197,7 +245,7 @@ export function Sidebar() {
                           icon={agent.avatar_icon}
                           color={agent.avatar_color}
                           name={agent.name}
-                          className="size-5"
+                          className="size-6"
                         />
                         <span className="truncate">{agent.name}</span>
                       </NavLink>
@@ -306,6 +354,14 @@ export function Sidebar() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <CreateAgentDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={(created) => {
+          navigate(`/agents/${created.id}`);
+        }}
+      />
 
       <AgentEditDialog
         agent={editingAgent}

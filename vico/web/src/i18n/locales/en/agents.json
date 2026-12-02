@@ -95,5 +95,8 @@
     "current": "Conversation",
     "main": "Main conversation",
     "new": "New conversation"
-  }
+  },
+  "createDialogPromptLabel": "Prompt",
+  "createDialogPromptPlaceholder": "Describe what this agent should do, e.g. triage user feedback and produce a weekly report",
+  "createDialogAvatar": "Change avatar and color"
 }

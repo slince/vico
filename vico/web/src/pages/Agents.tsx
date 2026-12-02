@@ -32,10 +32,6 @@ import {
   EmptyDescription,
 } from '@/components/ui/empty';
 import {
-  Dialog,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import {
   AlertDialog,
   AlertDialogTrigger,
   AlertDialogContent,
@@ -74,23 +70,12 @@ export default function Agents() {
   const queryClient = useQueryClient();
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [newName, setNewName] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
   const [editTarget, setEditTarget] = useState<Agent | null>(null);
 
   const { data: agents, isLoading } = useQuery<Agent[]>({
     queryKey: ['agents'],
     queryFn: () => api('/agents'),
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data: { name: string }) =>
-      api('/agents', { method: 'POST', body: JSON.stringify(data) }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['agents'] });
-      setCreateOpen(false);
-      setNewName('');
-    },
   });
 
   const deleteMutation = useMutation({
@@ -106,11 +91,6 @@ export default function Agents() {
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['agents'] }),
   });
-
-  const handleCreate = useCallback(() => {
-    if (!newName.trim()) return;
-    createMutation.mutate({ name: newName.trim() });
-  }, [newName, createMutation]);
 
   const handleDeleteConfirm = useCallback(() => {
     if (deleteTarget) {
@@ -157,20 +137,10 @@ export default function Agents() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h3 className="text-2xl font-bold tracking-tight">{t('pageTitle')}</h3>
-          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus size={16} className="mr-2" />
-                {t('createButton')}
-              </Button>
-            </DialogTrigger>
-            <CreateAgentDialog
-              name={newName}
-              onNameChange={setNewName}
-              onSubmit={handleCreate}
-              mutation={{ error: createMutation.error as Error | null, isPending: createMutation.isPending }}
-            />
-          </Dialog>
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus size={16} className="mr-2" />
+            {t('createButton')}
+          </Button>
         </div>
         <Empty>
           <EmptyMedia variant="icon">
@@ -181,6 +151,8 @@ export default function Agents() {
             {t('emptyDescription')}
           </EmptyDescription>
         </Empty>
+
+        <CreateAgentDialog open={createOpen} onOpenChange={setCreateOpen} />
       </div>
     );
   }
@@ -190,20 +162,10 @@ export default function Agents() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h3 className="text-2xl font-bold tracking-tight">{t('pageTitle')}</h3>
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus size={16} className="mr-2" />
-              {t('createButton')}
-            </Button>
-          </DialogTrigger>
-          <CreateAgentDialog
-            name={newName}
-            onNameChange={setNewName}
-            onSubmit={handleCreate}
-            mutation={{ error: createMutation.error as Error | null, isPending: createMutation.isPending }}
-          />
-        </Dialog>
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus size={16} className="mr-2" />
+          {t('createButton')}
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -340,6 +302,8 @@ export default function Agents() {
           </Card>
         ))}
       </div>
+
+      <CreateAgentDialog open={createOpen} onOpenChange={setCreateOpen} />
 
       <AgentEditDialog
         agent={editTarget}

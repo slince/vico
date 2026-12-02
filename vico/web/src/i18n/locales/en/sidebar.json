@@ -9,5 +9,6 @@
   "tasks": "Scheduled tasks",
   "agents": "Agent",
   "agentsEmpty": "No agents yet",
-  "editAgent": "Edit agent"
+  "editAgent": "Edit agent",
+  "createAgent": "Create agent"
 }

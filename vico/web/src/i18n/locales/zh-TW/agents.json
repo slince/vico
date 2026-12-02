@@ -95,5 +95,8 @@
     "current": "目前工作階段",
     "main": "主對話",
     "new": "新對話"
-  }
+  },
+  "createDialogPromptLabel": "提示詞",
+  "createDialogPromptPlaceholder": "描述這個 Agent 要做什麼，例如：負責把使用者回饋分類並產生週報",
+  "createDialogAvatar": "更換頭像與配色"
 }
