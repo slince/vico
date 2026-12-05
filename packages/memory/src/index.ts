@@ -5,6 +5,7 @@ export {
   type MemorySearchResult,
   type EpisodicMemory,
   type SemanticMemory,
+  type SemanticMemoryContext,
   type ProceduralMemory,
 } from './types.js';
 export { MemoryStore, type MemoryStoreOptions } from './memory-store.js';

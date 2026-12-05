@@ -2,7 +2,7 @@
 import {z} from 'zod';
 import {createTool} from '@vico/tool';
 import type {ToolCallContext} from '@vico/tool';
-import type {SemanticMemory} from '../types.js';
+import type {SemanticMemory, SemanticMemoryContext} from '../types.js';
 
 /** 归一化字符串空白，用于宽松比对模板（忽略换行/空格差异） */
 function normalize(s: string): string {
@@ -57,7 +57,13 @@ export function createUpdateSemanticMemoryTool(sm: SemanticMemory) {
         throw new Error('Missing user id; cannot update semantic memory');
       }
 
-      const current = await sm.get(userId);
+      // 读写上下文：agent 取自线程（session 不直接持有 agent id），workspace 取自 session
+      const memoryContext: SemanticMemoryContext = {
+        agentId: ctx.session.thread.agentId,
+        workspace: ctx.session.workspace,
+      };
+
+      const current = await sm.get(userId, memoryContext);
 
       switch (args.mode) {
         case 'append': {
@@ -68,7 +74,7 @@ export function createUpdateSemanticMemoryTool(sm: SemanticMemory) {
           }
 
           const merged = current ? `${current.trimEnd()}\n\n${addition}` : addition;
-          await sm.set(userId, merged);
+          await sm.set(userId, merged, memoryContext);
           return { status: 'updated' as const };
         }
 
@@ -85,7 +91,7 @@ export function createUpdateSemanticMemoryTool(sm: SemanticMemory) {
           }
 
           // split/join 纯字符串操作，避免 target 中的正则元字符被当作正则解析
-          await sm.set(userId, current.split(args.target).join(args.replacement));
+          await sm.set(userId, current.split(args.target).join(args.replacement), memoryContext);
           return { status: 'updated' as const };
         }
 
@@ -95,7 +101,7 @@ export function createUpdateSemanticMemoryTool(sm: SemanticMemory) {
             throw new Error('Refusing to overwrite semantic memory with the empty template');
           }
 
-          await sm.set(userId, args.memory);
+          await sm.set(userId, args.memory, memoryContext);
           return { status: 'updated' as const };
         }
 

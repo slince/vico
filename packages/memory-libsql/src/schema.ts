@@ -18,6 +18,8 @@ export const memoryEntries = sqliteTable('vico_memory_entries', {
   scope_type: text('scope_type').notNull(),
   /** 作用域标识（userId / kbId） */
   scope_id: text('scope_id').notNull(),
+  /** 归属 agent 的 id（semantic 行按 agent 隔离；episodic/knowledge 行为 null） */
+  agent_id: text('agent_id'),
   /** 'semantic' | 'episodic' | 'knowledge' */
   type: text('type').notNull(),
   content: text('content').notNull(),

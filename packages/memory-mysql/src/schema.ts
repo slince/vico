@@ -18,6 +18,8 @@ export const memoryEntries = mysqlTable('vico_memory_entries', {
   scope_type: varchar('scope_type', { length: 36 }).notNull(),
   /** scope identifier (userId / kbId) */
   scope_id: varchar('scope_id', { length: 36 }).notNull(),
+  /** owning agent id (semantic rows are isolated per agent; null for episodic/knowledge rows) */
+  agent_id: varchar('agent_id', { length: 64 }),
   /** 'semantic' | 'episodic' | 'knowledge' */
   type: varchar('type', { length: 36 }).notNull(),
   content: text('content').notNull(),

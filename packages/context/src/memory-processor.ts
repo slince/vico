@@ -81,7 +81,10 @@ export class MemoryProcessor implements ContextProcessor {
     if (!this.memoryStore.semantic || !ctx.scopeId) return;
     const sm = this.memoryStore.semantic;
     const template = sm.getTemplate();
-    const current = await sm.get(ctx.scopeId);
+    const current = await sm.get(ctx.scopeId, {
+      agentId: ctx.agent.id,
+      workspace: ctx.session.workspace,
+    });
 
     const dataBlock = current || template;
 

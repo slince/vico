@@ -19,6 +19,7 @@ export async function ensureMemoryTables(
       thread_id TEXT,
       scope_type TEXT NOT NULL,
       scope_id TEXT NOT NULL,
+      agent_id TEXT,
       type TEXT NOT NULL,
       content TEXT NOT NULL,
       embedding F32_BLOB(1536),
@@ -27,6 +28,15 @@ export async function ensureMemoryTables(
       created_at INTEGER NOT NULL
     )
   `);
+
+  // 迁移检测：存量表无 agent_id 列 → 幂等补列（semantic 记忆按 agent 隔离）
+  const memoryCols = await db.values<[string]>(sql`
+    SELECT name FROM pragma_table_info('vico_memory_entries')
+  `);
+  const memoryColNames = memoryCols.map((r) => r[0]);
+  if (memoryColNames.length > 0 && !memoryColNames.includes('agent_id')) {
+    await db.run(sql`ALTER TABLE vico_memory_entries ADD COLUMN agent_id TEXT`);
+  }
 
   await db.run(sql`
     CREATE INDEX IF NOT EXISTS idx_me_scope

@@ -1,6 +1,6 @@
 // @vico/memory - FileSemanticMemory: 基于 Markdown 文件的语义记忆实现
 import * as path from 'node:path';
-import type { SemanticMemory } from '../types.js';
+import type { SemanticMemory, SemanticMemoryContext } from '../types.js';
 import { DEFAULT_SEMANTIC_MEMORY_TEMPLATE } from './default-template.js';
 import { KeyedMutex } from '@vico/utils';
 import { localFilesystem, type Filesystem } from '@vico/fs';
@@ -33,9 +33,10 @@ export class FileSemanticMemory implements SemanticMemory {
    * 读取语义记忆内容
    *
    * @param scopeId - 作用域标识符
+   * @param _context - 读写上下文；文件实现仍是「每个 userId 一个文件」，暂不按 agent 分片
    * @returns 语义记忆的 Markdown 内容，文件不存在时返回空字符串
    */
-  async get(scopeId: string): Promise<string> {
+  async get(scopeId: string, _context: SemanticMemoryContext): Promise<string> {
     try {
       return await this.fs.readTextFile(this.filePath(scopeId));
     } catch {
@@ -48,8 +49,9 @@ export class FileSemanticMemory implements SemanticMemory {
    *
    * @param scopeId - 作用域标识符
    * @param content - 要写入的 Markdown 内容
+   * @param _context - 读写上下文；文件实现仍是「每个 userId 一个文件」，暂不按 agent 分片
    */
-  async set(scopeId: string, content: string): Promise<void> {
+  async set(scopeId: string, content: string, _context: SemanticMemoryContext): Promise<void> {
     await this.mutex.run(scopeId, async () => {
       await this.fs.mkdir(this.dir, { recursive: true });
       await this.fs.writeFile(this.filePath(scopeId), content);
