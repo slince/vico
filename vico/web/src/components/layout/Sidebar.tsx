@@ -85,8 +85,8 @@ export function Sidebar() {
   ], [t]);
 
   // Agent 一级菜单下的二级列表 — 进入 /agents 路由时自动展开
-  const inAgentRoute =
-    location.pathname === '/agents' || location.pathname.startsWith('/agents/');
+  // /agents 已下线（落到 404），只有 /agents/:id 才算在 Agent 路由内
+  const inAgentRoute = location.pathname.startsWith('/agents/');
   const currentAgentId = inAgentRoute
     ? location.pathname.split('/')[2] ?? ''
     : '';
