@@ -1111,6 +1111,9 @@ importers:
       '@vico/di':
         specifier: workspace:*
         version: link:../../packages/di
+      '@vico/fs':
+        specifier: workspace:*
+        version: link:../../packages/fs
       '@vico/memory-libsql':
         specifier: workspace:*
         version: link:../../packages/memory-libsql

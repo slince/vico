@@ -29,6 +29,7 @@
     "@vico/compaction": "workspace:*",
     "@vico/context": "workspace:*",
     "@vico/di": "workspace:*",
+    "@vico/fs": "workspace:*",
     "@vico/memory-libsql": "workspace:*",
     "@vico/model": "workspace:*",
     "@vico/rag": "workspace:*",

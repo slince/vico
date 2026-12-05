@@ -18,6 +18,7 @@ import { TerminalSessionManager } from '@vico/terminal';
 import { AGENT_TOOL_TAG } from '@vico/boot';
 import { AgentHomeProcessor } from '../agent/agent-home-processor.js';
 import { AgentSkillProcessor } from '../agent/agent-skill-processor.js';
+import { loadAgentSkills } from '../agent/agent-skill-loader.js';
 import { weatherTool } from '../agent/tools/weather-tool.js';
 import { createCreateAgentTool } from '../agent/tools/create-agent-tool.js';
 import { createListAgentsTool } from '../agent/tools/list-agents-tool.js';
@@ -92,7 +93,13 @@ export const servicesProvider: ServerServiceProvider = {
     c.register('agentHomeProcessor', () => new AgentHomeProcessor(), { tags: ['agent.context-processor'] });
 
     // Agent 个人技能：每轮扫描 `~/vico/agents/{id}/skills`，叠加提示词目录并重建 skill 工具
-    c.register('agentSkillProcessor', () => new AgentSkillProcessor(), { tags: ['agent.context-processor'] });
+    // 文件系统取自容器 `filesystem`，将来切换远程适配器时本处理器无需改动
+    c.register(
+      'agentSkillProcessor',
+      ({ get }) =>
+        new AgentSkillProcessor((agentId) => loadAgentSkills(agentId, { fs: get('filesystem') })),
+      { tags: ['agent.context-processor'] },
+    );
 
     // create_agent：policy=always（必须审批），依赖 Agent/模型/技能三处访问入口
     c.register(
