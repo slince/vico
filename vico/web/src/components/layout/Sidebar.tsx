@@ -268,7 +268,7 @@ export function Sidebar() {
               </div>
 
               {agentsOpen && (
-                <div className="mt-0.5 space-y-0.5 pl-9">
+                <div className="mt-0.5 space-y-0.5">
                   {(agentList ?? []).map((agent) => (
                     <div key={agent.id} className="group/agent relative flex items-center">
                       <NavLink
