@@ -11,7 +11,7 @@ import type { VicoServiceProvider } from '../tokens.js';
  *
  * - `workspace`：默认工作空间（`fs.base_path` 展开 `~` 并解析为绝对路径）；
  * - `filesystem`：文件系统实现（由 `fs.filesystem_backend` 驱动，当前仅 `local`）；
- * - `fsToolSelectionProcessor`：文件系统工具选择策略处理器（打 `context-processor`
+ * - `fsToolSelectionProcessor`：文件系统工具选择策略处理器（打 `agent.context-processor`
  *   标签，由 server 层 createIfAbsent 按标签取出注入 Agent，不进入默认处理器管道）。
  *
  * Agent 未单独指定 workspace 时，server 层从 `workspace` 取默认值兜底；fs 工具组从
@@ -33,7 +33,7 @@ export const fsProvider: VicoServiceProvider = {
       }
     });
 
-    // 工具选择策略处理器：打 context-processor 标签，供 server 层 createIfAbsent 按标签取出注入 Agent
-    c.register('fsToolSelectionProcessor', () => new FsToolSelectionProcessor(), { tags: ['context-processor'] });
+    // 工具选择策略处理器：打 agent.context-processor 标签，供 server 层 createIfAbsent 按标签取出注入 Agent
+    c.register('fsToolSelectionProcessor', () => new FsToolSelectionProcessor(), { tags: ['agent.context-processor'] });
   },
 };

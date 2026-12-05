@@ -38,7 +38,7 @@ export interface AgentConfig {
   tools?: Tool[];
   /** Agent 绑定的 Skill 列表（已加载） */
   skills?: Skill[];
-  /** 额外追加的上下文处理器（在默认管道之上，如 DI 按 context-processor 标签注入的扩展） */
+  /** 额外追加的上下文处理器（在默认管道之上，如 DI 按 agent.context-processor 标签注入的扩展） */
   processors?: ContextProcessor[];
   memory?: MemoryStore;
   /** 会话历史滑动窗口大小（已完成轮次数），仅在未显式传入 memory 时生效 */

@@ -5,7 +5,7 @@
  * `skills/` 归该 Agent 所有，可自由创建、修改、删除。处理器在每次模型调用前把这段
  * 说明拼进系统提示词，让模型知道自己的空间定位与写权限边界。
  *
- * 通过容器 `context-processor` 标签注入（见 services-provider），与默认管道之外的
+ * 通过容器 `agent.context-processor` 标签注入（见 services-provider），与默认管道之外的
  * 其它扩展处理器同构；Agent 身份取自 `ctx.agent.id`，因此单实例即可服务所有 Agent。
  */
 import { Priority, type ContextProcessor, type ModelRequestContext } from '@vico/context';
