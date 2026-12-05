@@ -168,9 +168,6 @@ export class AgentManager {
       if (v !== undefined) updateData[k] = v;
     }
 
-    if (existing.is_default === 1 && 'system_prompt' in updateData) {
-      throw new Error('Cannot modify system prompt of the default agent');
-    }
     if (existing.is_default === 1 && updateData.enabled === 0) {
       throw new Error('Cannot disable the default agent');
     }

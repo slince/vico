@@ -14,8 +14,6 @@ interface AgentPromptPanelProps {
   agentId: string;
   agentName: string;
   prompt: string;
-  /** 默认 Agent 的系统提示词不允许改 */
-  locked?: boolean;
   onBack: () => void;
 }
 
@@ -32,7 +30,6 @@ export function AgentPromptPanel({
   agentId,
   agentName,
   prompt,
-  locked,
   onBack,
 }: AgentPromptPanelProps) {
   const {t} = useTranslation('agents');
@@ -59,18 +56,18 @@ export function AgentPromptPanel({
   const {mutate} = save;
   // 停止输入后自动保存；卸载时清掉计时器，避免对已切走的 Agent 发请求
   useEffect(() => {
-    if (!dirty || locked) return;
+    if (!dirty) return;
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => mutate(draft), AUTOSAVE_MS);
     return () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
     };
-  }, [draft, dirty, locked, mutate]);
+  }, [draft, dirty, mutate]);
 
   const flush = useCallback(() => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
-    if (dirty && !locked) mutate(draft);
-  }, [dirty, draft, locked, mutate]);
+    if (dirty) mutate(draft);
+  }, [dirty, draft, mutate]);
 
   const stats = useMemo(() => {
     const lines = draft ? draft.split('\n').length : 0;
@@ -79,9 +76,7 @@ export function AgentPromptPanel({
   }, [draft]);
 
   const saving = save.isPending;
-  const statusLabel = locked
-    ? t('panel.promptLocked')
-    : saving
+  const statusLabel = saving
       ? t('panel.saving')
       : dirty
         ? t('panel.unsaved')
@@ -114,8 +109,7 @@ export function AgentPromptPanel({
               {saving ? (
                 <Loader2 className="size-3 animate-spin" />
               ) : (
-                !dirty &&
-                !locked && <Check className="size-3 text-emerald-600" />
+                !dirty && <Check className="size-3 text-emerald-600" />
               )}
               <span className="truncate">{statusLabel}</span>
             </span>
@@ -133,9 +127,8 @@ export function AgentPromptPanel({
                         if (mode === 'read') flush();
                         setEditing(mode === 'edit');
                       }}
-                      disabled={mode === 'edit' && locked}
                       className={cn(
-                        'rounded px-2 py-0.5 text-[11px] transition-colors disabled:opacity-50',
+                        'rounded px-2 py-0.5 text-[11px] transition-colors',
                         active
                           ? 'bg-background font-medium shadow-sm'
                           : 'text-muted-foreground hover:text-foreground',
@@ -164,6 +157,7 @@ export function AgentPromptPanel({
               <Textarea
                 value={draft}
                 autoFocus
+                placeholder={t('systemPromptPlaceholder')}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
@@ -172,12 +166,12 @@ export function AgentPromptPanel({
                   }
                 }}
                 spellCheck={false}
-                className="min-h-full resize-none rounded-none border-0 font-mono text-xs leading-6 shadow-none focus-visible:ring-0"
+                className="min-h-full resize-none rounded-none border-0 bg-muted/30 px-3 py-2 font-mono text-xs leading-6 shadow-none focus-visible:ring-0"
               />
             ) : draft.trim() ? (
               <div
                 data-aui="markdown"
-                onDoubleClick={() => !locked && setEditing(true)}
+                onDoubleClick={() => setEditing(true)}
                 className="cursor-text px-3 py-3 text-sm"
               >
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{draft}</ReactMarkdown>

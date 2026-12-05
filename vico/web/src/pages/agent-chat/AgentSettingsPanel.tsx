@@ -168,7 +168,6 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
         agentId={agent.id}
         agentName={agent.name}
         prompt={agent.system_prompt ?? ''}
-        locked={agent.is_default === 1}
         onBack={() => setShowPrompt(false)}
       />
     );

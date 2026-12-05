@@ -152,6 +152,7 @@
     "doubleClickToEdit": "双击以编辑",
     "saveHint": "⌘S 保存",
     "copyPrompt": "复制提示词",
-    "promptEmptyHint": "还没有提示词，切到编辑写下这个 Agent 的角色与规则"
+    "promptEmptyHint": "还没有提示词，切到编辑写下这个 Agent 的角色与规则",
+    "promptLockedHint": "默认 Agent 的系统提示词不可修改，此处以只读方式展示。"
   }
 }

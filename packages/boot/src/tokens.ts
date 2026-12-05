@@ -47,6 +47,8 @@ export interface VicoTokens {
   fsToolSelectionProcessor: ContextProcessor;
   /** shell 命令执行工具（bash.backend 决定 local 自动选择 / ssh 远端执行） */
   shellTool: Tool;
+  /** 装配完成后的工具列表（内置 + fs + shell + 浏览器 + 记忆 + skill + 打 `agent.tool` 标签的应用层工具） */
+  tools: Tool[];
   /** Agent 运行时（LRU 缓存） */
   agentRuntime: AgentRuntime;
   /** 持久化后端数据库连接（libsql/mysql 的 drizzle db），由使用方注入；memory 后端无需。token 名可由 storage.db_service 覆盖 */
@@ -73,6 +75,22 @@ export type VicoContainer = Container<VicoTokens, VicoConfigKeys>;
  * ```
  */
 export const SKILL_LOADER_TAG = 'skill.loader';
+
+/**
+ * 应用层自定义工具的服务标签。
+ *
+ * 使用方在容器里注册 `Tool` 时打上该标签（`tags: [AGENT_TOOL_TAG]`），
+ * `tools` 服务在解析时用 `resolveByTag(AGENT_TOOL_TAG)` 收集并按注册顺序
+ * 作为 `extraTools` 传入 `buildTools`，追加在内置/fs/shell/浏览器/记忆/skill 工具之后。
+ *
+ * @example
+ * ```ts
+ * setup: (c) => {
+ *   c.register('weatherTool', () => weatherTool, { tags: [AGENT_TOOL_TAG] });
+ * }
+ * ```
+ */
+export const AGENT_TOOL_TAG = 'agent.tool';
 
 /** Vico 领域 provider 类型（register 绑定依赖，boot 执行初始化副作用） */
 export type VicoServiceProvider = ServiceProvider<VicoTokens, VicoConfigKeys>;

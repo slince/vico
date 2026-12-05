@@ -8,6 +8,7 @@ export { memoryProvider } from './providers/memory-provider.js';
 export { agentProvider } from './providers/agent-provider.js';
 export { fsProvider } from './providers/fs-provider.js';
 export { bashProvider } from './providers/bash-provider.js';
+export { toolProvider } from './providers/tool-provider.js';
 
 export { buildTools, type BuildToolsOptions } from './lib/build-tools.js';
 export { buildSkills, type SkillOptions, type SkillSettings, type SkillLoader } from './lib/build-skills.js';
@@ -30,4 +31,4 @@ export {
 export type { VicoConfigKeys } from './config/keys.js';
 export type { VicoConfig } from './config/types.js';
 export type { VicoTokens, VicoContainer, VicoServiceProvider } from './tokens.js';
-export { SKILL_LOADER_TAG } from './tokens.js';
+export { SKILL_LOADER_TAG, AGENT_TOOL_TAG } from './tokens.js';

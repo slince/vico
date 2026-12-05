@@ -15,8 +15,10 @@ import { InMemoryThreadStore } from '@vico/thread';
 import { LibSqlThreadStore } from '@vico/thread-libsql';
 import { localFilesystem } from '@vico/fs';
 import type { Skill, SkillLoader } from '@vico/skill';
+import type { Tool } from '@vico/tool';
+import { z } from 'zod';
 import { createVicoContainer, vicoProviders } from './bootstrap.js';
-import { SKILL_LOADER_TAG, type VicoServiceProvider, type VicoTokens } from './tokens.js';
+import { AGENT_TOOL_TAG, SKILL_LOADER_TAG, type VicoServiceProvider, type VicoTokens } from './tokens.js';
 
 /** 构造最小可用 Skill */
 function makeSkill(name: string): Skill {
@@ -30,6 +32,19 @@ function makeSkill(name: string): Skill {
     references: [],
     scripts: [],
     assets: [],
+  };
+}
+
+/** 构造最小可用 Tool */
+function makeTool(name: string): Tool {
+  return {
+    name,
+    description: `${name} tool`,
+    inputSchema: z.object({}),
+    policy: 'auto',
+    kind: 'readonly',
+    tags: [],
+    execute: async () => ({ ok: true }),
   };
 }
 
@@ -176,6 +191,50 @@ describe('providers 真实装配', () => {
     await expect(c.resolve('skills')).rejects.toThrow(/remote skills unavailable/);
   });
 
+  it('tools 装配内置工具，并收集 agent.tool 标签的额外工具', async () => {
+    interface TestTokens extends VicoTokens {
+      weatherTool: Tool;
+      asyncExtraTool: Tool;
+      internalTool: Tool;
+    }
+
+    const c = await createVicoContainer<TestTokens>({
+      setup: (container) => {
+        container.register('weatherTool', () => makeTool('weather'), { tags: [AGENT_TOOL_TAG] });
+        // 异步工厂返回 Promise<Tool>
+        container.register('asyncExtraTool', async () => makeTool('async_extra'), { tags: [AGENT_TOOL_TAG] });
+        // 未打标签：不进入 extraTools
+        container.register('internalTool', () => makeTool('internal'));
+      },
+    });
+
+    await c.boot();
+    const names = (await c.resolve('tools')).map((t) => t.name);
+    expect(names).toContain('todo_write');    // 内置 basicTools
+    expect(names).toContain('weather');       // 标签工具（注册顺序）
+    expect(names).toContain('async_extra');   // 标签工具（异步工厂）
+    expect(names).not.toContain('internal');  // 无标签不收集
+  });
+
+  it('skills 非空时 tools 追加 skill 工具', async () => {
+    interface TestTokens extends VicoTokens {
+      seededSkillLoader: SkillLoader;
+    }
+
+    const c = await createVicoContainer<TestTokens>({
+      setup: (container) => {
+        container.register('seededSkillLoader', () => async () => [makeSkill('alpha')], {
+          tags: [SKILL_LOADER_TAG],
+        });
+      },
+    });
+
+    await c.boot();
+    const names = (await c.resolve('tools')).map((t) => t.name);
+    expect(names).toContain('skill_list');
+    expect(names).toContain('skill_read');
+  });
+
   it('embedder 配置为 none 时禁用 episodic', async () => {
     const file = writeTempConfig('rag:\n  embedder: none\n');
     const c = await createVicoContainer({ configPath: file });
@@ -247,6 +306,6 @@ describe('providers 真实装配', () => {
 
 describe('vicoProviders', () => {
   it('按声明顺序导出领域 provider', () => {
-    expect(vicoProviders).toHaveLength(7);
+    expect(vicoProviders).toHaveLength(8);
   });
 });

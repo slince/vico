@@ -152,6 +152,7 @@
     "doubleClickToEdit": "Double-click to edit",
     "saveHint": "⌘S to save",
     "copyPrompt": "Copy prompt",
-    "promptEmptyHint": "No prompt yet — switch to Edit to describe this agent's role and rules"
+    "promptEmptyHint": "No prompt yet — switch to Edit to describe this agent's role and rules",
+    "promptLockedHint": "The default agent’s system prompt is read-only."
   }
 }
