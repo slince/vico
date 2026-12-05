@@ -216,23 +216,15 @@ describe('providers 真实装配', () => {
     expect(names).not.toContain('internal');  // 无标签不收集
   });
 
-  it('skills 非空时 tools 追加 skill 工具', async () => {
-    interface TestTokens extends VicoTokens {
-      seededSkillLoader: SkillLoader;
-    }
-
-    const c = await createVicoContainer<TestTokens>({
-      setup: (container) => {
-        container.register('seededSkillLoader', () => async () => [makeSkill('alpha')], {
-          tags: [SKILL_LOADER_TAG],
-        });
-      },
-    });
-
+  it('tools 是通用工具集：不含 Agent 级 skill 工具', async () => {
+    const c = await createVicoContainer();
     await c.boot();
+
     const names = (await c.resolve('tools')).map((t) => t.name);
-    expect(names).toContain('skill_list');
-    expect(names).toContain('skill_read');
+    expect(names).toContain('todo_write');
+    // skill 工具按 Agent 绑定的 skills 在装配层追加，容器级工具集不包含
+    expect(names).not.toContain('skill_list');
+    expect(names).not.toContain('skill_read');
   });
 
   it('embedder 配置为 none 时禁用 episodic', async () => {

@@ -47,7 +47,7 @@ export interface VicoTokens {
   fsToolSelectionProcessor: ContextProcessor;
   /** shell 命令执行工具（bash.backend 决定 local 自动选择 / ssh 远端执行） */
   shellTool: Tool;
-  /** 装配完成后的工具列表（内置 + fs + shell + 浏览器 + 记忆 + skill + 打 `agent.tool` 标签的应用层工具） */
+  /** 通用工具列表（内置 + fs + shell + 浏览器 + 记忆 + 打 `agent.tool` 标签的应用层工具；不含 Agent 级 skill 工具） */
   tools: Tool[];
   /** Agent 运行时（LRU 缓存） */
   agentRuntime: AgentRuntime;

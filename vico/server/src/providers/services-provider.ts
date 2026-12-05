@@ -15,6 +15,7 @@ import { StorageManager } from '../services/knowledge/storage-manager.js';
 import { DocumentManager } from '../services/knowledge/document-manager.js';
 import { RAGManager } from '../lib/rag-manager.js';
 import { TerminalSessionManager } from '@vico/terminal';
+import { AGENT_TOOL_TAG } from '@vico/boot';
 import { weatherTool } from '../agent/tools/weather-tool.js';
 import { meta, providers } from '../llm/providers/index.js';
 import type { ServerServiceProvider } from '../tokens.js';
@@ -79,7 +80,8 @@ export const servicesProvider: ServerServiceProvider = {
     c.register('appManager', ({ get, getConfig }) =>
       new AppManager(get('db'), getConfig('apps'), get('logger')));
 
-    c.register('weatherTool', () => weatherTool);
+    // 打 agent.tool 标签：由 boot 的 tool-provider 收集进容器 tools 的 extraTools
+    c.register('weatherTool', () => weatherTool, { tags: [AGENT_TOOL_TAG] });
 
     c.register('llmProviders', () => ({ meta, providers }));
   },

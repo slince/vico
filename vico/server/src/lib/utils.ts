@@ -4,10 +4,10 @@
  * 替代已废弃的 `vico.ts` 薄适配层：底层依赖（memory/thread/checkpoint/skills/runtime）
  * 均由 @vico/boot 容器装配，这里只做 AgentConfig 的全局 fallback 与 LRU 注册。
  */
-import { buildTools } from '@vico/boot';
 import { createAgent } from '@vico/agent';
 import type { Agent, AgentConfig } from '@vico/agent';
 import type { ContextProcessor } from '@vico/context';
+import { createSkillTools } from '@vico/skill';
 import type { Skill } from '@vico/skill';
 import type { ThreadStore } from '@vico/thread';
 import { getContainer } from '../container.js';
@@ -32,15 +32,13 @@ export async function createIfAbsent(agentId: string, factory: () => Promise<Age
   if (existing) return existing;
 
   const config = await factory();
-  // 组装完整工具集：内置 + 文件系统 + shell + 语义记忆 + skill 工具，再叠加应用层 weatherTool
   const skills = config.skills ?? (await c.resolve('skills'));
-  const tools = config.tools ?? buildTools({
-    filesystem: c.get('filesystem'),
-    shellTool: c.get('shellTool'),
-    extraTools: [c.get('weatherTool')],
-    semanticMemory: c.get('memory').semantic,
-    skills,
-  });
+  // 工具集：容器 `tools`（内置 + fs + shell + 浏览器 + 记忆 + 打 agent.tool 标签的应用层工具）
+  // + 按该 Agent 绑定 skills 构造的 skill 工具（skill 为 Agent 级子集，不能复用容器级工具）
+  const tools = config.tools ?? [
+    ...(await c.resolve('tools')),
+    ...createSkillTools(skills),
+  ];
   // 上下文处理器：调用方 config 追加 + 容器按 context-processor 标签注入的扩展（如 fs-tool-selection）
   const processors = [
     ...(config.processors ?? []),

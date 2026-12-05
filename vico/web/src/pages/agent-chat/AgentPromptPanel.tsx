@@ -98,10 +98,10 @@ export function AgentPromptPanel({
         </span>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col p-2">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {/* 卡片工具栏：文件名 + 保存状态 + 阅读/编辑 + 复制 */}
-          <div className="flex shrink-0 items-center gap-1.5 border-b px-2 py-1.5">
+          <div className="flex shrink-0 items-center gap-1.5 border-b px-3 py-1.5">
             <code className="shrink-0 font-mono text-[11px] text-muted-foreground">
               {t('panel.promptFileName')}
             </code>
@@ -185,7 +185,7 @@ export function AgentPromptPanel({
           </div>
 
           {/* 底部统计 */}
-          <div className="flex shrink-0 items-center border-t px-2 py-1 text-[11px] text-muted-foreground">
+          <div className="flex shrink-0 items-center border-t px-3 py-1 text-[11px] text-muted-foreground">
             <span className="tabular-nums">
               {t('panel.lineWordCount', {lines: stats.lines, words: stats.words})}
             </span>

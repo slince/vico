@@ -38,14 +38,19 @@
 
 - `vico/server/src/lib/utils.ts` 的 `createIfAbsent` 改为：
   `const skills = config.skills ?? await c.resolve('skills')`，
-  `const tools = config.tools ?? buildTools({ filesystem: c.get('filesystem'), extraTools: [c.get('weatherTool')], semanticMemory: c.get('memory').semantic, skills })`，
+  `const tools = config.tools ?? [...await c.resolve('tools'), ...createSkillTools(skills)]`，
   再把 `skills` / `tools` 透传给 `createAgent`。
+  通用工具集由 boot 的 `toolProvider` 注册为容器 `tools`；`weatherTool` 在 `services-provider`
+  打 `AGENT_TOOL_TAG`（`agent.tool`）标签，随 `extraTools` 进入容器工具集。
+- skill 工具（`skill_list` / `skill_read`）不在容器级工具集内：Skill 是 Agent 级绑定子集，
+  必须按每个 Agent 的 `skills` 用 `createSkillTools` 单独构造，避免泄露未绑定 Skill。
 - `vico/server/src/lib/agent-factory.ts` 无需改动（已传 `skills: Skill[]`，未传 `tools`）。
 
 ## 语义变化与注意点
 
 - `AgentConfig.tools` 语义从「额外工具（createAgent 自动补默认）」变为「完整工具集」。
-  生产消费点仅 `createIfAbsent` 一处，已同步改为显式 `buildTools` 组装。
+  生产消费点仅 `createIfAbsent` 一处，已同步改为从容器 `tools` 取通用工具集 +
+  `createSkillTools` 追加 Agent 绑定的 skill 工具。
 - `packages/agent/src/tools/delegate-tool.ts`（`createDelegateTool`，仓库内无引用）仍写 `tools: []`，
   迁移后子 agent 不再隐式获得默认工具集。属死路径，本次不改；若后续启用需显式传入只读工具子集。
 
