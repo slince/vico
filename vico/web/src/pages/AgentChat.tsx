@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AssistantRuntimeProvider, Tools, useAui } from '@assistant-ui/react';
-import { ChevronDown, MessageSquarePlus, Settings, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, MessageSquarePlus, SlidersHorizontal } from 'lucide-react';
 
 // 3. API / Hooks / Store
 import { api } from '@/api/client';
@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ChatPanel } from './chat/ChatPanel';
+import { AgentSidePanel } from './agent-chat/AgentSidePanel';
 
 interface AgentSummary {
   id: string;
@@ -169,15 +170,6 @@ export default function AgentChat() {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-8"
-        title={t('config')}
-        onClick={() => navigate(`/agents/${agentId}/config`)}
-      >
-        <Settings className="size-4" />
-      </Button>
     </div>
   );
 
@@ -188,6 +180,7 @@ export default function AgentChat() {
         key={activeThreadId}
         agentId={agent.id}
         threadId={activeThreadId}
+        activeThreadId={activeThreadId}
         headerActions={headerActions}
         headerLeading={
           <AgentAvatar
@@ -206,6 +199,8 @@ export default function AgentChat() {
 interface AgentRuntimeProps {
   agentId: string;
   threadId?: string;
+  /** 当前会话 id（可能还没落到路由上），用于右侧面板高亮 */
+  activeThreadId?: string;
   headerLeading: React.ReactNode;
   headerActions: React.ReactNode;
   titleOverride: string;
@@ -215,7 +210,7 @@ interface AgentRuntimeProps {
  * runtime 必须挂在 key 变化即重建的独立组件里：切会话时整体重建，
  * 避免 assistant-ui 内部状态串会话。
  */
-function AgentRuntime({ agentId, threadId, headerLeading, headerActions, titleOverride }: AgentRuntimeProps) {
+function AgentRuntime({ agentId, threadId, activeThreadId, headerLeading, headerActions, titleOverride }: AgentRuntimeProps) {
   const runtime = useAssistantRuntime({ agentId, threadId });
   const aui = useAui({ tools: Tools({ toolkit }) });
 
@@ -235,6 +230,7 @@ function AgentRuntime({ agentId, threadId, headerLeading, headerActions, titleOv
         headerLeading={headerLeading}
         headerActions={headerActions}
         titleOverride={titleOverride}
+        rightPanel={<AgentSidePanel agentId={agentId} activeThreadId={activeThreadId ?? threadId} />}
       />
     </AssistantRuntimeProvider>
   );

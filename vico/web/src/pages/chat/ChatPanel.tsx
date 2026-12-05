@@ -35,6 +35,13 @@ interface ChatPanelProps {
   headerLeading?: ReactNode;
   /** 标题右侧动作插槽 — 例如「配置」入口 */
   headerActions?: ReactNode;
+  /**
+   * 右侧面板插槽。
+   *
+   * 传了就完全替换默认的 ChatSidebar（文件树 / 终端），Agent 对话页用它挂
+   * AgentSidePanel；不传则保持 `/chat` 原有的多视图面板行为。
+   */
+  rightPanel?: ReactNode;
 }
 
 /** 自定义欢迎组件 — 空会话时展示当前 Agent 名称与开始对话提示 */
@@ -112,6 +119,7 @@ export function ChatPanel({
   titleOverride,
   headerLeading,
   headerActions,
+  rightPanel,
 }: ChatPanelProps) {
   const toggleFileExplorer = useFileExplorerStore((s) => s.toggleFileExplorer);
   const fileExplorerOpen = useFileExplorerStore((s) => s.fileExplorerOpen);
@@ -136,7 +144,7 @@ export function ChatPanel({
           </span>
           {headerActions}
           <ContextDisplayUsage />
-          {threadId && !fileExplorerOpen && (
+          {!rightPanel && threadId && !fileExplorerOpen && (
             <Button
               size="icon"
               variant="ghost"
@@ -157,8 +165,8 @@ export function ChatPanel({
         </div>
       </div>
 
-      {/* 右侧多视图面板（文件树 / 预览 / 终端） — 顶住窗口最顶部 */}
-      {threadId && <ChatSidebar threadId={threadId} />}
+      {/* 右侧面板 — Agent 页用传入的专属面板，其它页面仍是多视图面板（文件树 / 预览 / 终端） */}
+      {rightPanel ?? (threadId && <ChatSidebar threadId={threadId} />)}
     </div>
   );
 }
