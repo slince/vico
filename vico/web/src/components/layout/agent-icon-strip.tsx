@@ -118,7 +118,7 @@ export function AgentIconStrip({agents, activeId, className}: AgentIconStripProp
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onPointerLeave={endDrag}
-        className="aui-thin-scrollbar flex min-w-0 flex-1 cursor-grab select-none items-center gap-1 overflow-x-auto active:cursor-grabbing"
+        className="aui-thin-scrollbar flex min-w-0 flex-1 cursor-grab select-none items-center gap-1 overflow-x-auto p-1 active:cursor-grabbing"
       >
         {agents.map((agent) => (
           <AgentStripItem
@@ -201,7 +201,7 @@ function AgentStripItem({agent, active, isDragging, shouldBlockClick}: AgentStri
             // 拖拽位移超过阈值视为滑动，不触发跳转
             if (shouldBlockClick()) event.preventDefault();
           }}
-          className="shrink-0 rounded-full ring-offset-1 ring-offset-sidebar"
+          className="shrink-0 rounded-full"
         >
           <AgentAvatar
             icon={agent.avatar_icon ?? undefined}
@@ -209,7 +209,7 @@ function AgentStripItem({agent, active, isDragging, shouldBlockClick}: AgentStri
             name={agent.name}
             className={cn(
               'size-5 transition-transform hover:scale-110',
-              active && 'ring-2 ring-primary',
+              active && 'ring-2 ring-inset ring-primary',
             )}
           />
         </NavLink>
