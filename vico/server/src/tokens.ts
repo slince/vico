@@ -55,7 +55,7 @@ export interface ServerTokens extends VicoTokens {
   createAgentTool: Tool;
   /** list_agents 工具（只读，列出全部 Agent） */
   listAgentsTool: Tool;
-  /** Agent 个人主页提示词处理器（打 context-processor 标签，按标签注入每个 Agent） */
+  /** Agent 个人主页提示词处理器（打 agent.context-processor 标签，按标签注入每个 Agent） */
   agentHomeProcessor: AgentHomeProcessor;
   llmProviders: { meta: typeof meta; providers: typeof providers };
 }

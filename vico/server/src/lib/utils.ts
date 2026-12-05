@@ -22,7 +22,7 @@ export async function listSkills(): Promise<Skill[]> {
  *
  * AgentConfig 未显式指定 tools/skills/memory/thread/checkpointStore/events 时，
  * fallback 到 boot 容器装配的全局实例，保持与旧 Vico 类一致的语义。
- * 上下文处理器额外从容器按 `context-processor` 标签取出（与 config.processors 合并后注入）。
+ * 上下文处理器额外从容器按 `agent.context-processor` 标签取出（与 config.processors 合并后注入）。
  */
 export async function createIfAbsent(agentId: string, factory: () => Promise<AgentConfig>): Promise<Agent> {
   const c = getContainer();
@@ -39,10 +39,10 @@ export async function createIfAbsent(agentId: string, factory: () => Promise<Age
     ...(await c.resolve('tools')),
     ...createSkillTools(skills),
   ];
-  // 上下文处理器：调用方 config 追加 + 容器按 context-processor 标签注入的扩展（如 fs-tool-selection）
+  // 上下文处理器：调用方 config 追加 + 容器按 agent.context-processor 标签注入的扩展（如 fs-tool-selection）
   const processors = [
     ...(config.processors ?? []),
-    ...c.getByTag<ContextProcessor>('context-processor'),
+    ...c.getByTag<ContextProcessor>('agent.context-processor'),
   ];
 
   const agent = await createAgent({

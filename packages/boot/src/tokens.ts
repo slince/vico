@@ -43,7 +43,7 @@ export interface VicoTokens {
   workspace: string;
   /** 文件系统实现（fs 工具组注入用，默认本地文件系统） */
   filesystem: Filesystem;
-  /** 文件系统工具选择上下文处理器（打 context-processor 标签，createIfAbsent 按标签取出注入 Agent） */
+  /** 文件系统工具选择上下文处理器（打 agent.context-processor 标签，createIfAbsent 按标签取出注入 Agent） */
   fsToolSelectionProcessor: ContextProcessor;
   /** shell 命令执行工具（bash.backend 决定 local 自动选择 / ssh 远端执行） */
   shellTool: Tool;
