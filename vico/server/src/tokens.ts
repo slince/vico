@@ -26,6 +26,7 @@ import type { RAGManager } from './lib/rag-manager.js';
 import type { TerminalSessionManager } from '@vico/terminal';
 import type { AppManager } from './apps/app-manager.js';
 import type { weatherTool } from './agent/tools/weather-tool.js';
+import type { AgentHomeProcessor } from './agent/agent-home-processor.js';
 import type { meta, providers } from './llm/providers/index.js';
 
 /**
@@ -54,6 +55,8 @@ export interface ServerTokens extends VicoTokens {
   createAgentTool: Tool;
   /** list_agents 工具（只读，列出全部 Agent） */
   listAgentsTool: Tool;
+  /** Agent 个人主页提示词处理器（打 context-processor 标签，按标签注入每个 Agent） */
+  agentHomeProcessor: AgentHomeProcessor;
   llmProviders: { meta: typeof meta; providers: typeof providers };
 }
 

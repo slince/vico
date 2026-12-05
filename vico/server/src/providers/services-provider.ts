@@ -16,6 +16,7 @@ import { DocumentManager } from '../services/knowledge/document-manager.js';
 import { RAGManager } from '../lib/rag-manager.js';
 import { TerminalSessionManager } from '@vico/terminal';
 import { AGENT_TOOL_TAG } from '@vico/boot';
+import { AgentHomeProcessor } from '../agent/agent-home-processor.js';
 import { weatherTool } from '../agent/tools/weather-tool.js';
 import { createCreateAgentTool } from '../agent/tools/create-agent-tool.js';
 import { createListAgentsTool } from '../agent/tools/list-agents-tool.js';
@@ -84,6 +85,10 @@ export const servicesProvider: ServerServiceProvider = {
 
     // 打 agent.tool 标签：由 boot 的 tool-provider 收集进容器 tools 的 extraTools
     c.register('weatherTool', () => weatherTool, { tags: [AGENT_TOOL_TAG] });
+
+    // Agent 个人主页提示词：打 context-processor 标签，由 lib/utils 的 createIfAbsent
+    // 按标签取出注入每个 Agent（主页路径按 ctx.agent.id 在调用时解析，单实例复用）
+    c.register('agentHomeProcessor', () => new AgentHomeProcessor(), { tags: ['context-processor'] });
 
     // create_agent：policy=always（必须审批），依赖 Agent/模型/技能三处访问入口
     c.register(
