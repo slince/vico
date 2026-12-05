@@ -2,7 +2,9 @@
 
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
-import { createFSSkillLoader, type Skill } from '@vico/skill';
+import { createFSSkillLoader, type Skill, type SkillLoader } from '@vico/skill';
+
+export type { Skill, SkillLoader } from '@vico/skill';
 
 /** 各产品全局 Skills 默认目录 */
 const COMPATIBLE_SKILL_ROOTS = [
@@ -16,6 +18,14 @@ const COMPATIBLE_SKILL_ROOTS = [
 export type SkillSettings = {
   /** Vico 原生 Skill 扫描根目录 */
   skillDirs?: string[];
+
+  /**
+   * 自定义 Skill 加载器（如远程仓库、数据库、应用层动态注册的 Skill）。
+   *
+   * 按数组顺序执行，结果追加在文件系统扫描结果之后、`skills` 之前；
+   * 与文件系统扫描并行执行，可与 `skillDirs` / `compatible` 组合使用。
+   */
+  loaders?: SkillLoader[];
 
   skills?: Skill[];
 
@@ -46,11 +56,12 @@ function collectSkillDirs(settings: SkillSettings): string[] {
 }
 
 /**
- * 装配 Skill 列表：文件系统扫描 + inline skills 合并。
+ * 装配 Skill 列表：文件系统扫描 + 自定义 loader + inline skills 合并。
  *
  * - `undefined` / 空 → `[]`
  * - `Skill[]` 数组形式 → 原样返回
- * - `SkillSettings` 对象形式 → 按 `skillDirs` 扫描，`compatible` 时追加全局第三方 Skills 目录，再合并 `skills`
+ * - `SkillSettings` 对象形式 → 按 `skillDirs` 扫描，`compatible` 时追加全局第三方 Skills 目录，
+ *   并行执行 `loaders` 中的自定义加载器，最后合并 `skills`（同名技能后者覆盖前者）
  *
  * @param skillsOptions - Skill 装配选项
  * @returns 解析后的 Skill 列表
@@ -66,13 +77,19 @@ export async function buildSkills(skillsOptions?: SkillOptions): Promise<Skill[]
   }
 
   // SkillSettings 对象形式
-  const { skills: inlineSkills } = skillsOptions;
+  const { skills: inlineSkills, loaders = [] } = skillsOptions;
+
+  // 文件系统扫描与自定义加载器并行执行，结果按「扫描 → 自定义 loader 顺序」拼接
+  const tasks: Array<Promise<Skill[]>> = [];
   const dirs = collectSkillDirs(skillsOptions);
-  const all: Skill[] = [];
   if (dirs.length) {
-    const fsLoader = createFSSkillLoader(dirs);
-    all.push(...await fsLoader());
+    tasks.push(createFSSkillLoader(dirs)());
   }
+  for (const loader of loaders) {
+    tasks.push(loader());
+  }
+
+  const all = (await Promise.all(tasks)).flat();
   if (inlineSkills) {
     all.push(...inlineSkills);
   }

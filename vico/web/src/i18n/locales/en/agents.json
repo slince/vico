@@ -140,6 +140,18 @@
     "rename": "Rename",
     "delete": "Delete",
     "deleteThreadTitle": "Delete chat",
-    "deleteThreadDesc": "Delete chat \"{{title}}\"? This cannot be undone."
+    "deleteThreadDesc": "Delete chat \"{{title}}\"? This cannot be undone.",
+    "promptFileName": "PROMPT.md",
+    "modeRead": "Read",
+    "modeEdit": "Edit",
+    "saved": "Saved",
+    "saving": "Saving…",
+    "unsaved": "Unsaved",
+    "promptLocked": "Default agent is locked",
+    "lineWordCount": "{{lines}} lines · {{words}} words",
+    "doubleClickToEdit": "Double-click to edit",
+    "saveHint": "⌘S to save",
+    "copyPrompt": "Copy prompt",
+    "promptEmptyHint": "No prompt yet — switch to Edit to describe this agent's role and rules"
   }
 }

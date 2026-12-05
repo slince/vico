@@ -10,7 +10,7 @@ export { fsProvider } from './providers/fs-provider.js';
 export { bashProvider } from './providers/bash-provider.js';
 
 export { buildTools, type BuildToolsOptions } from './lib/build-tools.js';
-export { buildSkills, type SkillOptions, type SkillSettings } from './lib/build-skills.js';
+export { buildSkills, type SkillOptions, type SkillSettings, type SkillLoader } from './lib/build-skills.js';
 
 export {
   agentSchema,
@@ -30,3 +30,4 @@ export {
 export type { VicoConfigKeys } from './config/keys.js';
 export type { VicoConfig } from './config/types.js';
 export type { VicoTokens, VicoContainer, VicoServiceProvider } from './tokens.js';
+export { SKILL_LOADER_TAG } from './tokens.js';

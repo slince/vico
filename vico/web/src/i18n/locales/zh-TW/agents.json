@@ -140,6 +140,18 @@
     "rename": "重新命名",
     "delete": "刪除",
     "deleteThreadTitle": "刪除會話",
-    "deleteThreadDesc": "確定要刪除會話「{{title}}」嗎？此操作無法復原。"
+    "deleteThreadDesc": "確定要刪除會話「{{title}}」嗎？此操作無法復原。",
+    "promptFileName": "PROMPT.md",
+    "modeRead": "閱讀",
+    "modeEdit": "編輯",
+    "saved": "已儲存",
+    "saving": "儲存中…",
+    "unsaved": "未儲存",
+    "promptLocked": "預設 Agent 已鎖定",
+    "lineWordCount": "{{lines}} 行 · {{words}} 個詞",
+    "doubleClickToEdit": "按兩下以編輯",
+    "saveHint": "⌘S 儲存",
+    "copyPrompt": "複製提示詞",
+    "promptEmptyHint": "還沒有提示詞，切到編輯寫下這個 Agent 的角色與規則"
   }
 }

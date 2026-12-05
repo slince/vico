@@ -37,7 +37,7 @@ export interface VicoTokens {
   vectorStore: VectorStore;
   /** 三层记忆存储 */
   memory: MemoryStore;
-  /** 扫描加载后的 Skill 列表 */
+  /** 扫描加载后的 Skill 列表（`scan_paths` 扫描 + 打 `skill.loader` 标签的自定义 loader 合并） */
   skills: Skill[];
   /** 默认工作空间路径（fs.base_path 展开 `~` 并解析为绝对路径） */
   workspace: string;
@@ -57,6 +57,22 @@ export interface VicoTokens {
 
 /** Vico 容器类型：配置全部走 registerConfig/load */
 export type VicoContainer = Container<VicoTokens, VicoConfigKeys>;
+
+/**
+ * 自定义 Skill 加载器的服务标签。
+ *
+ * 使用方在容器里注册 `SkillLoader` 时打上该标签（`tags: [SKILL_LOADER_TAG]`），
+ * `skills` 服务在解析时用 `resolveByTag(SKILL_LOADER_TAG)` 收集并按注册顺序
+ * 传入 `buildSkills` 的 `loaders`，与 `skills.scan_paths` 扫描结果合并。
+ *
+ * @example
+ * ```ts
+ * setup: (c) => {
+ *   c.register('remoteSkills', () => fetchRemoteSkills, { tags: [SKILL_LOADER_TAG] });
+ * }
+ * ```
+ */
+export const SKILL_LOADER_TAG = 'skill.loader';
 
 /** Vico 领域 provider 类型（register 绑定依赖，boot 执行初始化副作用） */
 export type VicoServiceProvider = ServiceProvider<VicoTokens, VicoConfigKeys>;

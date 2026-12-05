@@ -14,8 +14,24 @@ import { LibSQLVectorStore } from '@vico/rag-libsql';
 import { InMemoryThreadStore } from '@vico/thread';
 import { LibSqlThreadStore } from '@vico/thread-libsql';
 import { localFilesystem } from '@vico/fs';
+import type { Skill, SkillLoader } from '@vico/skill';
 import { createVicoContainer, vicoProviders } from './bootstrap.js';
-import type { VicoServiceProvider } from './tokens.js';
+import { SKILL_LOADER_TAG, type VicoServiceProvider, type VicoTokens } from './tokens.js';
+
+/** 构造最小可用 Skill */
+function makeSkill(name: string): Skill {
+  return {
+    name,
+    description: `${name} description`,
+    instructions: `${name} instructions`,
+    path: `/tmp/${name}`,
+    source: 'local',
+    userInvocable: true,
+    references: [],
+    scripts: [],
+    assets: [],
+  };
+}
 
 /** 写一个临时配置文件并返回其路径 */
 function writeTempConfig(content: string): string {
@@ -110,6 +126,54 @@ describe('providers 真实装配', () => {
     await c.boot();
     const skills = await c.resolve('skills');
     expect(skills).toEqual([]);
+  });
+
+  it('容器内打 skill.loader 标签的服务被收集进 loaders', async () => {
+    interface TestTokens extends VicoTokens {
+      remoteSkillLoader: SkillLoader;
+      dbSkillLoader: SkillLoader;
+      plainService: string;
+    }
+
+    const c = await createVicoContainer<TestTokens>({
+      setup: (container) => {
+        // 同步工厂返回 loader 函数
+        container.register('remoteSkillLoader', () => async () => [makeSkill('remote')], {
+          tags: [SKILL_LOADER_TAG],
+        });
+        // 异步工厂返回 Promise<SkillLoader>
+        container.register('dbSkillLoader', async () => () => Promise.resolve([makeSkill('db')]), {
+          tags: [SKILL_LOADER_TAG],
+        });
+        // 未打标签的服务不应被收集
+        container.register('plainService', () => 'plain');
+      },
+    });
+
+    await c.boot();
+    const skills = await c.resolve('skills');
+    expect(skills.map((s) => s.name)).toEqual(['remote', 'db']);
+  });
+
+  it('loader 抛错时 skills 解析失败（不吞异常）', async () => {
+    interface TestTokens extends VicoTokens {
+      badSkillLoader: SkillLoader;
+    }
+
+    const c = await createVicoContainer<TestTokens>({
+      setup: (container) => {
+        container.register(
+          'badSkillLoader',
+          () => async () => {
+            throw new Error('remote skills unavailable');
+          },
+          { tags: [SKILL_LOADER_TAG] },
+        );
+      },
+    });
+
+    await c.boot();
+    await expect(c.resolve('skills')).rejects.toThrow(/remote skills unavailable/);
   });
 
   it('embedder 配置为 none 时禁用 episodic', async () => {

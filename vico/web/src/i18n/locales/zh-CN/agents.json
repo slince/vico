@@ -140,6 +140,18 @@
     "rename": "重命名",
     "delete": "删除",
     "deleteThreadTitle": "删除会话",
-    "deleteThreadDesc": "确定要删除会话「{{title}}」吗？此操作不可撤销。"
+    "deleteThreadDesc": "确定要删除会话「{{title}}」吗？此操作不可撤销。",
+    "promptFileName": "PROMPT.md",
+    "modeRead": "阅读",
+    "modeEdit": "编辑",
+    "saved": "已保存",
+    "saving": "保存中…",
+    "unsaved": "未保存",
+    "promptLocked": "默认 Agent 已锁定",
+    "lineWordCount": "{{lines}} 行 · {{words}} 个词",
+    "doubleClickToEdit": "双击以编辑",
+    "saveHint": "⌘S 保存",
+    "copyPrompt": "复制提示词",
+    "promptEmptyHint": "还没有提示词，切到编辑写下这个 Agent 的角色与规则"
   }
 }

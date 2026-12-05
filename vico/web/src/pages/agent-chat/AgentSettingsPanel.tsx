@@ -4,6 +4,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {ChevronRight, Puzzle} from 'lucide-react';
 
 import {api} from '@/api/client';
+import {AgentPromptPanel} from './AgentPromptPanel';
 import {
   AGENT_AVATAR_COLORS,
   AGENT_AVATAR_ICONS,
@@ -21,7 +22,6 @@ import {
 } from '@/components/ui/select';
 import {Slider} from '@/components/ui/slider';
 import {Switch} from '@/components/ui/switch';
-import {Textarea} from '@/components/ui/textarea';
 import {cn} from '@/lib/utils';
 
 /** 侧边栏编辑区读到的 Agent 形状（字段与 PATCH /agents/:id 对齐） */
@@ -58,7 +58,7 @@ interface KbItem {
   name: string;
 }
 
-type RowKey = 'name' | 'prompt' | 'model' | 'temperature' | 'maxSteps' | 'ragMode' | 'skills' | 'kb';
+type RowKey = 'name' | 'model' | 'temperature' | 'maxSteps' | 'ragMode' | 'skills' | 'kb';
 
 interface AgentSettingsPanelProps {
   agent: PanelAgent;
@@ -76,9 +76,10 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
   const {t} = useTranslation('agents');
   const queryClient = useQueryClient();
   const [openRow, setOpenRow] = useState<RowKey | null>(null);
+  // 提示词不在行内展开，而是把整个面板切到「预览 & 编辑」页
+  const [showPrompt, setShowPrompt] = useState(false);
 
   const [name, setName] = useState(agent.name);
-  const [prompt, setPrompt] = useState(agent.system_prompt ?? '');
 
   const {data: models} = useQuery<ModelItem[]>({
     queryKey: ['models'],
@@ -160,6 +161,18 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
       {openRow === key && <div className="px-2 pb-3 pt-1">{content}</div>}
     </div>
   );
+
+  if (showPrompt) {
+    return (
+      <AgentPromptPanel
+        agentId={agent.id}
+        agentName={agent.name}
+        prompt={agent.system_prompt ?? ''}
+        locked={agent.is_default === 1}
+        onBack={() => setShowPrompt(false)}
+      />
+    );
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -336,29 +349,18 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             {t('panel.sectionMemory')}
           </p>
 
-          {row(
-            'prompt',
-            t('panel.prompt'),
-            agent.system_prompt ? t('panel.promptSet') : t('panel.promptEmpty'),
-            <div className="space-y-2">
-              <Textarea
-                value={prompt}
-                rows={8}
-                disabled={agent.is_default === 1}
-                placeholder={t('systemPromptPlaceholder')}
-                onChange={(e) => setPrompt(e.target.value)}
-                className="resize-y font-mono text-xs"
-              />
-              <Button
-                size="sm"
-                className="w-full"
-                disabled={agent.is_default === 1 || prompt === (agent.system_prompt ?? '') || patch.isPending}
-                onClick={() => patch.mutate({system_prompt: prompt})}
-              >
-                {t('common:save')}
-              </Button>
-            </div>,
-          )}
+          {/* 提示词 — 点击进入独立页（阅读 / 编辑） */}
+          <button
+            type="button"
+            onClick={() => setShowPrompt(true)}
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+          >
+            <span className="shrink-0">{t('panel.prompt')}</span>
+            <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
+              {agent.system_prompt ? t('panel.promptSet') : t('panel.promptEmpty')}
+            </span>
+            <ChevronRight size={14} className="shrink-0 text-muted-foreground/60" />
+          </button>
 
           {row(
             'skills',
