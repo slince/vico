@@ -9,6 +9,7 @@ import {api} from '@/api/client';
 import {AgentAvatar} from '@/components/agent-avatar';
 import AgentEditDialog, {type EditableAgent} from '@/pages/agents/AgentEditDialog';
 import CreateAgentDialog from '@/pages/agents/CreateAgentDialog';
+import {AgentIconStrip} from '@/components/layout/agent-icon-strip';
 import {usePersistedState} from '@/hooks/use-persisted-state';
 import {useChat} from '@/providers/chat-provider';
 import {cn} from '@/lib/utils';
@@ -98,7 +99,8 @@ export function Sidebar() {
   const {data: agentList} = useQuery<AgentMenuItem[]>({
     queryKey: ['agents'],
     queryFn: () => api('/agents'),
-    enabled: inAgentRoute,
+    // 折叠态的头像带在任何路由下都要展示，故仅在侧边栏整体收窄时停用
+    enabled: !collapsed,
     staleTime: 30_000,
   });
 
@@ -198,37 +200,74 @@ export function Sidebar() {
             );
           }
 
-          // 「Agent」项下方就地展开二级 Agent 列表：头像 + 名称
+          if (to !== '/agents') return <div key={to}>{link}</div>;
+
+          // 「Agent」行：折叠态在标签右侧铺一条可滑动的头像带，展开态在下方列二级列表
           return (
             <div key={to} className="group/navitem">
-              <div className="relative">
-              {link}
-              {/* Agent 菜单 hover 浮现「+」— 快速创建 Agent */}
-              {to === '/agents' && (
-                <button
-                  type="button"
-                  title={t('createAgent')}
+              <div
+                className={cn(
+                  'flex items-center rounded-md text-sm transition-colors',
+                  inAgentRoute
+                    ? 'bg-black/5 text-sidebar-accent-foreground dark:bg-white/5'
+                    : 'hover:bg-black/5 dark:hover:bg-white/5',
+                )}
+              >
+                <NavLink
+                  to={to}
                   onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setCreateOpen(true);
+                    // 已展开 → 只收起，不跳转；已收起 → 展开并进入 Agent 列表
+                    if (agentsOpen) {
+                      e.preventDefault();
+                      setAgentsOpen(false);
+                    } else {
+                      setAgentsOpen(true);
+                    }
                   }}
-                  className="absolute right-6 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-black/10 hover:text-foreground group-hover/navitem:opacity-100 dark:hover:bg-white/10"
+                  className={cn(
+                    'flex shrink-0 items-center gap-1.5 py-2 pl-3 transition-colors',
+                    inAgentRoute ? 'font-medium text-sidebar-accent-foreground' : 'text-sidebar-foreground',
+                  )}
                 >
-                  <Plus size={14} />
-                </button>
-              )}
-              {/* 展开/收起指示箭头 */}
-              {to === '/agents' && (
-                <span className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  <Bot size={18} className="shrink-0 block" />
+                  <span className="whitespace-nowrap">{label}</span>
+                  {/* 展开/收起指示箭头 */}
                   <ChevronDown
                     size={14}
-                    className={cn('transition-transform duration-200', !agentsOpen && '-rotate-90')}
+                    className={cn(
+                      'shrink-0 text-muted-foreground transition-transform duration-200',
+                      !agentsOpen && '-rotate-90',
+                    )}
                   />
-                </span>
-              )}
+                </NavLink>
+
+                {/* 折叠态头像带 — 只露图标，超出可拖拽/滚轮/箭头切换 */}
+                {!agentsOpen && (
+                  <AgentIconStrip
+                    agents={agentList ?? []}
+                    activeId={currentAgentId}
+                    className="ml-0.5 min-w-0 flex-1 pr-2"
+                  />
+                )}
+
+                {/* hover 浮现「+」— 快速创建 Agent（折叠态让位给头像带，不展示） */}
+                {agentsOpen && (
+                  <button
+                    type="button"
+                    title={t('createAgent')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setCreateOpen(true);
+                    }}
+                    className="ml-auto mr-1 shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-black/10 hover:text-foreground group-hover/navitem:opacity-100 dark:hover:bg-white/10"
+                  >
+                    <Plus size={14} />
+                  </button>
+                )}
               </div>
-              {to === '/agents' && inAgentRoute && agentsOpen && (
+
+              {agentsOpen && (
                 <div className="mt-0.5 space-y-0.5 pl-9">
                   {(agentList ?? []).map((agent) => (
                     <div key={agent.id} className="group/agent relative flex items-center">
