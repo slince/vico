@@ -153,6 +153,13 @@
     "saveHint": "⌘S 儲存",
     "copyPrompt": "複製提示詞",
     "promptEmptyHint": "還沒有提示詞，切到編輯寫下這個 Agent 的角色與規則",
-    "promptLockedHint": "預設 Agent 的系統提示詞不可修改，此處以唯讀方式顯示。"
+    "promptLockedHint": "預設 Agent 的系統提示詞不可修改，此處以唯讀方式顯示。",
+    "selectAll": "全選",
+    "invert": "反選",
+    "clearAll": "清空",
+    "selectedCount": "已選 {{n}} / {{m}}",
+    "searchSkills": "搜尋技能",
+    "skillsNoneMatch": "沒有符合的技能",
+    "batchHint": "批次作用於目前列表"
   }
 }

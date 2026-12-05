@@ -153,6 +153,13 @@
     "saveHint": "⌘S 保存",
     "copyPrompt": "复制提示词",
     "promptEmptyHint": "还没有提示词，切到编辑写下这个 Agent 的角色与规则",
-    "promptLockedHint": "默认 Agent 的系统提示词不可修改，此处以只读方式展示。"
+    "promptLockedHint": "默认 Agent 的系统提示词不可修改，此处以只读方式展示。",
+    "selectAll": "全选",
+    "invert": "反选",
+    "clearAll": "清空",
+    "selectedCount": "已选 {{n}} / {{m}}",
+    "searchSkills": "搜索技能",
+    "skillsNoneMatch": "没有匹配的技能",
+    "batchHint": "批量作用于当前列表"
   }
 }

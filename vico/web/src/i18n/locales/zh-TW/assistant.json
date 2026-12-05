@@ -172,6 +172,21 @@
       "noResult": "（無結果）",
       "steps": "執行步數：{{steps}}"
     },
+    "createAgent": {
+      "title": "建立 Agent",
+      "approvalTitle": "建立 Agent 需要確認",
+      "approvalDescription": "即將建立一個新的 Agent，請確認以下設定。建立完成後可在 Agent 頁面查看並與它對話。",
+      "nameLabel": "名稱",
+      "modelLabel": "模型",
+      "skillsLabel": "綁定技能",
+      "promptLabel": "系統提示詞",
+      "defaultModel": "預設模型",
+      "noSkills": "未綁定",
+      "running": "正在建立 Agent...",
+      "rejected": "建立 Agent 已被拒絕",
+      "done": "已建立 Agent「{{name}}」",
+      "open": "開啟 Agent"
+    },
     "semanticMemory": {
       "title": "更新語義記憶",
       "updated": "已更新",
@@ -219,6 +234,7 @@
       "webFetch": "請求 {{url}}",
       "knowledgeSearch": "檢索知識庫「{{query}}」",
       "delegate": "委派子任務 {{task}}",
+      "createAgent": "建立 Agent「{{name}}」",
       "getWeather": "查詢 {{location}} 的天氣",
       "semanticMemoryAppend": "追加語意記憶",
       "semanticMemoryReplace": "取代語意記憶片段",

@@ -18,6 +18,7 @@ import {todoWriteTool} from './simple.tool';
 import {askUserTool} from './ask-user.tool';
 import {webFetchTool} from './web-fetch.tool';
 import {delegateTool} from './delegate.tool';
+import {createAgentTool} from './create-agent.tool';
 import {semanticMemoryTool} from './semantic-memory.tool';
 
 export const toolkit = defineToolkit({
@@ -48,6 +49,9 @@ export const toolkit = defineToolkit({
 
   // Delegate
   delegate: delegateTool,
+
+  // Create agent（服务端 policy=always，必须审批）
+  create_agent: createAgentTool,
 
   // Semantic memory
   update_semantic_memory: semanticMemoryTool,

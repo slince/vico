@@ -17,6 +17,7 @@ import { RAGManager } from '../lib/rag-manager.js';
 import { TerminalSessionManager } from '@vico/terminal';
 import { AGENT_TOOL_TAG } from '@vico/boot';
 import { weatherTool } from '../agent/tools/weather-tool.js';
+import { createCreateAgentTool } from '../agent/tools/create-agent-tool.js';
 import { meta, providers } from '../llm/providers/index.js';
 import type { ServerServiceProvider } from '../tokens.js';
 import { AppManager } from '../apps/app-manager.js';
@@ -82,6 +83,17 @@ export const servicesProvider: ServerServiceProvider = {
 
     // 打 agent.tool 标签：由 boot 的 tool-provider 收集进容器 tools 的 extraTools
     c.register('weatherTool', () => weatherTool, { tags: [AGENT_TOOL_TAG] });
+
+    // create_agent：policy=always（必须审批），依赖 Agent/模型/技能三处访问入口
+    c.register(
+      'createAgentTool',
+      ({ get }) => createCreateAgentTool({
+        agentManager: get('agentManager'),
+        modelManager: get('modelManager'),
+        listSkills: () => c.resolve('skills'),
+      }),
+      { tags: [AGENT_TOOL_TAG] },
+    );
 
     c.register('llmProviders', () => ({ meta, providers }));
   },

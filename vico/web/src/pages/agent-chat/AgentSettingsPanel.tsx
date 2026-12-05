@@ -5,13 +5,13 @@ import {ChevronRight, Puzzle} from 'lucide-react';
 
 import {api} from '@/api/client';
 import {AgentPromptPanel} from './AgentPromptPanel';
+import {AgentSkillsPanel} from './AgentSkillsPanel';
 import {
   AGENT_AVATAR_COLORS,
   AGENT_AVATAR_ICONS,
   AgentAvatar,
 } from '@/components/agent-avatar';
 import {Button} from '@/components/ui/button';
-import {Checkbox} from '@/components/ui/checkbox';
 import {Input} from '@/components/ui/input';
 import {
   Select,
@@ -48,17 +48,12 @@ interface ModelItem {
   model_type: string;
 }
 
-interface SkillItem {
-  name: string;
-  description: string;
-}
-
 interface KbItem {
   id: string;
   name: string;
 }
 
-type RowKey = 'name' | 'model' | 'temperature' | 'maxSteps' | 'ragMode' | 'skills' | 'kb';
+type RowKey = 'name' | 'model' | 'temperature' | 'maxSteps' | 'ragMode' | 'kb';
 
 interface AgentSettingsPanelProps {
   agent: PanelAgent;
@@ -76,19 +71,15 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
   const {t} = useTranslation('agents');
   const queryClient = useQueryClient();
   const [openRow, setOpenRow] = useState<RowKey | null>(null);
-  // 提示词不在行内展开，而是把整个面板切到「预览 & 编辑」页
+  // 提示词与技能都不在行内展开，点行进独立页
   const [showPrompt, setShowPrompt] = useState(false);
+  const [showSkills, setShowSkills] = useState(false);
 
   const [name, setName] = useState(agent.name);
 
   const {data: models} = useQuery<ModelItem[]>({
     queryKey: ['models'],
     queryFn: () => api('/models'),
-    staleTime: 60_000,
-  });
-  const {data: skills} = useQuery<SkillItem[]>({
-    queryKey: ['skills'],
-    queryFn: () => api('/skills'),
     staleTime: 60_000,
   });
   const {data: kbs} = useQuery<KbItem[]>({
@@ -105,12 +96,6 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
       queryClient.invalidateQueries({queryKey: ['agent', agent.id]});
       queryClient.invalidateQueries({queryKey: ['agents']});
     },
-  });
-
-  const saveSkills = useMutation({
-    mutationFn: (next: string[]) =>
-      api(`/agents/${agent.id}/skills`, {method: 'PUT', body: JSON.stringify({skills: next})}),
-    onSuccess: () => queryClient.invalidateQueries({queryKey: ['agent', agent.id]}),
   });
 
   const saveKb = useMutation({
@@ -161,6 +146,17 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
       {openRow === key && <div className="px-2 pb-3 pt-1">{content}</div>}
     </div>
   );
+
+  if (showSkills) {
+    return (
+      <AgentSkillsPanel
+        agentId={agent.id}
+        agentName={agent.name}
+        selected={agent.skills ?? []}
+        onBack={() => setShowSkills(false)}
+      />
+    );
+  }
 
   if (showPrompt) {
     return (
@@ -361,43 +357,18 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             <ChevronRight size={14} className="shrink-0 text-muted-foreground/60" />
           </button>
 
-          {row(
-            'skills',
-            t('panel.skills'),
-            t('panel.count', {n: boundSkills.length}),
-            (skills ?? []).length === 0 ? (
-              <p className="text-xs text-muted-foreground">{t('skillsEmptyTitle')}</p>
-            ) : (
-              <div className="space-y-1">
-                {(skills ?? []).map((s) => {
-                  const checked = boundSkills.includes(s.name);
-                  return (
-                    <label
-                      key={s.name}
-                      className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-black/5 dark:hover:bg-white/5"
-                    >
-                      <Checkbox
-                        className="mt-0.5"
-                        checked={checked}
-                        onCheckedChange={() => {
-                          const next = checked
-                            ? boundSkills.filter((n) => n !== s.name)
-                            : [...boundSkills, s.name];
-                          saveSkills.mutate(next);
-                        }}
-                      />
-                      <span className="min-w-0">
-                        <span className="block truncate text-xs font-medium">{s.name}</span>
-                        <span className="line-clamp-2 text-[11px] text-muted-foreground">
-                          {s.description}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            ),
-          )}
+          {/* 技能 — 点击进入独立选择页（全选 / 反选 / 清空） */}
+          <button
+            type="button"
+            onClick={() => setShowSkills(true)}
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+          >
+            <span className="shrink-0">{t('panel.skills')}</span>
+            <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
+              {t('panel.count', {n: boundSkills.length})}
+            </span>
+            <ChevronRight size={14} className="shrink-0 text-muted-foreground/60" />
+          </button>
 
           {row(
             'kb',

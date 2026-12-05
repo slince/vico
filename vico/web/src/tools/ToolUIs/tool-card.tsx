@@ -48,6 +48,10 @@ export interface ToolCardProps {
   approvalTitle?: string;
   /** 审批卡片补充描述（requires-action 时展示） */
   approvalDescription?: string;
+  /** 审批卡片结构化详情（label/value 列表，如创建 Agent 的草稿配置） */
+  approvalDetails?: readonly { label: string; value: string }[];
+  /** 是否提供「始终允许」（session 级放行）；must-approve 工具应设为 false，默认 true */
+  allowAlways?: boolean;
   /** 审批卡片 command 字段（mono 展示，如 Shell 命令） */
   approvalCommand?: string;
   /** 错误态文案，默认 "{title} 失败" */
@@ -184,6 +188,8 @@ export function ToolCard({
   respondToApproval,
   approvalTitle,
   approvalDescription,
+  approvalDetails,
+  allowAlways = true,
   approvalCommand,
   errorLabel,
   runningLabel,
@@ -305,10 +311,11 @@ export function ToolCard({
         title={approvalTitle ?? t('tool.approvalRequired', {name: title})}
         subtitle={subtitle ?? ''}
         description={approvalDescription}
+        details={approvalDetails}
         command={approvalCommand}
         icon={<Icon className="size-4" />}
         onAllowOnce={() => respond(true)}
-        onAlwaysAllow={() => respond(true, 'session')}
+        onAlwaysAllow={allowAlways ? () => respond(true, 'session') : undefined}
         onDeny={() => respond(false)}
         allowOnceLabel={t('tool.allowOnce')}
         alwaysAllowLabel={t('tool.allowAlways')}

@@ -11,6 +11,7 @@
 import type { Container, ServiceProvider } from '@vico/di';
 import type { Client } from '@libsql/client';
 import type { VicoTokens } from '@vico/boot';
+import type { Tool } from '@vico/tool';
 import type { ServerConfigKeys } from './config/schemas.js';
 import type { AppDb } from './db/db.js';
 import type { getAuth } from './auth/get-auth.js';
@@ -49,6 +50,8 @@ export interface ServerTokens extends VicoTokens {
   /** 轻应用管理器（扫描 apps、安装状态、后端路由分发与静态托管） */
   appManager: AppManager;
   weatherTool: typeof weatherTool;
+  /** create_agent 工具（policy=always，创建 Agent 必须审批） */
+  createAgentTool: Tool;
   llmProviders: { meta: typeof meta; providers: typeof providers };
 }
 
