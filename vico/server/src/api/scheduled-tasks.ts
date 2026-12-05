@@ -15,6 +15,7 @@ import {
   deleteTask,
   executeTask,
   getTask,
+  listTaskRuns,
   listTasks,
   parseScheduleConfig,
   pauseTask,
@@ -164,6 +165,23 @@ export function scheduledTaskRoutes(app: Hono<{ Variables: Variables }>) {
 
     const agentNames = await loadAgentNames();
     return c.json(toDto(row, agentNames.get(row.agent_id) ?? null));
+  });
+
+  /** GET /api/v1/scheduled-tasks/:id/runs — 最近执行记录（含产出会话标题） */
+  app.get('/api/v1/scheduled-tasks/:id/runs', async (c) => {
+    const auth = await getAuthContext(c);
+    if (auth instanceof Response) return auth;
+
+    const row = await getTask(auth.userId, c.req.param('id'));
+    if (!row) return c.json({ error: '定时任务不存在' }, 404);
+
+    const limitParam = Number(c.req.query('limit'));
+    const limit = Number.isFinite(limitParam)
+      ? Math.min(Math.max(Math.trunc(limitParam), 1), 50)
+      : 10;
+
+    const runs = await listTaskRuns(auth.userId, row.id, limit);
+    return c.json(runs);
   });
 
   /** POST /api/v1/scheduled-tasks — 新建任务 */
@@ -325,6 +343,7 @@ export function scheduledTaskRoutes(app: Hono<{ Variables: Variables }>) {
     const logger = getContainer().get('logger');
     const outcome = await executeTask(row, {
       advanceSchedule: false,
+      trigger: 'manual',
       log: (payload, msg) => logger.info(payload, msg),
     });
 

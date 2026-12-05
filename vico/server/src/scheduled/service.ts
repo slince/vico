@@ -4,9 +4,9 @@
  *
  * API 层只负责鉴权与参数校验，调度器只负责「到点捞人」，两者共用本模块。
  */
-import { and, eq, lte } from 'drizzle-orm';
+import { and, desc, eq, lte } from 'drizzle-orm';
 import { getDb } from '../db/db.js';
-import { scheduled_tasks } from '../db/schema.js';
+import { scheduled_task_runs, scheduled_tasks, thread_titles } from '../db/schema.js';
 import { nextCronRun, type ScheduleConfig, type ScheduleType } from './cron.js';
 import { runScheduledTask } from './runner.js';
 
@@ -246,6 +246,80 @@ export async function deleteTask(userId: string, id: string): Promise<boolean> {
   return true;
 }
 
+/** 触发来源：定时到点 or 手动立即运行 */
+export type TaskTrigger = 'schedule' | 'manual';
+
+/**
+ * 一条执行记录（已拼上产出会话标题）。
+ *
+ * 会话可能已被删除，此时 `threadTitle` 为 null —— 前端显示占位而不是断链。
+ */
+export interface TaskRunItem {
+  id: string;
+  threadId: string | null;
+  threadTitle: string | null;
+  /** 会话已被删除（threadId 有值但 join 不到行），前端不做跳转 */
+  threadMissing: boolean;
+  status: 'success' | 'error';
+  error: string | null;
+  trigger: TaskTrigger;
+  startedAt: number;
+  finishedAt: number;
+  durationMs: number;
+}
+
+/**
+ * 查询某个任务最近的执行记录，按开始时间倒序。
+ *
+ * @param userId - 当前用户（越权防护，与任务本身同样按用户隔离）
+ * @param taskId - 任务 ID
+ * @param limit - 最多返回条数
+ * @returns 执行记录列表
+ */
+export async function listTaskRuns(
+  userId: string,
+  taskId: string,
+  limit = 10,
+): Promise<TaskRunItem[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: scheduled_task_runs.id,
+      threadId: scheduled_task_runs.thread_id,
+      threadTitle: thread_titles.title,
+      existingThreadId: thread_titles.id,
+      status: scheduled_task_runs.status,
+      error: scheduled_task_runs.error,
+      trigger: scheduled_task_runs.trigger,
+      startedAt: scheduled_task_runs.started_at,
+      finishedAt: scheduled_task_runs.finished_at,
+      durationMs: scheduled_task_runs.duration_ms,
+    })
+    .from(scheduled_task_runs)
+    .leftJoin(thread_titles, eq(scheduled_task_runs.thread_id, thread_titles.id))
+    .where(
+      and(
+        eq(scheduled_task_runs.user_id, userId),
+        eq(scheduled_task_runs.task_id, taskId),
+      ),
+    )
+    .orderBy(desc(scheduled_task_runs.started_at))
+    .limit(limit);
+
+  return rows.map((row) => ({
+    id: row.id,
+    threadId: row.threadId,
+    threadTitle: row.threadTitle,
+    threadMissing: Boolean(row.threadId) && !row.existingThreadId,
+    status: row.status as 'success' | 'error',
+    error: row.error,
+    trigger: row.trigger as TaskTrigger,
+    startedAt: row.startedAt,
+    finishedAt: row.finishedAt,
+    durationMs: row.durationMs,
+  }));
+}
+
 /**
  * 执行一条任务并把结果写回（最后一次运行时间、状态、产出会话）。
  *
@@ -253,12 +327,13 @@ export async function deleteTask(userId: string, id: string): Promise<boolean> {
  *
  * @param task - 任务行
  * @param options - advanceSchedule 为 true 时先推进下次运行时间（避免重复触发）
- * @param log - 日志回调
+ * @param options.trigger - 触发来源，落进执行记录
+ * @param options.log - 日志回调
  * @returns 执行结果
  */
 export async function executeTask(
   task: ScheduledTaskRow,
-  options: { advanceSchedule: boolean; log?: LogFn },
+  options: { advanceSchedule: boolean; trigger: TaskTrigger; log?: LogFn },
 ) {
   const db = getDb();
   const now = Date.now();
@@ -292,6 +367,20 @@ export async function executeTask(
       updated_at: Date.now(),
     })
     .where(eq(scheduled_tasks.id, task.id));
+
+  // 历史留档：详情页的「最近执行」就靠这张表回溯产出会话
+  await db.insert(scheduled_task_runs).values({
+    id: crypto.randomUUID(),
+    task_id: task.id,
+    user_id: task.user_id,
+    thread_id: outcome.threadId,
+    status: outcome.ok ? 'success' : 'error',
+    error: outcome.error,
+    trigger: options.trigger,
+    started_at: now,
+    finished_at: Date.now(),
+    duration_ms: outcome.durationMs,
+  });
 
   options.log?.(
     { taskId: task.id, ok: outcome.ok, threadId: outcome.threadId, durationMs: outcome.durationMs },

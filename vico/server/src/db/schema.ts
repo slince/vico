@@ -235,3 +235,38 @@ export const scheduled_tasks = sqliteTable('scheduled_tasks', {
   userIdx: index('idx_scheduled_tasks_user').on(table.user_id),
   dueIdx: index('idx_scheduled_tasks_due').on(table.status, table.next_run_at),
 }));
+
+/**
+ * 会话表 `vico_threads` 的只读映射。
+ *
+ * 这张表由 `@vico/thread` 的 LibSQL store 自己建表与维护（不在 drizzle 迁移里），
+ * 这里只映射 id/title 两个字段，供定时任务执行记录 join 出会话标题。
+ * 不导出到 schema-index.ts，避免 drizzle-kit 把它当成受管表生成迁移。
+ */
+export const thread_titles = sqliteTable('vico_threads', {
+  id: text('id').primaryKey(),
+  title: text('title'),
+});
+
+/**
+ * 定时任务执行记录表 — 每次触发落一条，用于详情页回溯产出。
+ *
+ * `scheduled_tasks` 上只留最近一次的快照字段；完整历史在这里。
+ * `thread_id` 不设外键：会话被删除后执行记录仍需保留（详情里显示为「会话已删除」）。
+ */
+export const scheduled_task_runs = sqliteTable('scheduled_task_runs', {
+  id: text('id').primaryKey(),
+  task_id: text('task_id').notNull().references(() => scheduled_tasks.id, { onDelete: 'cascade' }),
+  user_id: text('user_id').notNull(),
+  /** 本次产出所在会话；执行到建会话之前就失败时为 null */
+  thread_id: text('thread_id'),
+  status: text('status').notNull(),
+  error: text('error'),
+  /** 触发来源：定时到点 or 手动立即运行 */
+  trigger: text('trigger').notNull().default('schedule'),
+  started_at: integer('started_at').notNull(),
+  finished_at: integer('finished_at').notNull(),
+  duration_ms: integer('duration_ms').notNull().default(0),
+}, (table) => ({
+  taskIdx: index('idx_scheduled_task_runs_task').on(table.task_id, table.started_at),
+}));

@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import {
   ArrowLeft,
   CalendarClock,
+  History,
   Loader2,
   Pause,
   Pencil,
@@ -28,7 +29,6 @@ import { formatDateTime, formatRelative } from '@/lib/date-format';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   AlertDialog,
@@ -42,7 +42,14 @@ import {
 } from '@/components/ui/alert-dialog';
 
 import { TaskFormDialog } from './TaskFormDialog';
-import { describeTaskSchedule, type ScheduledTask } from './types';
+import {
+  describeTaskSchedule,
+  type ScheduledTask,
+  type ScheduledTaskRun,
+} from './types';
+
+/** 右栏最多展示的执行记录条数 */
+const RUNS_LIMIT = 10;
 
 export default function TaskDetailPage() {
   const { t } = useTranslation(['scheduled-tasks', 'assistant']);
@@ -55,17 +62,28 @@ export default function TaskDetailPage() {
   // 删除是二级确认：先弹确认框，确认后才真正调接口
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const { data: task, isLoading, error, refetch } = useQuery<ScheduledTask>({
+  const { data: task, isLoading, error } = useQuery<ScheduledTask>({
     queryKey: ['scheduled-tasks', id],
     queryFn: () => api(`/scheduled-tasks/${id}`),
     enabled: !!id,
   });
 
-  /** 刷新详情与列表缓存（状态或运行结果变化后两边都要同步） */
+  const { data: runs, isLoading: runsLoading, isError: runsError } = useQuery<ScheduledTaskRun[]>({
+    queryKey: ['scheduled-tasks', id, 'runs'],
+    queryFn: () => api(`/scheduled-tasks/${id}/runs?limit=${RUNS_LIMIT}`),
+    enabled: !!id,
+  });
+
+  /**
+   * 刷新详情、执行记录与列表缓存。
+   *
+   * 详情与执行记录共用一个 key 前缀，一次 invalidate 即可覆盖两者；
+   * 列表用 exact 精确匹配，避免把详情再拉一遍。
+   */
   async function refreshAll() {
     await Promise.all([
-      refetch(),
-      queryClient.invalidateQueries({ queryKey: ['scheduled-tasks'] }),
+      queryClient.invalidateQueries({ queryKey: ['scheduled-tasks', id] }),
+      queryClient.invalidateQueries({ queryKey: ['scheduled-tasks'], exact: true }),
     ]);
   }
 
@@ -152,7 +170,7 @@ export default function TaskDetailPage() {
   const paused = task.status === 'paused';
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       {/* 顶部：返回 + 标题 + 三个操作 */}
       <div className="space-y-4">
         <Button variant="ghost" size="sm" className="-ml-2" onClick={() => navigate('/tasks')}>
@@ -209,99 +227,202 @@ export default function TaskDetailPage() {
         </div>
       </div>
 
-      {/* 运行信息 */}
-      <Card>
-        <CardHeader><CardTitle className="text-base">{t('detail.scheduleTitle')}</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <InfoRow label={t('detail.scheduleLabel')} value={describeTaskSchedule(task, t)} />
-            <InfoRow
-              label={t('detail.cronLabel')}
-              value={<span className="font-mono text-sm">{task.cron}</span>}
-            />
-            <InfoRow
-              label={t('detail.nextRunLabel')}
-              value={paused
-                ? <span className="text-muted-foreground">{t('status.pausedHint')}</span>
-                : task.nextRunAt
-                  ? `${formatDateTime(task.nextRunAt)}（${formatRelative(new Date(task.nextRunAt))}）`
-                  : '—'}
-            />
-            <InfoRow
-              label={t('detail.lastRunLabel')}
-              value={task.lastRunAt
-                ? `${formatDateTime(task.lastRunAt)}（${formatRelative(new Date(task.lastRunAt))}）`
-                : t('neverRun')}
-            />
-            <InfoRow
-              label={t('detail.lastResultLabel')}
-              value={task.lastRunStatus === 'error'
-                ? (
-                  <span className="inline-flex items-center gap-1.5 text-destructive">
-                    <AlertCircle className="size-3.5" />
-                    {task.lastRunError ?? t('detail.runFailed')}
-                  </span>
-                )
-                : task.lastRunStatus === 'success'
-                  ? (
-                    <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-500">
-                      <CheckCircle2 className="size-3.5" />{t('detail.success')}
-                    </span>
-                  )
-                  : <span className="text-muted-foreground">—</span>}
-            />
-            <InfoRow label={t('detail.timezoneLabel')} value={task.timezone} />
-            <InfoRow label={t('detail.runCountLabel')} value={String(task.runCount)} />
-            <InfoRow
-              label={t('detail.deliveryLabel')}
-              value={task.delivery.mode === 'new-thread'
-                ? t('delivery.newThread')
-                : (
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
-                    {t('delivery.existingThread')}
-                    {task.delivery.threadId && (
-                      <Link
-                        to={`/chat/${task.delivery.threadId}`}
-                        className="text-primary hover:underline"
-                      >
-                        {t('detail.viewThread')}
-                      </Link>
+      {/* 左栏主内容 + 右栏最近执行 */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-6">
+          {/* 运行信息 */}
+          <Card>
+            <CardHeader><CardTitle className="text-base">{t('detail.scheduleTitle')}</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <InfoRow label={t('detail.scheduleLabel')} value={describeTaskSchedule(task, t)} />
+                <InfoRow
+                  label={t('detail.cronLabel')}
+                  value={<span className="font-mono text-sm">{task.cron}</span>}
+                />
+                <InfoRow
+                  label={t('detail.nextRunLabel')}
+                  value={paused
+                    ? <span className="text-muted-foreground">{t('status.pausedHint')}</span>
+                    : task.nextRunAt
+                      ? `${formatDateTime(task.nextRunAt)}（${formatRelative(new Date(task.nextRunAt))}）`
+                      : '—'}
+                />
+                <InfoRow
+                  label={t('detail.lastRunLabel')}
+                  value={task.lastRunAt
+                    ? `${formatDateTime(task.lastRunAt)}（${formatRelative(new Date(task.lastRunAt))}）`
+                    : t('neverRun')}
+                />
+                <InfoRow
+                  label={t('detail.lastResultLabel')}
+                  value={task.lastRunStatus === 'error'
+                    ? (
+                      <span className="inline-flex items-center gap-1.5 text-destructive">
+                        <AlertCircle className="size-3.5" />
+                        {task.lastRunError ?? t('detail.runFailed')}
+                      </span>
+                    )
+                    : task.lastRunStatus === 'success'
+                      ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-500">
+                          <CheckCircle2 className="size-3.5" />{t('detail.success')}
+                        </span>
+                      )
+                      : <span className="text-muted-foreground">—</span>}
+                />
+                <InfoRow label={t('detail.timezoneLabel')} value={task.timezone} />
+                <InfoRow label={t('detail.runCountLabel')} value={String(task.runCount)} />
+                <InfoRow
+                  label={t('detail.deliveryLabel')}
+                  value={task.delivery.mode === 'new-thread'
+                    ? t('delivery.newThread')
+                    : (
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        {t('delivery.existingThread')}
+                        {task.delivery.threadId && (
+                          <Link
+                            to={`/chat/${task.delivery.threadId}`}
+                            className="text-primary hover:underline"
+                          >
+                            {t('detail.viewThread')}
+                          </Link>
+                        )}
+                      </span>
                     )}
-                  </span>
-                )}
-            />
-          </div>
-
-          <InfoRow
-            label={t('detail.approvalLabel')}
-            value={task.approvalMode === 'full-access'
-              ? t('approvalMode.full-access.label', { ns: 'assistant' })
-              : t('approvalMode.readonly.label', { ns: 'assistant' })}
-          />
-
-          {task.lastThreadId && (
-            <>
-              <Separator />
-              <div className="flex items-center justify-between gap-4 text-sm">
-                <span className="text-muted-foreground">{t('detail.lastThreadLabel')}</span>
-                <Link to={`/chat/${task.lastThreadId}`} className="text-primary hover:underline">
-                  {t('detail.viewThread')}
-                </Link>
+                />
               </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
 
-      {/* 提示词 */}
-      <Card>
-        <CardHeader><CardTitle className="text-base">{t('detail.promptTitle')}</CardTitle></CardHeader>
-        <CardContent>
-          <pre className="whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 text-sm">
-            {task.prompt}
-          </pre>
-        </CardContent>
-      </Card>
+              <InfoRow
+                label={t('detail.approvalLabel')}
+                value={task.approvalMode === 'full-access'
+                  ? t('approvalMode.full-access.label', { ns: 'assistant' })
+                  : t('approvalMode.readonly.label', { ns: 'assistant' })}
+              />
+            </CardContent>
+          </Card>
+
+          {/* 提示词 */}
+          <Card>
+            <CardHeader><CardTitle className="text-base">{t('detail.promptTitle')}</CardTitle></CardHeader>
+            <CardContent>
+              <pre className="whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 text-sm">
+                {task.prompt}
+              </pre>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* 右栏：最近执行 */}
+        <aside className="lg:sticky lg:top-6">
+          <Card className="gap-0 py-0">
+            <CardHeader className="px-3 pb-2 pt-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                <History className="size-4 text-muted-foreground" />
+                {t('detail.runsTitle')}
+              </CardTitle>
+              <p className="text-xs text-muted-foreground">
+                {t('detail.runsHint', { count: task.runCount })}
+              </p>
+            </CardHeader>
+            <CardContent className="border-t px-2 py-2">
+              {runsLoading && (
+                <div className="space-y-2 py-1">
+                  {[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full" />)}
+                </div>
+              )}
+
+              {!runsLoading && runs && runs.length > 0 && (
+                <>
+                  <ul className="divide-y divide-border/60">
+                  {runs.map((run) => {
+                    const failed = run.status === 'error';
+                    const clickable = Boolean(run.threadId) && !run.threadMissing;
+
+                    const body = (
+                      <>
+                        <span className="mt-0.5 shrink-0">
+                          {failed
+                            ? <AlertCircle className="size-4 text-destructive" />
+                            : (
+                              <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-500" />
+                            )}
+                        </span>
+                        <span className="min-w-0 flex-1 space-y-1">
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate text-sm">
+                              {run.threadId
+                                ? run.threadTitle ?? t('detail.untitledThread')
+                                : t('detail.noThread')}
+                            </span>
+                            {run.threadMissing && (
+                              <span className="shrink-0 text-xs text-muted-foreground">
+                                {t('detail.threadDeleted')}
+                              </span>
+                            )}
+                          </span>
+                          <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                            <span title={formatDateTime(run.startedAt)}>
+                              {formatRelative(new Date(run.startedAt))}
+                            </span>
+                            <span>·</span>
+                            <span>
+                              {run.trigger === 'manual'
+                                ? t('detail.triggerManual')
+                                : t('detail.triggerSchedule')}
+                            </span>
+                          </span>
+                          {failed && run.error && (
+                            <span
+                              className="line-clamp-2 block text-xs text-destructive/90"
+                              title={run.error}
+                            >
+                              {run.error}
+                            </span>
+                          )}
+                        </span>
+                      </>
+                    );
+
+                    return (
+                      <li key={run.id}>
+                        {clickable
+                          ? (
+                            <Link
+                              to={`/chat/${run.threadId}`}
+                              className="flex gap-2 rounded-md px-2 py-2.5 transition-colors hover:bg-muted/60"
+                            >
+                              {body}
+                            </Link>
+                          )
+                          : <div className="flex gap-2 px-2 py-2.5">{body}</div>}
+                      </li>
+                    );
+                  })}
+                </ul>
+                  {runs.length >= RUNS_LIMIT && (
+                    <p className="px-2 py-2 text-center text-xs text-muted-foreground">
+                      {t('detail.runsTruncated', { limit: RUNS_LIMIT })}
+                    </p>
+                  )}
+                </>
+              )}
+
+              {!runsLoading && runsError && (
+                <p className="px-2 py-8 text-center text-xs text-destructive/90">
+                  {t('detail.runsLoadFailed')}
+                </p>
+              )}
+
+              {!runsLoading && !runsError && (!runs || runs.length === 0) && (
+                <p className="px-2 py-8 text-center text-xs text-muted-foreground">
+                  {t('detail.runsEmpty')}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
 
       <TaskFormDialog
         open={formOpen}

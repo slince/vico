@@ -48,6 +48,25 @@ export interface ScheduledTask {
   updatedAt: number;
 }
 
+/** 触发来源：定时到点 or 手动立即运行 */
+export type TaskTrigger = 'schedule' | 'manual';
+
+/** 一条执行记录（来自 /api/v1/scheduled-tasks/:id/runs） */
+export interface ScheduledTaskRun {
+  id: string;
+  threadId: string | null;
+  /** 产出会话标题；会话已删除时为 null */
+  threadTitle: string | null;
+  /** 会话已被删除：不渲染跳转链接 */
+  threadMissing: boolean;
+  status: 'success' | 'error';
+  error: string | null;
+  trigger: TaskTrigger;
+  startedAt: number;
+  finishedAt: number;
+  durationMs: number;
+}
+
 /** 提交给后端的 schedule 结构 */
 export type SchedulePayload =
   | { type: 'hourly'; minute: number }

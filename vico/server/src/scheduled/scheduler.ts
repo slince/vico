@@ -33,6 +33,7 @@ async function tick(logger: Logger): Promise<void> {
       try {
         await executeTask(task, {
           advanceSchedule: true,
+          trigger: 'schedule',
           log: (payload, msg) => logger.info(payload, msg),
         });
       } catch (err) {
