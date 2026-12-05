@@ -98,5 +98,11 @@
   },
   "createDialogPromptLabel": "Prompt",
   "createDialogPromptPlaceholder": "Describe what this agent should do, e.g. triage user feedback and produce a weekly report",
-  "createDialogAvatar": "Change avatar and color"
+  "createDialogAvatar": "Change avatar and color",
+  "hover": {
+    "loading": "Loading…",
+    "threadCount": "{{n}} chats",
+    "untitled": "Untitled chat",
+    "noThread": "No chats yet"
+  }
 }

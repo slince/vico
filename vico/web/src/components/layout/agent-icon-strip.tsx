@@ -1,8 +1,13 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {NavLink} from 'react-router-dom';
-import {ChevronLeft, ChevronRight} from 'lucide-react';
+import {NavLink, useNavigate} from 'react-router-dom';
+import {useTranslation} from 'react-i18next';
+import {useQuery} from '@tanstack/react-query';
+import {ChevronLeft, ChevronRight, MessagesSquare} from 'lucide-react';
 
+import {api} from '@/api/client';
 import {AgentAvatar} from '@/components/agent-avatar';
+import {HoverCard, HoverCardContent, HoverCardTrigger} from '@/components/ui/hover-card';
+import {formatRelative} from '@/lib/date-format';
 import {cn} from '@/lib/utils';
 
 export interface StripAgent {
@@ -19,11 +24,23 @@ interface AgentIconStripProps {
   className?: string;
 }
 
+interface AgentThreadItem {
+  id: string;
+  title?: string | null;
+  updatedAt: number;
+  messageCount: number;
+}
+
+/** 悬浮停留多久后弹出信息卡 */
+const HOVER_OPEN_DELAY = 1000;
+/** 移开后多久收起，留出把鼠标移进卡片的余量 */
+const HOVER_CLOSE_DELAY = 150;
+
 /**
  * 「Agent」菜单折叠态下的横向头像带。
  *
  * 一行铺开全部 Agent 头像，超出部分可左右切换：按住拖拽、滚轮横向滚动、hover 两端箭头翻页。
- * 拖拽后不会误触发跳转（位移超过阈值时拦截 click）。
+ * 拖拽后不会误触发跳转（位移超过阈值时拦截 click）；拖拽过程中不弹信息卡。
  */
 export function AgentIconStrip({agents, activeId, className}: AgentIconStripProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -104,28 +121,13 @@ export function AgentIconStrip({agents, activeId, className}: AgentIconStripProp
         className="aui-thin-scrollbar flex min-w-0 flex-1 cursor-grab select-none items-center gap-1 overflow-x-auto active:cursor-grabbing"
       >
         {agents.map((agent) => (
-          <NavLink
+          <AgentStripItem
             key={agent.id}
-            to={`/agents/${agent.id}`}
-            title={agent.name}
-            draggable={false}
-            onDragStart={(event) => event.preventDefault()}
-            onClick={(event) => {
-              // 拖拽位移超过阈值视为滑动，不触发跳转
-              if (dragRef.current.moved > 4) event.preventDefault();
-            }}
-            className="shrink-0 rounded-full ring-offset-1 ring-offset-sidebar"
-          >
-            <AgentAvatar
-              icon={agent.avatar_icon ?? undefined}
-              color={agent.avatar_color ?? undefined}
-              name={agent.name}
-              className={cn(
-                'size-5 transition-transform hover:scale-110',
-                agent.id === activeId && 'ring-2 ring-primary',
-              )}
-            />
-          </NavLink>
+            agent={agent}
+            active={agent.id === activeId}
+            isDragging={() => dragRef.current.down}
+            shouldBlockClick={() => dragRef.current.moved > 4}
+          />
         ))}
       </div>
 
@@ -151,5 +153,111 @@ export function AgentIconStrip({agents, activeId, className}: AgentIconStripProp
         </button>
       )}
     </div>
+  );
+}
+
+interface AgentStripItemProps {
+  agent: StripAgent;
+  active: boolean;
+  /** 拖拽中不弹信息卡 */
+  isDragging: () => boolean;
+  /** 刚发生过拖拽时拦截跳转 */
+  shouldBlockClick: () => boolean;
+}
+
+/** 单个头像 — 悬浮 1s 弹出信息卡（头像、名称、会话数、最近活动） */
+function AgentStripItem({agent, active, isDragging, shouldBlockClick}: AgentStripItemProps) {
+  const {t} = useTranslation('agents');
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  // 悬浮即预取，避免卡片弹出时还在转圈
+  const [hovered, setHovered] = useState(false);
+
+  const {data, isLoading} = useQuery<AgentThreadItem[]>({
+    queryKey: ['threads', 'agent', agent.id],
+    queryFn: () => api(`/threads?agent_id=${encodeURIComponent(agent.id)}`),
+    enabled: hovered,
+    staleTime: 30_000,
+  });
+
+  const threadCount = data?.length ?? 0;
+  // 列表接口已按 updatedAt 倒序返回，取第一条即最近一次活动
+  const latest = data?.[0];
+
+  return (
+    <HoverCard
+      open={open}
+      onOpenChange={(next) => setOpen(next && !isDragging())}
+      openDelay={HOVER_OPEN_DELAY}
+      closeDelay={HOVER_CLOSE_DELAY}
+    >
+      <HoverCardTrigger asChild>
+        <NavLink
+          to={`/agents/${agent.id}`}
+          onPointerEnter={() => setHovered(true)}
+          draggable={false}
+          onDragStart={(event) => event.preventDefault()}
+          onClick={(event) => {
+            // 拖拽位移超过阈值视为滑动，不触发跳转
+            if (shouldBlockClick()) event.preventDefault();
+          }}
+          className="shrink-0 rounded-full ring-offset-1 ring-offset-sidebar"
+        >
+          <AgentAvatar
+            icon={agent.avatar_icon ?? undefined}
+            color={agent.avatar_color ?? undefined}
+            name={agent.name}
+            className={cn(
+              'size-5 transition-transform hover:scale-110',
+              active && 'ring-2 ring-primary',
+            )}
+          />
+        </NavLink>
+      </HoverCardTrigger>
+
+      <HoverCardContent
+        side="right"
+        align="start"
+        sideOffset={8}
+        className="w-64 cursor-pointer rounded-xl border-0 p-0 shadow-lg ring-1"
+        onClick={() => navigate(`/agents/${agent.id}`)}
+      >
+        <div className="p-3">
+          <div className="flex items-start gap-2.5">
+            <AgentAvatar
+              icon={agent.avatar_icon ?? undefined}
+              color={agent.avatar_color ?? undefined}
+              name={agent.name}
+              className="size-10 rounded-xl"
+            />
+            <div className="min-w-0 flex-1 pt-0.5">
+              <p className="truncate text-sm font-semibold leading-5">{agent.name}</p>
+              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                <MessagesSquare className="size-3 shrink-0" />
+                <span>
+                  {isLoading ? t('hover.loading') : t('hover.threadCount', {n: threadCount})}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div className="my-2.5 h-px bg-border" />
+
+          <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
+            {isLoading ? (
+              t('hover.loading')
+            ) : latest ? (
+              <>
+                <span className="text-foreground/70">{formatRelative(new Date(latest.updatedAt))}</span>
+                <span className="px-1">·</span>
+                <span>{latest.title || t('hover.untitled')}</span>
+              </>
+            ) : (
+              t('hover.noThread')
+            )}
+          </p>
+        </div>
+      </HoverCardContent>
+    </HoverCard>
   );
 }

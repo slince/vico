@@ -98,5 +98,11 @@
   },
   "createDialogPromptLabel": "提示词",
   "createDialogPromptPlaceholder": "描述这个 Agent 要做什么，例如：负责把用户反馈归类并生成周报",
-  "createDialogAvatar": "更换头像与配色"
+  "createDialogAvatar": "更换头像与配色",
+  "hover": {
+    "loading": "加载中…",
+    "threadCount": "{{n}} 个会话",
+    "untitled": "未命名会话",
+    "noThread": "还没有对话"
+  }
 }
