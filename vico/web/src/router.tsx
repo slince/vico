@@ -6,9 +6,8 @@ import Login from '@/pages/Login';
 import Dashboard from '@/pages/Dashboard';
 import AppCenter from '@/pages/AppCenter';
 import LightApp from '@/pages/LightApp';
-import Agents from '@/pages/Agents';
 import AgentChat from '@/pages/AgentChat';
-import AgentDetail from '@/pages/AgentDetail';
+import NotFound from '@/pages/NotFound';
 import KnowledgeDetail from '@/pages/KnowledgeDetail';
 import Settings from '@/pages/Settings';
 import SettingsLayout from '@/pages/settings/SettingsLayout';
@@ -49,13 +48,13 @@ export const router = createBrowserRouter([
           { path: 'chat/:threadId', element: <Chat /> },
           { path: 'tasks', element: <ScheduledTasks /> },
           { path: 'tasks/:id', element: <ScheduledTaskDetail /> },
-          // Agent：列表 → 主对话 / 子会话 → 完整配置
-          { path: 'agents', element: <Agents /> },
+          // Agent：只有对话页（主对话 / 子会话），配置走对话页右侧面板
           { path: 'agents/:id', element: <AgentChat /> },
           { path: 'agents/:id/t/:threadId', element: <AgentChat /> },
-          { path: 'agents/:id/config', element: <AgentDetail /> },
           { path: 'knowledge/:id', element: <SettingsLayout activeSection="knowledge"><KnowledgeDetail /></SettingsLayout> },
           { path: 'settings', element: <Settings /> },
+          // 未匹配路由（含已下线的 /agents、/agents/:id/config）
+          { path: '*', element: <NotFound /> },
         ],
       },
     ],

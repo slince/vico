@@ -50,8 +50,10 @@ export interface ServerTokens extends VicoTokens {
   /** 轻应用管理器（扫描 apps、安装状态、后端路由分发与静态托管） */
   appManager: AppManager;
   weatherTool: typeof weatherTool;
-  /** create_agent 工具（policy=always，创建 Agent 必须审批） */
+  /** create_agent 工具（policy=always，创建/更新 Agent 必须审批） */
   createAgentTool: Tool;
+  /** list_agents 工具（只读，列出全部 Agent） */
+  listAgentsTool: Tool;
   llmProviders: { meta: typeof meta; providers: typeof providers };
 }
 

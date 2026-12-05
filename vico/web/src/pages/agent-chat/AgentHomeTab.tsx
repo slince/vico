@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useNavigate} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
-import {CalendarClock, ListChecks, MoreHorizontal, Settings, Trash2, ArrowUpRight} from 'lucide-react';
+import {CalendarClock, ListChecks, MoreHorizontal, Settings, Trash2} from 'lucide-react';
 
 import {api} from '@/api/client';
 import {AgentAvatar} from '@/components/agent-avatar';
@@ -53,7 +53,7 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
 
   const removeAgent = async () => {
     await api(`/agents/${agent.id}`, {method: 'DELETE'});
-    navigate('/agents');
+    navigate('/chat');
   };
 
   return (
@@ -90,10 +90,6 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
-                <DropdownMenuItem onSelect={() => navigate(`/agents/${agent.id}/config`)}>
-                  <ArrowUpRight className="size-4" />
-                  {t('panel.openFullConfig')}
-                </DropdownMenuItem>
                 {agent.is_default !== 1 && (
                   <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
                     <Trash2 className="size-4" />

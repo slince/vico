@@ -130,7 +130,6 @@
     "automationHint": "Ask {{name}} in chat to run tasks on a schedule or when something happens",
     "paused": "Paused",
     "noActivity": "No chats yet",
-    "openFullConfig": "Open full settings",
     "deleteAgent": "Delete agent",
     "threadsSearch": "Search chats",
     "newThread": "New chat",

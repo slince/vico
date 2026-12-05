@@ -18,6 +18,7 @@ import { TerminalSessionManager } from '@vico/terminal';
 import { AGENT_TOOL_TAG } from '@vico/boot';
 import { weatherTool } from '../agent/tools/weather-tool.js';
 import { createCreateAgentTool } from '../agent/tools/create-agent-tool.js';
+import { createListAgentsTool } from '../agent/tools/list-agents-tool.js';
 import { meta, providers } from '../llm/providers/index.js';
 import type { ServerServiceProvider } from '../tokens.js';
 import { AppManager } from '../apps/app-manager.js';
@@ -92,6 +93,13 @@ export const servicesProvider: ServerServiceProvider = {
         modelManager: get('modelManager'),
         listSkills: () => c.resolve('skills'),
       }),
+      { tags: [AGENT_TOOL_TAG] },
+    );
+
+    // list_agents：只读，供模型在更新 Agent 前查询 agent_id
+    c.register(
+      'listAgentsTool',
+      ({ get }) => createListAgentsTool({ agentManager: get('agentManager') }),
       { tags: [AGENT_TOOL_TAG] },
     );
 

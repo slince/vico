@@ -19,6 +19,7 @@ import {askUserTool} from './ask-user.tool';
 import {webFetchTool} from './web-fetch.tool';
 import {delegateTool} from './delegate.tool';
 import {createAgentTool} from './create-agent.tool';
+import {listAgentsTool} from './list-agents.tool';
 import {semanticMemoryTool} from './semantic-memory.tool';
 
 export const toolkit = defineToolkit({
@@ -52,6 +53,9 @@ export const toolkit = defineToolkit({
 
   // Create agent（服务端 policy=always，必须审批）
   create_agent: createAgentTool,
+
+  // List agents（只读）
+  list_agents: listAgentsTool,
 
   // Semantic memory
   update_semantic_memory: semanticMemoryTool,

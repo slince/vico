@@ -36,5 +36,7 @@
   "chunks": "個文件塊",
   "members": "個成員",
   "messages": "則訊息",
-  "records": "筆記錄"
+  "records": "筆記錄",
+  "notFoundDesc": "頁面不存在或已被移除",
+  "backHome": "回到首頁"
 }

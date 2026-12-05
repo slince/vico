@@ -36,5 +36,7 @@
   "chunks": " chunks",
   "members": " members",
   "messages": " messages",
-  "records": " records"
+  "records": " records",
+  "notFoundDesc": "This page does not exist or has been removed",
+  "backHome": "Back to home"
 }

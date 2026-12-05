@@ -130,7 +130,6 @@
     "automationHint": "在聊天中让 {{name}} 按计划运行任务，或在某件事发生时运行",
     "paused": "已暂停",
     "noActivity": "还没有对话",
-    "openFullConfig": "打开完整配置",
     "deleteAgent": "删除 Agent",
     "threadsSearch": "搜索会话",
     "newThread": "新建会话",

@@ -164,16 +164,6 @@ export function Sidebar() {
           const link = (
             <NavLink
               to={to}
-              onClick={(e) => {
-                if (to !== '/agents') return;
-                // 已展开 → 只收起，不跳转；已收起 → 展开并进入 Agent 列表
-                if (agentsOpen) {
-                  e.preventDefault();
-                  setAgentsOpen(false);
-                } else {
-                  setAgentsOpen(true);
-                }
-              }}
               className={({ isActive }) =>
                 cn(
                   'text-sm transition-colors cursor-pointer',
@@ -192,9 +182,31 @@ export function Sidebar() {
           );
 
           if (collapsed) {
+            // Agent 没有独立页面了，折叠态点图标 = 展开侧边栏并露出二级列表
+            const trigger =
+              to === '/agents' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCollapsed(false);
+                    setAgentsOpen(true);
+                  }}
+                  className={cn(
+                    'flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-sm transition-colors',
+                    inAgentRoute
+                      ? 'bg-black/5 text-sidebar-accent-foreground dark:bg-white/5'
+                      : 'text-sidebar-foreground hover:bg-black/5 dark:hover:bg-white/5',
+                  )}
+                >
+                  <Icon size={18} className="shrink-0 block" />
+                </button>
+              ) : (
+                link
+              );
+
             return (
               <Tooltip key={to} delayDuration={300}>
-                <TooltipTrigger asChild>{link}</TooltipTrigger>
+                <TooltipTrigger asChild>{trigger}</TooltipTrigger>
                 <TooltipContent side="right">{label}</TooltipContent>
               </Tooltip>
             );
@@ -213,17 +225,10 @@ export function Sidebar() {
                     : 'hover:bg-black/5 dark:hover:bg-white/5',
                 )}
               >
-                <NavLink
-                  to={to}
-                  onClick={(e) => {
-                    // 已展开 → 只收起，不跳转；已收起 → 展开并进入 Agent 列表
-                    if (agentsOpen) {
-                      e.preventDefault();
-                      setAgentsOpen(false);
-                    } else {
-                      setAgentsOpen(true);
-                    }
-                  }}
+                <button
+                  type="button"
+                  onClick={() => setAgentsOpen((open) => !open)}
+                  aria-expanded={agentsOpen}
                   className={cn(
                     'flex shrink-0 items-center gap-1.5 py-2 pl-3 transition-colors',
                     inAgentRoute ? 'font-medium text-sidebar-accent-foreground' : 'text-sidebar-foreground',
@@ -239,7 +244,7 @@ export function Sidebar() {
                       !agentsOpen && '-rotate-90',
                     )}
                   />
-                </NavLink>
+                </button>
 
                 {/* 折叠态头像带 — 只露图标，超出可拖拽/滚轮/箭头切换 */}
                 {!agentsOpen && (
