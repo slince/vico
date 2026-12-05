@@ -27,6 +27,7 @@ import type { TerminalSessionManager } from '@vico/terminal';
 import type { AppManager } from './apps/app-manager.js';
 import type { weatherTool } from './agent/tools/weather-tool.js';
 import type { AgentHomeProcessor } from './agent/agent-home-processor.js';
+import type { AgentSkillProcessor } from './agent/agent-skill-processor.js';
 import type { meta, providers } from './llm/providers/index.js';
 
 /**
@@ -57,6 +58,8 @@ export interface ServerTokens extends VicoTokens {
   listAgentsTool: Tool;
   /** Agent 个人主页提示词处理器（打 agent.context-processor 标签，按标签注入每个 Agent） */
   agentHomeProcessor: AgentHomeProcessor;
+  /** Agent 个人技能处理器（每轮扫描个人技能目录并叠加提示词/工具） */
+  agentSkillProcessor: AgentSkillProcessor;
   llmProviders: { meta: typeof meta; providers: typeof providers };
 }
 

@@ -17,6 +17,7 @@ import { RAGManager } from '../lib/rag-manager.js';
 import { TerminalSessionManager } from '@vico/terminal';
 import { AGENT_TOOL_TAG } from '@vico/boot';
 import { AgentHomeProcessor } from '../agent/agent-home-processor.js';
+import { AgentSkillProcessor } from '../agent/agent-skill-processor.js';
 import { weatherTool } from '../agent/tools/weather-tool.js';
 import { createCreateAgentTool } from '../agent/tools/create-agent-tool.js';
 import { createListAgentsTool } from '../agent/tools/list-agents-tool.js';
@@ -89,6 +90,9 @@ export const servicesProvider: ServerServiceProvider = {
     // Agent 个人主页提示词：打 agent.context-processor 标签，由 lib/utils 的 createIfAbsent
     // 按标签取出注入每个 Agent（主页路径按 ctx.agent.id 在调用时解析，单实例复用）
     c.register('agentHomeProcessor', () => new AgentHomeProcessor(), { tags: ['agent.context-processor'] });
+
+    // Agent 个人技能：每轮扫描 `~/vico/agents/{id}/skills`，叠加提示词目录并重建 skill 工具
+    c.register('agentSkillProcessor', () => new AgentSkillProcessor(), { tags: ['agent.context-processor'] });
 
     // create_agent：policy=always（必须审批），依赖 Agent/模型/技能三处访问入口
     c.register(
