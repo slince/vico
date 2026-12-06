@@ -5,7 +5,6 @@ import type {Tool} from '@vico/tool';
 import type {Thread, TurnSession, TurnStep} from '@vico/thread';
 import {PromptSectionBuilder} from './prompt-section-builder.js';
 import {ToolRegistry} from './tool-registry.js';
-import type {Skill} from '@vico/skill';
 
 /** 上下文中的 Agent 引用 — 提供处理器所需的配置字段 */
 export interface AgentRef {
@@ -15,13 +14,6 @@ export interface AgentRef {
   temperature: number;
   maxTokens?: number;
   maxSteps: number;
-  /**
-   * Agent 创建时绑定的 Skill 列表。
-   *
-   * 可选：供需要在处理器侧重新组装 Skill 工具集的场景使用（如叠加个人技能目录）；
-   * 不传时按空列表处理。
-   */
-  skills?: Skill[];
 }
 
 /** 穿过洋葱各层的可变上下文 */
