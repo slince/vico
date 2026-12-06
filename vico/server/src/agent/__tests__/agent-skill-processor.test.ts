@@ -1,7 +1,7 @@
-// @vico/server - AgentSkillProcessor 测试（个人技能提示词与 skill 工具覆盖）
+// @vico/server - AgentSkillProcessor 测试（个人技能目录提示词注入）
 
 import { describe, expect, it, vi } from 'vitest';
-import { PromptSectionBuilder, ToolRegistry, type ModelRequestContext } from '@vico/context';
+import { PromptSectionBuilder, type ModelRequestContext } from '@vico/context';
 import type { Skill } from '@vico/skill';
 import { AgentSkillProcessor } from '../agent-skill-processor.js';
 
@@ -21,44 +21,30 @@ function makeSkill(name: string, description = `${name} desc`): Skill {
 }
 
 /** 构造处理器所需的最小上下文 */
-function makeContext(agentId: string, boundSkills: Skill[]): ModelRequestContext {
+function makeContext(agentId: string): ModelRequestContext {
   return {
-    agent: { id: agentId, name: 'tester', systemPrompt: '', temperature: 0.7, maxSteps: 10, skills: boundSkills },
+    agent: { id: agentId, name: 'tester', systemPrompt: '', temperature: 0.7, maxSteps: 10 },
     systemPrompt: new PromptSectionBuilder(),
-    tools: new ToolRegistry([]),
   } as unknown as ModelRequestContext;
 }
 
 describe('AgentSkillProcessor', () => {
-  it('注入个人技能目录提示词并重建 skill 工具', async () => {
-    const processor = new AgentSkillProcessor(async () => [makeSkill('personal')]);
-    const ctx = makeContext('agent-1', [makeSkill('bound')]);
+  it('注入个人技能目录提示词', async () => {
+    const processor = new AgentSkillProcessor(async () => [makeSkill('alpha'), makeSkill('beta')]);
+    const ctx = makeContext('agent-1');
 
     await processor.handle(ctx, async () => {});
 
     const section = ctx.systemPrompt.getSection('agent-skills')?.content ?? '';
     expect(section).toContain('~/vico/agents/agent-1/skills');
-    expect(section).toContain('personal');
-    expect(ctx.tools.has('skill_list')).toBe(true);
-    expect(ctx.tools.has('skill_read')).toBe(true);
-  });
-
-  it('个人技能优先于同名绑定技能', async () => {
-    const processor = new AgentSkillProcessor(async () => [makeSkill('dup', 'personal version')]);
-    const ctx = makeContext('agent-1', [makeSkill('dup', 'bound version')]);
-
-    await processor.handle(ctx, async () => {});
-
-    const list = ctx.tools.get('skill_list');
-    const result = (await list!.execute({ args: {} } as never, {} as never)) as {
-      skills: Array<{ name: string; description: string }>;
-    };
-    expect(result.skills).toEqual([{ name: 'dup', description: 'personal version' }]);
+    expect(section).toContain('- alpha: alpha desc');
+    expect(section).toContain('- beta: beta desc');
+    expect(section).toContain('skill_read');
   });
 
   it('没有个人技能时放行，不写 section', async () => {
     const processor = new AgentSkillProcessor(async () => []);
-    const ctx = makeContext('agent-1', [makeSkill('bound')]);
+    const ctx = makeContext('agent-1');
     const next = vi.fn(async () => {});
 
     await processor.handle(ctx, next);
@@ -71,7 +57,7 @@ describe('AgentSkillProcessor', () => {
     const processor = new AgentSkillProcessor(async () => {
       throw new Error('disk unavailable');
     });
-    const ctx = makeContext('agent-1', []);
+    const ctx = makeContext('agent-1');
     const next = vi.fn(async () => {});
 
     await processor.handle(ctx, next);

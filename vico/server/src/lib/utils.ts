@@ -4,13 +4,14 @@
  * 替代已废弃的 `vico.ts` 薄适配层：底层依赖（memory/thread/checkpoint/skills/runtime）
  * 均由 @vico/boot 容器装配，这里只做 AgentConfig 的全局 fallback 与 LRU 注册。
  */
-import { createAgent } from '@vico/agent';
-import type { Agent, AgentConfig } from '@vico/agent';
-import type { ContextProcessor } from '@vico/context';
-import { createSkillTools } from '@vico/skill';
-import type { Skill } from '@vico/skill';
-import type { ThreadStore } from '@vico/thread';
-import { getContainer } from '../container.js';
+import type {Agent, AgentConfig} from '@vico/agent';
+import {createAgent} from '@vico/agent';
+import type {ContextProcessor} from '@vico/context';
+import type {Skill} from '@vico/skill';
+import {createSkillTools} from '@vico/skill';
+import {loadAgentSkills} from '../agent/agent-skill-loader.js';
+import type {ThreadStore} from '@vico/thread';
+import {getContainer} from '../container.js';
 
 /** 列出当前可用的全部 Skill（来自 boot 容器的 skills 异步工厂） */
 export async function listSkills(): Promise<Skill[]> {
@@ -34,10 +35,16 @@ export async function createIfAbsent(agentId: string, factory: () => Promise<Age
   const config = await factory();
   const skills = config.skills ?? (await c.resolve('skills'));
   // 工具集：容器 `tools`（内置 + fs + shell + 浏览器 + 记忆 + 打 agent.tool 标签的应用层工具）
-  // + 按该 Agent 绑定 skills 构造的 skill 工具（skill 为 Agent 级子集，不能复用容器级工具）
+  // + 按该 Agent 绑定 skills 构造的 skill 工具（skill 为 Agent 级子集，不能复用容器级工具）。
+  // skill 工具额外挂一个动态来源：每次 skill_list / skill_read 调用前刷新个人技能目录，
+  // 使 `~/vico/agents/{id}/skills` 下新增或删除的技能在运行期立即可见。
   const tools = config.tools ?? [
     ...(await c.resolve('tools')),
-    ...createSkillTools(skills),
+    ...createSkillTools(
+      skills,
+      () => loadAgentSkills(agentId, { fs: c.get('filesystem') }),
+      c.get('filesystem'),
+    ),
   ];
   // 上下文处理器：调用方 config 追加 + 容器按 agent.context-processor 标签注入的扩展（如 fs-tool-selection）
   const processors = [

@@ -27,6 +27,8 @@ export function createSkillReadTool(manager: SkillRegistry, fs: Filesystem = loc
     kind: 'readonly',
     async execute(args) {
       const { skillName, filePath } = args;
+      // 先刷新动态技能集（含个人技能目录等运行期变化），再按名称查找
+      await manager.refresh();
       const skill = manager.get(skillName);
       if (!skill) throw new Error(`Skill "${skillName}" not found`);
 

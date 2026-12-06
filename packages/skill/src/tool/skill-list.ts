@@ -23,6 +23,8 @@ export function createSkillListTool(manager: SkillRegistry) {
     policy: 'auto',
     kind: 'readonly',
     async execute() {
+      // 先刷新动态技能集，保证列表包含运行期新增/删除的技能
+      await manager.refresh();
       const skills = manager.listAll().map((s) => ({ name: s.name, description: s.description }));
       return { skills };
     },

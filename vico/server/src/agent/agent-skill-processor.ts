@@ -1,16 +1,15 @@
 /**
- * AgentSkillProcessor — 把 Agent 个人技能目录并入本轮上下文。
+ * AgentSkillProcessor — 把 Agent 个人技能目录的目录信息并入本轮提示词。
  *
- * 每轮 turn 开始时（处理器在 tools 快照之前执行）：
- * 1. 从 `~/vico/agents/{agent-id}/skills` 加载个人技能（见 agent-skill-loader）；
- * 2. 在系统提示词追加 `agent-skills` section，告知模型这些技能存在且归自己所有、可增删改；
- * 3. 用「绑定技能 + 个人技能（同名以个人为准）」重建 skill_list / skill_read 并覆盖注册表，
- *    使本轮新出现的个人技能立刻可被读取。
+ * 职责只有「告知」：从 `~/vico/agents/{agent-id}/skills` 加载个人技能，在系统提示词追加
+ * `agent-skills` section，说明这些技能的归属与写权限，让模型知道该去调 skill_read。
  *
- * 个人技能为空时完全放行，不改变默认管道行为。
+ * 技能的实际读取不在这里做：`skill_list` / `skill_read` 的 registry 在 createIfAbsent 里
+ * 挂了动态来源（见 lib/utils.ts），每次调用前会自行刷新，因此不存在「工具实例过期」的问题，
+ * 处理器也不需要重建工具或改动工具快照。
  */
 import { Priority, type ContextProcessor, type ModelRequestContext } from '@vico/context';
-import { createSkillTools, type Skill } from '@vico/skill';
+import type { Skill } from '@vico/skill';
 import type { Next } from '@vico/utils';
 import { agentSkillsDir, loadAgentSkills } from './agent-skill-loader.js';
 
@@ -51,15 +50,6 @@ export class AgentSkillProcessor implements ContextProcessor {
       ...personal.map((s) => `- ${s.name}: ${s.description}`),
       'Load a skill with `skill_read` before applying it.',
     ]);
-
-    // 绑定技能为底，个人技能覆盖同名项；重建后覆盖本轮工具快照里的 skill_list / skill_read
-    const merged = new Map<string, Skill>();
-    for (const skill of ctx.agent.skills ?? []) merged.set(skill.name, skill);
-    for (const skill of personal) merged.set(skill.name, skill);
-
-    for (const tool of createSkillTools([...merged.values()])) {
-      ctx.tools.add(tool);
-    }
 
     await next();
   }
