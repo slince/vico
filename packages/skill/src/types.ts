@@ -27,6 +27,3 @@ export interface Skill {
   /** 扩展元数据 */
   metadata?: Record<string, string>;
 }
-
-/** Skill 加载器 — 返回 Skill 数组的函数 */
-export type SkillLoader = () => Promise<Skill[]>;

@@ -1,27 +1,45 @@
 // src/skill/skill-registry.ts
-import type {Skill, SkillLoader} from './types.js';
+import type {Skill} from './types.js';
+import type {SkillLoader} from './skill-loader.js';
+
+/** 单个 loader 的解析状态 */
+interface LoaderEntry {
+  /** 加载器本身 */
+  loader: SkillLoader;
+  /** 最近一次成功加载的快照 */
+  snapshot: Skill[];
+  /** 静态 loader 是否已完成首次加载 */
+  loaded: boolean;
+  /** 进行中的加载任务（同一 tick 内并发访问共用） */
+  inflight?: Promise<void>;
+}
 
 /**
  * Skill 注册表。
  *
- * 支持两层来源：
+ * 来源分两层：
  * - **基础集**：构造时传入的静态 Skill（Agent 绑定的技能）；
- * - **动态集**：可选的 {@link SkillLoader}，由 {@link refresh} 拉取，用于运行期可能变化的技能
- *   （如 Agent 个人主页 `~/vico/agents/{id}/skills` 下新增/删除的技能）。
+ * - **加载器集**：`SkillLoader[]`，按 {@link SkillLoader.dynamic} 决定缓存策略——
+ *   `dynamic: true` 每次访问重新执行（运行期可能变化的来源，如 Agent 个人技能目录），
+ *   `dynamic: false` 首次执行后缓存复用。
  *
- * 查询时动态集优先于基础集（同名覆盖）；refresh 后动态集整体替换，因此被删除的技能会真正消失。
+ * 合并规则：基础集 → 各 loader 按声明顺序，后者覆盖前者同名技能。
+ * 动态 loader 每次刷新都整体替换自己的快照，因此被删除的技能会真正消失，且不影响其它来源。
  */
 export class SkillRegistry {
+  /** 基础集（静态技能） */
   private skills: Map<string, Skill> = new Map();
-  /** 动态来源的最新快照（每次 refresh 整体替换） */
-  private dynamic: Map<string, Skill> = new Map();
+  /** 加载器及其解析状态 */
+  private readonly entries: LoaderEntry[];
 
   /**
    * @param skills - 静态 Skill 列表
-   * @param source - 可选的动态 Skill 来源；不传时 refresh 为空操作
+   * @param loaders - 加载器（单个或数组）；不传时注册表只含基础集
    */
-  constructor(skills: Skill[], private readonly source?: SkillLoader) {
+  constructor(skills: Skill[], loaders: SkillLoader | SkillLoader[] = []) {
     this.registerAll(skills);
+    const list = Array.isArray(loaders) ? loaders : [loaders];
+    this.entries = list.map((loader) => ({loader, snapshot: [], loaded: false}));
   }
 
   /**
@@ -35,36 +53,64 @@ export class SkillRegistry {
   }
 
   /**
-   * 从动态来源重新拉取技能集。
+   * 解析单个 loader。
    *
-   * 未配置来源时为空操作；来源抛错时保留上一次结果，避免技能读取被存储异常打断。
+   * 静态 loader 只执行一次；动态 loader 每次调用都执行，并整体替换自身快照。
+   * 加载失败时保留上一次成功的快照（首次失败视作空），不向上抛错。
+   *
+   * @param entry - loader 状态条目
    */
-  async refresh(): Promise<void> {
-    if (!this.source) return;
+  private async resolveLoader(entry: LoaderEntry): Promise<void> {
+    const shouldRun = entry.loader.dynamic === true || !entry.loaded;
+    if (!shouldRun) return;
+    if (entry.inflight) return entry.inflight;
+
+    const task = (async () => {
+      try {
+        entry.snapshot = await entry.loader();
+        entry.loaded = true;
+      } catch {
+        /* 动态来源不可用时沿用旧快照；静态来源首次失败视作空集 */
+      }
+    })();
+
+    entry.inflight = task;
     try {
-      const loaded = await this.source();
-      this.dynamic = new Map(loaded.map((skill) => [skill.name, skill]));
-    } catch {
-      /* 动态来源不可用时沿用旧快照 */
+      await task;
+    } finally {
+      if (entry.inflight === task) entry.inflight = undefined;
     }
   }
 
-  /**
-   * 按名称查找 Skill（动态集优先）。
-   * @param name - Skill 名称
-   * @returns 匹配的 Skill，未找到则返回 undefined
-   */
-  get(name: string): Skill | undefined {
-    return this.dynamic.get(name) ?? this.skills.get(name);
+  /** 解析全部 loader（并发执行，各自缓存策略独立） */
+  private async resolveAll(): Promise<void> {
+    await Promise.all(this.entries.map((entry) => this.resolveLoader(entry)));
   }
 
   /**
-   * 列出所有已注册的 Skill（基础集 + 动态集，同名以动态集为准）。
-   * @returns Skill 列表（基础集顺序在前，动态新增的追加在后）
+   * 按名称查找 Skill（loader 快照优先于基础集，后声明的 loader 优先）。
+   * @param name - Skill 名称
+   * @returns 匹配的 Skill，未找到则返回 undefined
    */
-  listAll(): Skill[] {
+  async get(name: string): Promise<Skill | undefined> {
+    await this.resolveAll();
+    for (let i = this.entries.length - 1; i >= 0; i--) {
+      const found = this.entries[i].snapshot.find((skill) => skill.name === name);
+      if (found) return found;
+    }
+    return this.skills.get(name);
+  }
+
+  /**
+   * 列出所有可用 Skill（基础集 + 各 loader 快照，同名后者覆盖）。
+   * @returns Skill 列表（基础集顺序在前，loader 技能按声明顺序追加）
+   */
+  async listAll(): Promise<Skill[]> {
+    await this.resolveAll();
     const merged = new Map(this.skills);
-    for (const [name, skill] of this.dynamic) merged.set(name, skill);
+    for (const entry of this.entries) {
+      for (const skill of entry.snapshot) merged.set(skill.name, skill);
+    }
     return Array.from(merged.values());
   }
 
@@ -74,10 +120,13 @@ export class SkillRegistry {
    * @param limit - 最大返回结果数，默认 10
    * @returns 按相关度评分排序的搜索结果列表
    */
-  search(query: string, limit = 10): Array<{ name: string; description: string; score: number }> {
+  async search(
+    query: string,
+    limit = 10,
+  ): Promise<Array<{ name: string; description: string; score: number }>> {
     const q = query.toLowerCase();
     const results: Array<{ name: string; description: string; score: number }> = [];
-    for (const skill of this.listAll()) {
+    for (const skill of await this.listAll()) {
       let score = 0;
       if (skill.name.toLowerCase().includes(q)) score += 10;
       if (skill.description.toLowerCase().includes(q)) score += 5;

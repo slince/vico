@@ -23,9 +23,8 @@ export function createSkillListTool(manager: SkillRegistry) {
     policy: 'auto',
     kind: 'readonly',
     async execute() {
-      // 先刷新动态技能集，保证列表包含运行期新增/删除的技能
-      await manager.refresh();
-      const skills = manager.listAll().map((s) => ({ name: s.name, description: s.description }));
+      // registry 内部按 loader 的 dynamic 标注决定是否重新加载，这里直接取合并结果
+      const skills = (await manager.listAll()).map((s) => ({ name: s.name, description: s.description }));
       return { skills };
     },
   });

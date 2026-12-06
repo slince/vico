@@ -3,7 +3,8 @@ import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import matter from 'gray-matter';
 import { localFilesystem, type Filesystem } from '@vico/fs';
-import type { Skill, SkillLoader } from './types.js';
+import type { Skill } from './types.js';
+import type { SkillLoader } from './skill-loader.js';
 
 /**
  * 展开路径中的 ~ 前缀为家目录。
