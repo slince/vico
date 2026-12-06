@@ -43,8 +43,6 @@ export interface ContextCompactor {
 /** ModelContextCompactor 构造选项 */
 export interface ModelContextCompactorOptions {
   thread: ThreadStore;
-  /** @deprecated 候选 surface 现由调用方传入的 messages 决定，此字段保留仅为接口兼容 */
-  conversationWindow?: number;
   /** agent 原始模型配置（contextWindow + 独立摘要模型解析） */
   modelConfig?: ModelConfig;
   /** agent 输出上限（reservedCompletionTokens） */

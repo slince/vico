@@ -12,7 +12,6 @@ import type {EventRecorder} from '@vico/events';
 import {InMemoryThreadStore} from '@vico/thread';
 import {MittEventRecorder} from '@vico/events';
 import {ConversationHistoryMemory} from '@vico/memory';
-import {DEFAULT_CONVERSATION_WINDOW} from '@vico/memory';
 import {composeResolvers, defaultApprovalResolvers} from '@vico/tool';
 import type {ContextProcessor} from '@vico/context';
 import type {CheckpointStore} from '@vico/checkpoint';
@@ -41,8 +40,6 @@ export interface AgentConfig {
   /** 额外追加的上下文处理器（在默认管道之上，如 DI 按 agent.context-processor 标签注入的扩展） */
   processors?: ContextProcessor[];
   memory?: MemoryStore;
-  /** 会话历史滑动窗口大小（已完成轮次数），仅在未显式传入 memory 时生效 */
-  conversationWindow?: number;
   thread?: ThreadStore;
   /** 工作空间路径，作为工具执行的默认工作目录 */
   workspace?: string;
@@ -80,7 +77,6 @@ export async function createAgent(config: AgentConfig): Promise<Agent> {
   const compactor = config.compaction
     ? new ModelContextCompactor({
         thread,
-        conversationWindow: config.conversationWindow ?? DEFAULT_CONVERSATION_WINDOW,
         modelConfig,
         maxTokens,
         settings: config.compaction,

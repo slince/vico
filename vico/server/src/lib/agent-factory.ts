@@ -85,7 +85,6 @@ export class AgentFactory {
       },
       temperature: a.temperature ?? 0.7,
       maxSteps: a.max_steps ?? 10,
-      conversationWindow: this.memoryConfig.stm_window,
       compaction: toCompactionSettings(this.memoryConfig.compaction),
       workspace,
       skills,

@@ -26,6 +26,3 @@ export const MEMORY_ENTRY_TYPE = {
   episodic: 'episodic',
   knowledge: 'knowledge',
 } as const;
-
-/** 会话历史默认滑动窗口大小（已完成轮次数），未被显式配置覆盖时的兜底值 */
-export const DEFAULT_CONVERSATION_WINDOW = 10;

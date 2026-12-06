@@ -65,7 +65,7 @@ describe('ModelContextCompactor', () => {
   it('pressure 无 contextWindow 时抛 TargetPressureConfigError', async () => {
     const store = new InMemoryThreadStore();
     await seed(store, ['hello']);
-    const c = new ModelContextCompactor({ thread: store, conversationWindow: 10 });
+    const c = new ModelContextCompactor({ thread: store });
     await expect(c.compactIfNeeded(
       await makeContext(store, 'thread-1', fakeClient()),
       'pressure',
@@ -75,7 +75,7 @@ describe('ModelContextCompactor', () => {
   it('compactNow 无 contextWindow 时抛 TargetPressureConfigError（HTTP 层据此映射 400 而非 500）', async () => {
     const store = new InMemoryThreadStore();
     await seed(store, ['hello']);
-    const c = new ModelContextCompactor({ thread: store, conversationWindow: 10 });
+    const c = new ModelContextCompactor({ thread: store });
     await expect(c.compactNow(
       (await store.getThread('thread-1'))!,
       await getMessages(store, 'thread-1'),
@@ -89,7 +89,6 @@ describe('ModelContextCompactor', () => {
     await seed(store, ['x'.repeat(1000), 'y'.repeat(1000)]);
     const c = new ModelContextCompactor({
       thread: store,
-      conversationWindow: 10,
       // 无 modelConfig，但配置了独立摘要模型
       settings: { retainTokens: 1, summarizationProvider: 'openai', summarizationModel: 'gpt-mini' },
     });
@@ -108,7 +107,6 @@ describe('ModelContextCompactor 集成', () => {
     const thread = (await store.getThread('thread-1'))!;
     const c = new ModelContextCompactor({
       thread: store,
-      conversationWindow: 10,
       modelConfig: { provider: 'openai', model: 'gpt', apiKey: 'k', contextWindow: 100000 },
       settings: { retainTokens: 1 }, // 只保留最后 1 turn
     });
@@ -137,7 +135,6 @@ describe('ModelContextCompactor 集成', () => {
     } as unknown as ModelClient;
     const c = new ModelContextCompactor({
       thread: store,
-      conversationWindow: 10,
       modelConfig: { provider: 'openai', model: 'gpt', apiKey: 'k', contextWindow: 100000 },
       settings: { retainTokens: 1 },
     });
@@ -155,7 +152,6 @@ describe('ModelContextCompactor 集成', () => {
     } as unknown as ModelClient;
     const c = new ModelContextCompactor({
       thread: store,
-      conversationWindow: 10,
       modelConfig: { provider: 'openai', model: 'gpt', apiKey: 'k', contextWindow: 100000 },
       settings: { retainTokens: 1 },
     });
@@ -179,7 +175,6 @@ describe('ModelContextCompactor 集成', () => {
     } as unknown as ModelClient;
     const c = new ModelContextCompactor({
       thread: store,
-      conversationWindow: 10,
       modelConfig: { provider: 'openai', model: 'gpt', apiKey: 'k', contextWindow: 100000 },
       settings: { retainTokens: 1 },
     });
@@ -195,7 +190,6 @@ describe('ModelContextCompactor 集成', () => {
     const thread = (await store.getThread('thread-1'))!;
     const c = new ModelContextCompactor({
       thread: store,
-      conversationWindow: 10,
       modelConfig: { provider: 'openai', model: 'gpt', apiKey: 'k', contextWindow: 100000 },
       settings: { retainTokens: 1 },
     });
