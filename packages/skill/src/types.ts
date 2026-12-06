@@ -27,3 +27,13 @@ export interface Skill {
   /** 扩展元数据 */
   metadata?: Record<string, string>;
 }
+
+/** Skill 关键词搜索结果 */
+export interface SkillSearchResult {
+  /** Skill 名称 */
+  name: string;
+  /** Skill 描述 */
+  description: string;
+  /** 相关度评分（越大越相关） */
+  score: number;
+}

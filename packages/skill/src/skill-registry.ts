@@ -1,5 +1,5 @@
 // src/skill/skill-registry.ts
-import type {Skill} from './types.js';
+import type {Skill, SkillSearchResult} from './types.js';
 import type {SkillLoader} from './skill-loader.js';
 
 /** 单个 loader 的解析状态 */
@@ -120,12 +120,9 @@ export class SkillRegistry {
    * @param limit - 最大返回结果数，默认 10
    * @returns 按相关度评分排序的搜索结果列表
    */
-  async search(
-    query: string,
-    limit = 10,
-  ): Promise<Array<{ name: string; description: string; score: number }>> {
+  async search(query: string, limit = 10): Promise<SkillSearchResult[]> {
     const q = query.toLowerCase();
-    const results: Array<{ name: string; description: string; score: number }> = [];
+    const results: SkillSearchResult[] = [];
     for (const skill of await this.listAll()) {
       let score = 0;
       if (skill.name.toLowerCase().includes(q)) score += 10;
