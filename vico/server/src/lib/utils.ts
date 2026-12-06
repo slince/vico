@@ -38,14 +38,14 @@ export async function createIfAbsent(agentId: string, factory: () => Promise<Age
   // + 按该 Agent 绑定 skills 构造的 skill 工具（skill 为 Agent 级子集，不能复用容器级工具）。
   // skill 工具额外挂一个动态来源：每次 skill_list / skill_read 调用前刷新个人技能目录，
   // 使 `~/vico/agents/{id}/skills` 下新增或删除的技能在运行期立即可见。
+
+  const fs = c.get('filesystem')
+
   const tools = config.tools ?? [
     ...(await c.resolve('tools')),
-    ...createSkillTools(
-      skills,
-      () => loadAgentSkills(agentId, { fs: c.get('filesystem') }),
-      c.get('filesystem'),
-    ),
+    ...createSkillTools(skills, () => loadAgentSkills(agentId, { fs}), fs),
   ];
+  
   // 上下文处理器：调用方 config 追加 + 容器按 agent.context-processor 标签注入的扩展（如 fs-tool-selection）
   const processors = [
     ...(config.processors ?? []),
