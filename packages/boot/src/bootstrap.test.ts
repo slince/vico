@@ -64,7 +64,7 @@ describe('createVicoContainer', () => {
     expect(c.getConfig('skills').scan_paths).toEqual([]);
     expect(c.getConfig('skills').compatible).toBe(false);
     expect(c.getConfig('rag').embedder).toBe('openai/text-embedding-3-small');
-    expect(c.getConfig('memory').stm_window).toBe(20);
+    expect(c.getConfig('memory').ltm_max_entries).toBe(10000);
     expect(c.getConfig('tool').timeout_ms).toBe(30000);
     expect(c.getConfig('bash').backend).toBe('local');
     expect(c.getConfig('checkpoint').ttl_days).toBe(30);
@@ -83,7 +83,7 @@ describe('createVicoContainer', () => {
     expect(c.getConfig('rag').chunk_size).toBe(256);
     expect(c.getConfig('rag').embedder).toBe('local');
     // 未被覆盖的段仍来自默认配置
-    expect(c.getConfig('memory').stm_window).toBe(20);
+    expect(c.getConfig('memory').ltm_max_entries).toBe(10000);
     rmSync(join(file, '..'), { recursive: true, force: true });
   });
 

@@ -11,7 +11,7 @@ interface Tokens {
 }
 
 const memorySchema = z.object({
-  stm_window: z.number(),
+  window_size: z.number(),
   ltm_auto_extract: z.boolean(),
 });
 
@@ -112,7 +112,7 @@ describe('ServiceProvider / registerProvider + boot', () => {
   });
 
   it('provider 内可 load 配置并在 boot 中 getConfig', async () => {
-    await withTempFile('memory:\n  stm_window: 11\n  ltm_auto_extract: true\n', async (path) => {
+    await withTempFile('memory:\n  window_size: 11\n  ltm_auto_extract: true\n', async (path) => {
       const container = createContainer<Tokens, ConfigKeys>();
       let windowSize = 0;
 
@@ -121,7 +121,7 @@ describe('ServiceProvider / registerProvider + boot', () => {
           c.registerConfig('memory', memorySchema).load(path);
         },
         boot(c) {
-          windowSize = c.getConfig('memory').stm_window;
+          windowSize = c.getConfig('memory').window_size;
         },
       });
       await container.boot();

@@ -74,7 +74,7 @@ const asyncStores = await container.resolveByTag<Svc>('store');  // 兼容异步
 import { z } from 'zod';
 
 const memorySchema = z.object({
-  stm_window: z.number(),
+  window_size: z.number(),
   ltm_auto_extract: z.boolean(),
 });
 
@@ -87,7 +87,7 @@ container
   .load('server.config.yaml')     // 支持 .yaml/.yml/.json，可多次 load 多个文件
   .load('custom.json');
 
-const memory = container.getConfig('memory'); // 类型为 { stm_window: number; ltm_auto_extract: boolean }
+const memory = container.getConfig('memory'); // 类型为 { window_size: number; ltm_auto_extract: boolean }
 ```
 
 - 文件顶层是「配置名 → 值」的对象，`load` 后按已注册的 key 抽取对应段并验证

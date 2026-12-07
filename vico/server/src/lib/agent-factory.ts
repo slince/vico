@@ -13,7 +13,7 @@ import { createIfAbsent } from './utils.js';
 import type { AgentManager } from '../services/agent/agent-manager.js';
 import type { AgentRuntimeConfig } from '../services/agent/types.js';
 
-/** 记忆配置切片（stm_window / compaction 等） */
+/** 记忆配置切片（compaction 等） */
 type MemoryConfig = z.infer<typeof memorySchema>;
 
 /** 全局模型默认配置切片（默认上下文窗口） */

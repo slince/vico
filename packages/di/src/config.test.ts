@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createContainer } from './container.js';
 
 const memorySchema = z.object({
-  stm_window: z.number(),
+  window_size: z.number(),
   ltm_auto_extract: z.boolean(),
 });
 
@@ -37,12 +37,12 @@ function withTempFile(
 
 describe('配置加载', () => {
   it('load 加载 yaml 并按 schema 验证，getConfig 返回验证后的值', () => {
-    withTempFile('memory:\n  stm_window: 20\n  ltm_auto_extract: true\n', 'config.yaml', (path) => {
+    withTempFile('memory:\n  window_size: 20\n  ltm_auto_extract: true\n', 'config.yaml', (path) => {
       const container = configContainer();
       container.registerConfig('memory', memorySchema).load(path);
 
       expect(container.getConfig('memory')).toEqual({
-        stm_window: 20,
+        window_size: 20,
         ltm_auto_extract: true,
       });
     });
@@ -50,30 +50,30 @@ describe('配置加载', () => {
 
   it('load 加载 json 文件', () => {
     withTempFile(
-      JSON.stringify({ memory: { stm_window: 5, ltm_auto_extract: false } }),
+      JSON.stringify({ memory: { window_size: 5, ltm_auto_extract: false } }),
       'config.json',
       (path) => {
         const container = configContainer();
         container.registerConfig('memory', memorySchema).load(path);
 
-        expect(container.getConfig('memory').stm_window).toBe(5);
+        expect(container.getConfig('memory').window_size).toBe(5);
       },
     );
   });
 
   it('加载多个文件，后加载覆盖先加载', () => {
-    withTempFile('memory:\n  stm_window: 1\n  ltm_auto_extract: true\n', 'a.yaml', (pathA) => {
-      withTempFile('memory:\n  stm_window: 99\n  ltm_auto_extract: false\n', 'b.yaml', (pathB) => {
+    withTempFile('memory:\n  window_size: 1\n  ltm_auto_extract: true\n', 'a.yaml', (pathA) => {
+      withTempFile('memory:\n  window_size: 99\n  ltm_auto_extract: false\n', 'b.yaml', (pathB) => {
         const container = configContainer();
         container.registerConfig('memory', memorySchema).load(pathA).load(pathB);
 
-        expect(container.getConfig('memory').stm_window).toBe(99);
+        expect(container.getConfig('memory').window_size).toBe(99);
       });
     });
   });
 
   it('验证失败时抛错，报错含 key 与来源文件', () => {
-    withTempFile('memory:\n  stm_window: "not-a-number"\n  ltm_auto_extract: true\n', 'bad.yaml', (path) => {
+    withTempFile('memory:\n  window_size: "not-a-number"\n  ltm_auto_extract: true\n', 'bad.yaml', (path) => {
       const container = configContainer();
       container.registerConfig('memory', memorySchema);
 
@@ -113,7 +113,7 @@ describe('配置加载', () => {
   });
 
   it('load 成功后自动冻结，禁止再注册配置段', () => {
-    withTempFile('memory:\n  stm_window: 30\n  ltm_auto_extract: true\n', 'config.yaml', (path) => {
+    withTempFile('memory:\n  window_size: 30\n  ltm_auto_extract: true\n', 'config.yaml', (path) => {
       const container = configContainer();
       container.load(path);
 
@@ -126,11 +126,11 @@ describe('配置加载', () => {
     interface Tokens {
       summary: string;
     }
-    withTempFile('memory:\n  stm_window: 42\n  ltm_auto_extract: true\n', 'config.yaml', (path) => {
+    withTempFile('memory:\n  window_size: 42\n  ltm_auto_extract: true\n', 'config.yaml', (path) => {
       const container = createContainer<Tokens, ConfigKeys>();
       container
         .registerConfig('memory', memorySchema)
-        .register('summary', ({ getConfig }) => `window=${getConfig('memory').stm_window}`)
+        .register('summary', ({ getConfig }) => `window=${getConfig('memory').window_size}`)
         .load(path);
 
       expect(container.get('summary')).toBe('window=42');
@@ -138,12 +138,12 @@ describe('配置加载', () => {
   });
 
   it('getConfig 返回类型由 schema 推断（编译期 + 运行时）', () => {
-    withTempFile('memory:\n  stm_window: 7\n  ltm_auto_extract: true\n', 'config.yaml', (path) => {
+    withTempFile('memory:\n  window_size: 7\n  ltm_auto_extract: true\n', 'config.yaml', (path) => {
       const container = configContainer();
       container.registerConfig('memory', memorySchema).load(path);
 
       const memory = container.getConfig('memory');
-      const window: number = memory.stm_window; // 编译期断言：number
+      const window: number = memory.window_size; // 编译期断言：number
       const auto: boolean = memory.ltm_auto_extract; // 编译期断言：boolean
       expect(typeof window).toBe('number');
       expect(typeof auto).toBe('boolean');

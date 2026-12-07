@@ -31,10 +31,10 @@ export type TokenMap = object;
  *
  * @example
  * ```ts
- * const memorySchema = z.object({ stm_window: z.number() });
+ * const memorySchema = z.object({ window_size: z.number() });
  * interface ConfigKeys { memory: typeof memorySchema }
  * const container = createContainer<Tokens, ConfigKeys>();
- * const memory = container.getConfig('memory'); // 类型为 { stm_window: number }
+ * const memory = container.getConfig('memory'); // 类型为 { window_size: number }
  * ```
  */
 export type ConfigSchemaMap = object;

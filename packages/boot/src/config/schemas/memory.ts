@@ -1,4 +1,4 @@
-// @vico/boot - 记忆配置段（短期窗口 / 长期抽取 / 上下文压缩）
+// @vico/boot - 记忆配置段（长期抽取 / 上下文压缩 / 语义记忆后端）
 
 import { z } from 'zod';
 
@@ -14,9 +14,8 @@ export const memoryCompactionSchema = z.object({
   max_tokens: z.number().optional(),
 });
 
-/** 记忆配置（短期窗口 / 长期抽取 / 上下文压缩 / 语义记忆后端） */
+/** 记忆配置（长期抽取 / 上下文压缩 / 语义记忆后端） */
 export const memorySchema = z.object({
-  stm_window: z.number().default(20),
   ltm_auto_extract: z.boolean().default(true),
   ltm_max_entries: z.number().default(10000),
   /** 语义记忆后端：none 不启用，libsql 用 LibSqlSemanticMemory（需注入 db） */
