@@ -159,6 +159,13 @@
     "selectedCount": "已选 {{n}} / {{m}}",
     "searchSkills": "搜索技能",
     "skillsNoneMatch": "没有匹配的技能",
-    "batchHint": "批量作用于当前列表"
+    "batchHint": "批量作用于当前列表",
+    "memory": "记忆",
+    "memoryFileName": "MEMORY.md",
+    "memoryEmpty": "未设置",
+    "memoryChars": "{{n}} 字符",
+    "memoryEmptyHint": "这个 Agent 还没有关于你的记忆，可在编辑里手动补充，运行时也会自动累积。",
+    "memoryEditPlaceholder": "写入这个 Agent 的长期记忆（Markdown），保存后会被注入系统提示词",
+    "lineCount": "{{lines}} 行 · {{chars}} 字符"
   }
 }

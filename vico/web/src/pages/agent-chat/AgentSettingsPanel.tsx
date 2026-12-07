@@ -6,6 +6,7 @@ import {ChevronRight, Puzzle} from 'lucide-react';
 import {api} from '@/api/client';
 import {AgentPromptPanel} from './AgentPromptPanel';
 import {AgentSkillsPanel} from './AgentSkillsPanel';
+import {AgentMemoryPanel} from './AgentMemoryPanel';
 import {
   AGENT_AVATAR_COLORS,
   AGENT_AVATAR_ICONS,
@@ -74,6 +75,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
   // 提示词与技能都不在行内展开，点行进独立页
   const [showPrompt, setShowPrompt] = useState(false);
   const [showSkills, setShowSkills] = useState(false);
+  const [showMemory, setShowMemory] = useState(false);
 
   const [name, setName] = useState(agent.name);
 
@@ -81,6 +83,12 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
     queryKey: ['models'],
     queryFn: () => api('/models'),
     staleTime: 60_000,
+  });
+  const {data: memory} = useQuery<{content: string; exists: boolean}>({
+    queryKey: ['agent-memory', agent.id],
+    queryFn: () => api(`/agents/${agent.id}/memory`),
+    staleTime: 30_000,
+    retry: false,
   });
   const {data: kbs} = useQuery<KbItem[]>({
     queryKey: ['knowledge-bases'],
@@ -146,6 +154,16 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
       {openRow === key && <div className="px-2 pb-3 pt-1">{content}</div>}
     </div>
   );
+
+  if (showMemory) {
+    return (
+      <AgentMemoryPanel
+        agentId={agent.id}
+        agentName={agent.name}
+        onBack={() => setShowMemory(false)}
+      />
+    );
+  }
 
   if (showSkills) {
     return (
@@ -353,6 +371,21 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             <span className="shrink-0">{t('panel.prompt')}</span>
             <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
               {agent.system_prompt ? t('panel.promptSet') : t('panel.promptEmpty')}
+            </span>
+            <ChevronRight size={14} className="shrink-0 text-muted-foreground/60" />
+          </button>
+
+          {/* 记忆 — 点击进入独立页（阅读 / 编辑，写入用户 × Agent 的语义记忆） */}
+          <button
+            type="button"
+            onClick={() => setShowMemory(true)}
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+          >
+            <span className="shrink-0">{t('panel.memory')}</span>
+            <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
+              {memory?.exists
+                ? t('panel.memoryChars', {n: memory.content.length})
+                : t('panel.memoryEmpty')}
             </span>
             <ChevronRight size={14} className="shrink-0 text-muted-foreground/60" />
           </button>

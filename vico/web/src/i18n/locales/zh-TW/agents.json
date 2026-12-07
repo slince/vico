@@ -159,6 +159,13 @@
     "selectedCount": "已選 {{n}} / {{m}}",
     "searchSkills": "搜尋技能",
     "skillsNoneMatch": "沒有符合的技能",
-    "batchHint": "批次作用於目前列表"
+    "batchHint": "批次作用於目前列表",
+    "memory": "記憶",
+    "memoryFileName": "MEMORY.md",
+    "memoryEmpty": "未設定",
+    "memoryChars": "{{n}} 字元",
+    "memoryEmptyHint": "這個 Agent 還沒有關於你的記憶，可在編輯裡手動補充，執行時也會自動累積。",
+    "memoryEditPlaceholder": "寫入這個 Agent 的長期記憶（Markdown），儲存後會被注入系統提示詞",
+    "lineCount": "{{lines}} 行 · {{chars}} 字元"
   }
 }

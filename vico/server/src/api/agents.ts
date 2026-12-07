@@ -122,6 +122,45 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
     return c.json({ threadId: thread.id });
   });
 
+  // ── 语义记忆（用户 × Agent 一份，可在面板手改） ──
+  app.get('/api/v1/agents/:id/memory', async (c) => {
+    const auth = await getAuthContext(c);
+    if (auth instanceof Response) return auth;
+
+    const agentId = c.req.param('id');
+    const agentManager = getContainer().get('agentManager');
+    if (!(await agentManager.getById(agentId))) return c.json({ error: 'Agent not found' }, 404);
+
+    const agentMemory = getContainer().get('agentMemory');
+    if (!agentMemory.isEnabled()) return c.json({ error: 'Semantic memory is disabled' }, 501);
+
+    const snapshot = await agentMemory.read(auth.userId, agentId);
+    return c.json(snapshot);
+  });
+
+  app.put('/api/v1/agents/:id/memory', async (c) => {
+    const auth = await getAuthContext(c);
+    if (auth instanceof Response) return auth;
+
+    const agentId = c.req.param('id');
+    const agentManager = getContainer().get('agentManager');
+    if (!(await agentManager.getById(agentId))) return c.json({ error: 'Agent not found' }, 404);
+
+    const agentMemory = getContainer().get('agentMemory');
+    if (!agentMemory.isEnabled()) return c.json({ error: 'Semantic memory is disabled' }, 501);
+
+    const body = await c.req.json<{content?: unknown}>();
+    if (typeof body.content !== 'string') return c.json({ error: 'content is required' }, 400);
+
+    try {
+      await agentMemory.write(auth.userId, agentId, body.content);
+    } catch (e: any) {
+      if (e?.message === 'Memory content is too long') return c.json({ error: e.message }, 413);
+      throw e;
+    }
+    return c.json({ message: 'updated' });
+  });
+
   // ── 替换知识库 ──
   app.put('/api/v1/agents/:id/knowledge', async (c) => {
     const auth = await getAuthContext(c);

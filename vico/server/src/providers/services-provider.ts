@@ -8,6 +8,7 @@
 import { getAuth } from '../auth/get-auth.js';
 import { AgentFactory } from '../lib/agent-factory.js';
 import { AgentManager } from '../services/agent/agent-manager.js';
+import { AgentMemoryService } from '../services/agent/agent-memory.js';
 import { ModelManager } from '../services/model/model-manager.js';
 import { ThreadManager } from '../services/thread/thread-manager.js';
 import { KnowledgeManager } from '../services/knowledge/knowledge-manager.js';
@@ -57,6 +58,10 @@ export const servicesProvider: ServerServiceProvider = {
         get('modelManager'),
         get('workspace'),
       ));
+
+    // 语义记忆读写：实例延迟到首次调用再取，后端未启用（semantic: none）时保持 undefined
+    c.register('agentMemory', ({ get }) =>
+      new AgentMemoryService(() => get('memory').semantic, get('db'), get('agentManager')));
 
     c.register('agentFactory', ({ get, getConfig }) =>
       new AgentFactory(
