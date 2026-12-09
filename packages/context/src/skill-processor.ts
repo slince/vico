@@ -2,8 +2,6 @@
 import type {ContextProcessor} from './context-processor.js';
 import {Priority} from './context-processor.js';
 import type {ModelRequestContext} from './model-request-context.js';
-import type {Skill} from '@vico/skill';
-import {SkillRegistry} from '@vico/skill';
 import type {Next} from '@vico/utils';
 
 /** 追加 Skill 目录到系统提示词（HIGH 优先级） */
@@ -11,15 +9,9 @@ export class SkillProcessor implements ContextProcessor {
   readonly name = 'skill-processor';
   readonly priority = Priority.HIGH;
 
-  /**
-   * @param skills - 技能来源：注册表（每次 handle 读取，动态 loader 可刷新）或静态数组
-   */
-  constructor(private readonly skills: SkillRegistry | Skill[]) {}
-
   async handle(ctx: ModelRequestContext, next: Next): Promise<void> {
-    const skills = this.skills instanceof SkillRegistry
-      ? await this.skills.listAll()
-      : this.skills;
+    // 技能来源统一从上下文读取：动态 loader 每次 handle 都会刷新，技能目录不会与轮次脱节
+    const skills = await ctx.skills.listAll();
     if (skills.length > 0) {
       const skillList = skills
         .map((s) => `- ${s.name}: ${s.description}`)

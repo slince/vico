@@ -4,6 +4,8 @@ import {getMessageText, pickPrimaryUserMessage} from '@vico/model';
 import type {Tool} from '@vico/tool';
 import type {ToolLoader} from '@vico/tool';
 import {ToolRegistry} from '@vico/tool';
+import {SkillRegistry} from '@vico/skill';
+import type {Skill} from '@vico/skill';
 import type {Thread, TurnSession, TurnStep} from '@vico/thread';
 import {PromptSectionBuilder} from './prompt-section-builder.js';
 
@@ -27,6 +29,8 @@ export class ModelRequestContext {
   messages: AgentMessage[];
   /** 暴露给 LLM 的工具注册表（以工具名为键，处理器可增删改查） */
   tools: ToolRegistry;
+  /** 本轮可用的技能注册表（以技能名为键，处理器按需读取；只读，不参与 turn 级增删） */
+  readonly skills: SkillRegistry;
   /** 当前 turn 会话（身份 + 线程引用），必传 —— 消息 turnId 的来源 */
   readonly session: TurnSession;
   /** 当前 step（一次 LLM 调用 + 可选工具执行） */
@@ -42,6 +46,7 @@ export class ModelRequestContext {
     messages,
     tools,
     toolLoaders,
+    skills,
     session,
     step,
   }: {
@@ -52,6 +57,8 @@ export class ModelRequestContext {
     tools?: Tool[] | ToolRegistry;
     /** 工具加载器（自定义来源）；仅 `tools` 传数组时生效，引擎在洋葱执行前调用 `tools.resolve()` 解析 */
     toolLoaders?: ToolLoader | ToolLoader[];
+    /** 本轮技能集：既有注册表（Agent 持有，动态 loader 自行刷新）或静态技能数组 */
+    skills?: Skill[] | SkillRegistry;
     session: TurnSession;
     step?: TurnStep;
   }) {
@@ -66,6 +73,8 @@ export class ModelRequestContext {
       tools instanceof ToolRegistry
         ? tools
         : new ToolRegistry(tools ?? [], toolLoaders ?? []);
+    this.skills =
+      skills instanceof SkillRegistry ? skills : new SkillRegistry(skills ?? []);
     this.session = session;
     this.step = step;
   }
