@@ -92,5 +92,25 @@ export const SKILL_LOADER_TAG = 'skill.loader';
  */
 export const AGENT_TOOL_TAG = 'agent.tool';
 
+/**
+ * 自定义工具加载器的服务标签。
+ *
+ * 与 `SKILL_LOADER_TAG` 对称：使用方在容器里注册 `ToolLoader`（`() => Promise<Tool[]>`，
+ * 可用 `defineToolLoader` 标注 `dynamic`）时打上该标签，`tools` 服务在解析时用
+ * `resolveByTag(TOOL_LOADER_TAG)` 收集并按注册顺序执行，结果与 `AGENT_TOOL_TAG` 的工具一起
+ * 追加到内置/fs/shell/浏览器/记忆工具之后。
+ *
+ * 注意：容器级 `tools` 是单例，loader 只在 `tools` 首次解析时执行一次。
+ * 需要「每个 turn 刷新」的动态来源，改用 `AgentConfig.toolLoaders`（`dynamic: true`）。
+ *
+ * @example
+ * ```ts
+ * setup: (c) => {
+ *   c.register('mcpTools', () => defineToolLoader(fetchMcpTools), { tags: [TOOL_LOADER_TAG] });
+ * }
+ * ```
+ */
+export const TOOL_LOADER_TAG = 'tool.loader';
+
 /** Vico 领域 provider 类型（register 绑定依赖，boot 执行初始化副作用） */
 export type VicoServiceProvider = ServiceProvider<VicoTokens, VicoConfigKeys>;

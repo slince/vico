@@ -18,7 +18,8 @@ import {
 } from '@vico/model';
 import type {ApprovalDecider, ApprovalMode, Tool, ToolApproval, ToolCall, ToolResult} from '@vico/tool';
 import {composeResolvers, defaultApprovalResolvers, ToolExecutor, type ToolExecutionContext} from '@vico/tool';
-import type {Skill} from '@vico/skill';
+import type {ToolRegistry} from '@vico/tool';
+import type {SkillRegistry} from '@vico/skill';
 import type {MemoryStore} from '@vico/memory';
 import type {Thread, ThreadMetadata, ThreadStore, TurnSession, TurnStep} from '@vico/thread';
 import {fromModelMessage} from '@vico/thread';
@@ -74,8 +75,8 @@ export class LoopAgent
   readonly reasoning?: ReasoningEffort;
   readonly maxTokens?: number;
   readonly maxSteps: number;
-  readonly skills: Skill[];
-  readonly tools: Tool[];
+  readonly skills: SkillRegistry;
+  readonly tools: ToolRegistry;
   readonly memory: MemoryStore;
   readonly thread: ThreadStore;
   readonly approvalResolver: ApprovalDecider;
@@ -115,7 +116,8 @@ export class LoopAgent
     this.checkpointStore = options.checkpointStore;
     this.logger = options.logger ?? pino();
 
-    this.toolExecutor = new ToolExecutor({ tools: options.tools });
+    // 执行侧按本轮快照查找（见 templateTools / executeToolCalls 传参），此处静态表仅作兜底
+    this.toolExecutor = new ToolExecutor({ tools: options.tools.list() });
 
     const processors = options.processors ?? createDefaultProcessors(options.skills, options.memory)
     this.contextProcessors = new Pipeline<ModelRequestContext>().use(...processors);
@@ -335,7 +337,20 @@ export class LoopAgent
       turnId: session.turn.id,
     }));
 
-    const requestContext = new ModelRequestContext({agent:  this, userMessages: converted, tools: this.tools, session});
+    // 每轮派生视图：基础集与 loader 状态共享（静态 loader 只跑一次，动态每轮刷新），
+    // 视图独立 —— 处理器在本轮的 add/delete 不会跨越 turn 泄漏到下一轮。
+    const turnTools = this.tools.fork();
+
+    const requestContext = new ModelRequestContext({
+      agent: this,
+      userMessages: converted,
+      tools: turnTools,
+      session,
+    });
+
+    // 工具加载器解析：在洋葱执行前完成，保证本 turn 内「模型可见工具 / 审批判定 / 执行查找」同源同快照。
+    // 单个 loader 失败不影响其它来源。
+    await turnTools.resolve();
 
     // 洋葱执行：各处理器前置注入（enter 段）→ 核心（构建 TurnContext + runLoop）→ 逆序后置（resolve 段）。
     // 核心产物经闭包传出；resolve 段跑完后统一交给 finalizeTurn 收尾（落库 + 流终结）。
@@ -677,9 +692,10 @@ export class LoopAgent
     };
 
     // 执行本轮批准的调用；拒绝结果一并落消息链
+    // 传入本 turn 工具快照，使 loader 动态来源的工具也能被执行（与模型可见/审批判定同源）
     const toolResults = await this.toolExecutor.executeToolCalls(approvedCalls, execContext, (call, result) => {
       context.output.write(stampRunId(context.runId, toolResultPart(result, call.args)));
-    });
+    }, context.tools);
     await this.appendToolResults([...toolResults, ...deniedResults], context);
 
     await this.saveCheckpoint(context, 'model')
@@ -755,7 +771,8 @@ export class LoopAgent
     const pendingApprovalCalls: ToolCall[] = [];
 
     for (const call of toolCalls) {
-      const tool = this.toolExecutor.findTool(call.name);
+      // 审批判定用本 turn 的工具快照（含 loader 动态来源），与模型可见工具保持一致
+      const tool = this.toolExecutor.findTool(call.name, context.tools);
       const policy = tool?.policy ?? 'auto';
 
       // 工具未注册 → 直接拒绝

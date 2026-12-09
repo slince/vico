@@ -34,25 +34,34 @@ export class ToolExecutor {
     return Array.from(this.tools.values());
   }
 
-  /** 按名称查找工具 */
-  findTool(name: string): Tool | undefined {
-    return this.tools.get(name);
+  /**
+   * 按名称查找工具。
+   *
+   * @param name - 工具名
+   * @param tools - 覆盖查找范围（如本 turn 的注册表快照，含 loader 动态来源工具）；
+   *   不传时只查构造时注册的静态工具
+   * @returns 对应工具，不存在时返回 undefined
+   */
+  findTool(name: string, tools?: Tool[]): Tool | undefined {
+    if (!tools) return this.tools.get(name);
+    return tools.find((tool) => tool.name === name);
   }
 
   /**
    * 按工具 kind 分组：readonly 可并行执行，其余需串行。
    *
    * @param toolCalls - 待分组的工具调用列表
+   * @param tools - 覆盖查找范围（本 turn 快照）
    * @returns readonly 与串行两组调用
    */
-  private partitionCalls(toolCalls: ToolCall[]): {
+  private partitionCalls(toolCalls: ToolCall[], tools?: Tool[]): {
     readonlyCalls: ToolCall[];
     sequentialCalls: ToolCall[];
   } {
     const readonlyCalls: ToolCall[] = [];
     const sequentialCalls: ToolCall[] = [];
     for (const call of toolCalls) {
-      const tool = this.findTool(call.name);
+      const tool = this.findTool(call.name, tools);
       if (tool?.kind === 'readonly') {
         readonlyCalls.push(call);
       } else {
@@ -63,8 +72,8 @@ export class ToolExecutor {
   }
 
   /** 执行单个工具调用 */
-  private async execute(call: ToolCall, context: ToolExecutionContext): Promise<ToolResult> {
-    const tool = this.tools.get(call.name);
+  private async execute(call: ToolCall, context: ToolExecutionContext, tools?: Tool[]): Promise<ToolResult> {
+    const tool = this.findTool(call.name, tools);
     if (!tool) {
       return { callId: call.id, name: call.name, status: 'error', output: null, error: `工具 ${call.name} 未找到` };
     }
@@ -101,22 +110,25 @@ export class ToolExecutor {
    * @param toolCalls - 待执行的工具调用列表
    * @param context - 工具执行上下文（会话、信号、审批决策）
    * @param onResult - 单个工具结果完成时的回调（含调用与结果），可选
+   * @param tools - 覆盖查找范围（本 turn 的工具快照，含 loader 动态来源）；
+   *   不传时只用构造时注册的静态工具
    * @returns 全部执行结果（与 toolCalls 一一对应）
    */
   async executeToolCalls(
     toolCalls: ToolCall[],
     context: ToolExecutionContext,
     onResult?: (call: ToolCall, result: ToolResult) => void,
+    tools?: Tool[],
   ): Promise<ToolResult[]> {
     if (toolCalls.length === 0) return [];
 
-    const { readonlyCalls, sequentialCalls } = this.partitionCalls(toolCalls);
+    const { readonlyCalls, sequentialCalls } = this.partitionCalls(toolCalls, tools);
 
     const results: ToolResult[] = [];
 
     // readonly：并行执行（无副作用），结果串行回调
     const executed = await Promise.all(
-      readonlyCalls.map(async (call) => ({ call, result: await this.execute(call, context) })),
+      readonlyCalls.map(async (call) => ({ call, result: await this.execute(call, context, tools) })),
     );
     for (const { call, result } of executed) {
       onResult?.(call, result);
@@ -125,7 +137,7 @@ export class ToolExecutor {
 
     // sequential：串行逐条执行（mutation 有副作用，串行避免并发干扰）
     for (const call of sequentialCalls) {
-      const result = await this.execute(call, context);
+      const result = await this.execute(call, context, tools);
       onResult?.(call, result);
       results.push(result);
     }

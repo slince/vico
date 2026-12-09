@@ -4,8 +4,10 @@ import {LoopAgent} from './loop-agent.js';
 import {createDefaultProcessors} from './utils.js';
 import {isLanguageModel, type LanguageModel, type ModelConfig, type ModelRef, type ReasoningEffort} from '@vico/model';
 import type {TurnEvent} from './types.js';
-import type {ApprovalResolver, Tool} from '@vico/tool';
+import type {ApprovalResolver, Tool, ToolLoader} from '@vico/tool';
+import {ToolRegistry} from '@vico/tool';
 import type {Skill} from '@vico/skill';
+import {SkillRegistry} from '@vico/skill';
 import {MemoryStore} from '@vico/memory';
 import type {ThreadStore} from '@vico/thread';
 import type {EventRecorder} from '@vico/events';
@@ -33,10 +35,17 @@ export interface AgentConfig {
   maxSteps?: number;
   /** 推理力度，不传则 provider 默认 */
   reasoning?: ReasoningEffort;
-  /** Agent 使用的完整工具集（已组装，含内置/文件系统/coding/语义记忆/skill 工具） */
-  tools?: Tool[];
-  /** Agent 绑定的 Skill 列表（已加载） */
-  skills?: Skill[];
+  /**
+   * Agent 使用的工具集：可直接传数组（已组装，含内置/文件系统/coding/语义记忆/skill 工具），
+   * 也可传已构造好的 {@link ToolRegistry}（自带 loader）。数组形态可用 `toolLoaders` 追加自定义来源。
+   */
+  tools?: Tool[] | ToolRegistry;
+  /** 工具加载器（自定义来源）；仅在 `tools` 传数组时生效，`dynamic: true` 的每个 turn 起始重新解析 */
+  toolLoaders?: ToolLoader | ToolLoader[];
+  /**
+   * Agent 绑定的技能：可直接传数组（已加载），也可传 {@link SkillRegistry}（自带 loader）。
+   */
+  skills?: Skill[] | SkillRegistry;
   /** 额外追加的上下文处理器（在默认管道之上，如 DI 按 agent.context-processor 标签注入的扩展） */
   processors?: ContextProcessor[];
   memory?: MemoryStore;
@@ -61,8 +70,15 @@ export async function createAgent(config: AgentConfig): Promise<Agent> {
     conversation: new ConversationHistoryMemory(thread)
   });
 
-  const skills = config.skills ?? [];
-  const tools = config.tools ?? [];
+  // 归一化：数组则包一层注册表（工具可附带 loader），已是注册表则沿用其 loader 状态
+  const skills =
+    config.skills instanceof SkillRegistry
+      ? config.skills
+      : new SkillRegistry(config.skills ?? []);
+  const tools =
+    config.tools instanceof ToolRegistry
+      ? config.tools
+      : new ToolRegistry(config.tools ?? [], config.toolLoaders ?? []);
 
   // 上下文处理器：默认管道 + 调用方追加的处理器（洋葱层顺序由各自 priority 决定）
   const processors = [

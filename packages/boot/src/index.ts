@@ -31,4 +31,4 @@ export {
 export type { VicoConfigKeys } from './config/keys.js';
 export type { VicoConfig } from './config/types.js';
 export type { VicoTokens, VicoContainer, VicoServiceProvider } from './tokens.js';
-export { SKILL_LOADER_TAG, AGENT_TOOL_TAG } from './tokens.js';
+export { SKILL_LOADER_TAG, AGENT_TOOL_TAG, TOOL_LOADER_TAG } from './tokens.js';

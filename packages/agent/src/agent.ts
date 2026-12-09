@@ -1,8 +1,9 @@
 // @vico/agent - Agent 对外契约（interface）与构造参数
 import type {ModelClient} from '@vico/model';
 import type {ModelRef, ReasoningEffort} from '@vico/model';
-import type {ApprovalDecider, Tool} from '@vico/tool';
-import type {Skill} from '@vico/skill';
+import type {ApprovalDecider} from '@vico/tool';
+import {ToolRegistry} from '@vico/tool';
+import {SkillRegistry} from '@vico/skill';
 import type {MemoryStore} from '@vico/memory';
 import type {Thread, ThreadStore} from '@vico/thread';
 import type {EventPayload, EventRecorder, EventType} from '@vico/events';
@@ -27,8 +28,10 @@ export interface AgentOptions {
   /** 最大输出 token 数，不传则由 provider 决定 */
   maxTokens?: number;
   maxSteps: number;
-  skills: Skill[];
-  tools: Tool[];
+  /** 技能注册表（静态技能 + 可选 loader；动态 loader 每 turn 刷新） */
+  skills: SkillRegistry;
+  /** 工具注册表（静态工具 + 可选 loader；引擎每 turn 派生视图并解析 loader） */
+  tools: ToolRegistry;
   memory: MemoryStore;
   thread: ThreadStore;
   /** 工作空间路径，作为工具执行的默认工作目录 */
@@ -66,8 +69,10 @@ export interface Agent {
   readonly reasoning?: ReasoningEffort;
   readonly maxTokens?: number;
   readonly maxSteps: number;
-  readonly skills: Skill[];
-  readonly tools: Tool[];
+  /** 技能注册表（只读契约；处理器按轮读取，动态来源可刷新） */
+  readonly skills: SkillRegistry;
+  /** 工具注册表（只读契约；引擎每轮 fork 视图，注册表本身长期有效） */
+  readonly tools: ToolRegistry;
   readonly memory: MemoryStore;
   readonly thread: ThreadStore;
   readonly approvalResolver: ApprovalDecider;

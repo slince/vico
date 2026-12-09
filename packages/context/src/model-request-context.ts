@@ -2,9 +2,10 @@
 import type {AgentMessage, ModelMessage} from '@vico/model';
 import {getMessageText, pickPrimaryUserMessage} from '@vico/model';
 import type {Tool} from '@vico/tool';
+import type {ToolLoader} from '@vico/tool';
+import {ToolRegistry} from '@vico/tool';
 import type {Thread, TurnSession, TurnStep} from '@vico/thread';
 import {PromptSectionBuilder} from './prompt-section-builder.js';
-import {ToolRegistry} from './tool-registry.js';
 
 /** 上下文中的 Agent 引用 — 提供处理器所需的配置字段 */
 export interface AgentRef {
@@ -40,13 +41,17 @@ export class ModelRequestContext {
     userMessages,
     messages,
     tools,
+    toolLoaders,
     session,
     step,
   }: {
     agent: AgentRef;
     userMessages?: AgentMessage[];
     messages?: AgentMessage[];
-    tools?: Tool[];
+    /** 本轮工具集：既有注册表（引擎按 turn fork 出的视图）或静态工具数组 */
+    tools?: Tool[] | ToolRegistry;
+    /** 工具加载器（自定义来源）；仅 `tools` 传数组时生效，引擎在洋葱执行前调用 `tools.resolve()` 解析 */
+    toolLoaders?: ToolLoader | ToolLoader[];
     session: TurnSession;
     step?: TurnStep;
   }) {
@@ -56,7 +61,11 @@ export class ModelRequestContext {
     // 调用方已补 id + turnId，直接入链
     this.messages.push(...this.userMessages);
     this.systemPrompt = new PromptSectionBuilder();
-    this.tools = new ToolRegistry(tools ?? []);
+    // 已是注册表（含 loader 状态）时直接沿用，避免每轮重建丢失加载结果
+    this.tools =
+      tools instanceof ToolRegistry
+        ? tools
+        : new ToolRegistry(tools ?? [], toolLoaders ?? []);
     this.session = session;
     this.step = step;
   }

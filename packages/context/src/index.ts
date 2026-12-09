@@ -8,7 +8,8 @@ export {
   PromptSectionBuilder,
   type PromptSection,
 } from './prompt-section-builder.js';
-export { ToolRegistry } from './tool-registry.js';
+// ToolRegistry 已迁至 @vico/tool（Agent 契约直接依赖工具包），此处保留再导出以兼容旧引用
+export { ToolRegistry } from '@vico/tool';
 export {
   Priority,
   type ContextProcessor,
