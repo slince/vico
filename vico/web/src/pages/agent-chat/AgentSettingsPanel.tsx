@@ -78,6 +78,9 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
   const [showMemory, setShowMemory] = useState(false);
 
   const [name, setName] = useState(agent.name);
+  // 滑块拖动中的实时值：提交才落库，但读数要跟着手走
+  const [temperatureView, setTemperatureView] = useState(agent.temperature ?? 0.7);
+  const [maxStepsView, setMaxStepsView] = useState(agent.max_steps ?? 10);
 
   const {data: models} = useQuery<ModelItem[]>({
     queryKey: ['models'],
@@ -300,14 +303,22 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             'temperature',
             t('panel.temperature'),
             agent.temperature ?? 0.7,
-            <div className="px-1">
+            <div className="space-y-2 px-2 pb-1 pt-2">
               <Slider
                 defaultValue={[agent.temperature ?? 0.7]}
+                onValueChange={([v]) => setTemperatureView(v)}
                 onValueCommit={([v]) => patch.mutate({temperature: v})}
                 min={0}
                 max={2}
                 step={0.1}
               />
+              <div className="flex items-baseline justify-between text-[11px] text-muted-foreground">
+                <span>{t('temperatureExact')} 0</span>
+                <span className="font-medium tabular-nums text-foreground">
+                  {temperatureView.toFixed(1)}
+                </span>
+                <span>2 {t('temperatureCreative')}</span>
+              </div>
             </div>,
           )}
 
@@ -315,14 +326,20 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             'maxSteps',
             t('panel.maxSteps'),
             agent.max_steps ?? 10,
-            <div className="px-1">
+            <div className="space-y-2 px-2 pb-1 pt-2">
               <Slider
                 defaultValue={[agent.max_steps ?? 10]}
+                onValueChange={([v]) => setMaxStepsView(v)}
                 onValueCommit={([v]) => patch.mutate({max_steps: v})}
                 min={10}
                 max={150}
                 step={1}
               />
+              <div className="flex items-baseline justify-between text-[11px] text-muted-foreground">
+                <span className="tabular-nums">10</span>
+                <span className="font-medium tabular-nums text-foreground">{maxStepsView}</span>
+                <span className="tabular-nums">150</span>
+              </div>
             </div>,
           )}
 
