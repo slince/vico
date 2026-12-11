@@ -48,6 +48,17 @@ function toCompactionSettings(raw: MemoryConfig['compaction']): Partial<Compacti
 }
 
 /**
+ * `createIfAbsent` 的 factory 能提供的配置 — 仅 Agent 自身的声明式描述。
+ *
+ * 技能/工具/上下文处理器与 memory/thread/events/checkpointStore 由 {@link AgentFactory}
+ * 在装配时注入，不是 factory 的职责，故从类型上剔除，避免调用方误以为可以传入。
+ */
+export type AgentInitConfig = Omit<
+  AgentConfig,
+  'skills' | 'tools' | 'processors' | 'memory' | 'thread' | 'events' | 'checkpointStore'
+>;
+
+/**
  * Agent 运行环境依赖 — 装配 Agent 时用到的全局实例与扩展点。
  *
  * 除 `contextProcessors` 外都是创建期的 fallback 来源（`AgentConfig` 未显式指定时才取）。
@@ -93,7 +104,7 @@ export class AgentFactory {
    * 获取或注册 Vico Agent 实例（不存在则创建，全局缓存）。
    */
   async create(agentId: string): Promise<Agent> {
-    return this.createIfAbsent(agentId, async (): Promise<AgentConfig> => {
+    return this.createIfAbsent(agentId, async (): Promise<AgentInitConfig> => {
       const runtimeConfig = await this.agentManager.getAgentRuntimeConfig(agentId);
       if (!runtimeConfig) throw new Error('Agent not found');
       return this.buildAgentConfig(runtimeConfig);
@@ -103,15 +114,19 @@ export class AgentFactory {
   /**
    * 获取或注册 Agent 实例（缓存命中直接返回，否则按 `factory` 构建后注册）。
    *
-   * 技能与工具统一取环境级配置：以环境技能/工具注册表为起点派生，技能再叠加该 Agent
-   * 的个人技能目录（`~/vico/agents/{id}/skills`，动态 loader，运行期增删立即可见）。
-   * memory/thread/checkpointStore/events 未显式指定时 fallback 到注入的全局实例。
-   * 上下文处理器由 config.processors 与 `agent.context-processor` 标签扩展合并。
+   * `factory` 只提供 Agent 自身的声明式配置（见 {@link AgentInitConfig}）；
+   * 技能与工具统一取环境级注册表，技能再叠加该 Agent 的个人技能目录
+   * （`~/vico/agents/{id}/skills`，动态 loader，运行期增删立即可见）；
+   * memory/thread/events/checkpointStore 取自注入的全局实例，上下文处理器取
+   * `agent.context-processor` 标签扩展。
    *
    * @param agentId - Agent ID
-   * @param factory - 未命中缓存时构建 AgentConfig 的回调（通常来自 DB 运行时配置）
+   * @param factory - 未命中缓存时构建 {@link AgentInitConfig} 的回调（通常来自 DB 运行时配置）
    */
-  async createIfAbsent(agentId: string, factory: () => Promise<AgentConfig>): Promise<Agent> {
+  async createIfAbsent(
+    agentId: string,
+    factory: () => Promise<AgentInitConfig>,
+  ): Promise<Agent> {
     const env = this.environment;
 
     const existing = env.runtime.getAgent(agentId);
@@ -133,28 +148,25 @@ export class AgentFactory {
     const tools = (await this.tools()).clone();
     tools.registerAll(createSkillTools(skills, [], env.filesystem));
 
-    // 上下文处理器：调用方 config 追加 + 按 `agent.context-processor` 标签注入的扩展（如 fs-tool-selection）
-    const processors = [
-      ...(config.processors ?? []),
-      ...env.contextProcessors(),
-    ];
+    // 上下文处理器：按 `agent.context-processor` 标签注入的扩展（如 fs-tool-selection）
+    const processors = env.contextProcessors();
 
     const agent = await createAgent({
       ...config,
       skills,
       tools,
       processors,
-      memory: config.memory ?? env.memory,
-      thread: config.thread ?? env.thread,
-      checkpointStore: config.checkpointStore ?? env.checkpointStore,
-      events: config.events ?? env.events,
+      memory: env.memory,
+      thread: env.thread,
+      checkpointStore: env.checkpointStore,
+      events: env.events,
     });
     env.runtime.register(agent);
     return agent;
   }
 
-  /** 将 DB 运行时配置转换为 AgentConfig */
-  private async buildAgentConfig(runtimeConfig: AgentRuntimeConfig): Promise<AgentConfig> {
+  /** 将 DB 运行时配置转换为 AgentInitConfig */
+  private async buildAgentConfig(runtimeConfig: AgentRuntimeConfig): Promise<AgentInitConfig> {
     const { agent: a, model, workspace } = runtimeConfig;
 
     return {
