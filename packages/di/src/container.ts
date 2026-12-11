@@ -398,11 +398,12 @@ export class Container<
     this.resolving.add(token);
   }
 
-  /** 构建传给工厂的上下文：同步依赖解析器 + 异步依赖解析器 + 配置读取器 */
+  /** 构建传给工厂的上下文：同步/异步依赖解析器 + 按标签解析 + 配置读取器 */
   private buildContext(): FactoryContext<TTokens, TConfigKeys> {
     return {
       get: <K extends keyof TTokens & string>(token: K): TTokens[K] => this.get(token),
       resolve: <K extends keyof TTokens & string>(token: K): Promise<TTokens[K]> => this.resolve(token),
+      resolveByTag: <T = unknown>(tag: string): Promise<T[]> => this.resolveByTag<T>(tag),
       getConfig: <K extends keyof TConfigKeys & string>(key: K) => this.getConfig(key),
     };
   }

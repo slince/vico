@@ -65,7 +65,7 @@ export const servicesProvider: ServerServiceProvider = {
       new AgentMemoryService(() => get('memory').semantic, get('db'), get('agentManager')));
 
     // 异步工厂：skills / tools 是异步服务（首次解析会扫盘并加载 loader），在此一次性解析成实例
-    c.register('agentFactory', async ({ get, resolve, getConfig }) =>
+    c.register('agentFactory', async ({ get, resolve, resolveByTag, getConfig }) =>
       new AgentFactory(
         get('agentManager'),
         {
@@ -77,7 +77,8 @@ export const servicesProvider: ServerServiceProvider = {
           events: get('events'),
           skills: await resolve('skills'),
           tools: await resolve('tools'),
-          contextProcessors: c.getByTag<ContextProcessor>('agent.context-processor'),
+          // 按标签解析：处理器本身可能是异步服务，这里统一走 resolveByTag
+          contextProcessors: await resolveByTag<ContextProcessor>('agent.context-processor'),
         },
         getConfig('memory'),
         getConfig('model'),

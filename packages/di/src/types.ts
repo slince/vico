@@ -57,6 +57,12 @@ export interface FactoryContext<
    * 仅当工厂本身返回 `Promise`（异步工厂）时才能 `await`；同步工厂里调用只会拿到 Promise。
    */
   resolve: <K extends keyof TTokens & string>(token: K) => Promise<TTokens[K]>;
+  /**
+   * 异步解析打了指定标签的所有服务（结果顺序与注册顺序一致）。
+   *
+   * 与 `resolve` 一样，只有异步工厂里才能 `await`。
+   */
+  resolveByTag: <T = unknown>(tag: string) => Promise<T[]>;
   /** 读取已通过 `registerConfig` + `load` 加载并验证的配置段 */
   getConfig: <K extends keyof TConfigKeys & string>(key: K) => z.infer<TConfigKeys[K] & z.ZodType>;
 }
