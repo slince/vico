@@ -17,17 +17,14 @@ export interface AgentRow {
   rag_mode: string;
   max_steps: number;
   enabled: number;
-  builtin_tools: string;  // JSON string（历史遗留列：运行时不消费，Agent 统一使用环境级工具集）
-  skills: string;  // JSON string of string[]（历史遗留列：运行时不消费，Agent 统一使用环境级技能集）
   kb_id: string | null;
   is_default: number;
   created_at: number;
   updated_at: number;
 }
 
-/** Agent 详情/列表类型 — skills 已解析为名称数组 */
-export interface AgentDetail extends Omit<AgentRow, 'skills'> {
-  skills: string[];
+/** Agent 详情/列表类型 */
+export interface AgentDetail extends AgentRow {
   /** 解析后的 LLM 模型信息（provider + model + 上下文窗口/输出上限），由 list() 填充；详情等其它场景可能为空 */
   llm?: {
     provider: string;
@@ -46,11 +43,11 @@ export interface AgentDetail extends Omit<AgentRow, 'skills'> {
  * 供 agentProxy 通过 requestContext 直接同步读取，避免在执行路径中
  * 反复查询 DB。
  *
- * 不含技能绑定与内置工具开关：Agent 一律读取环境级（容器装配的）技能集与工具集。
+ * 不含技能与内置工具配置：两者均为环境级（由容器装配），不按 Agent 绑定。
  */
 export interface AgentRuntimeConfig {
-  /** Agent 详情（去掉 skills 绑定，运行期不参与装配） */
-  agent: Omit<AgentDetail, 'skills'>;
+  /** Agent 详情 */
+  agent: AgentDetail;
   /** 模型配置 */
   model: ModelConfigRow;
   /** 编译后的基础系统指令（system_prompt + Skill 提示词），不含任务级动态内容 */
@@ -60,15 +57,6 @@ export interface AgentRuntimeConfig {
 }
 
 // ── Zod 输入校验 schema ──
-
-/** 内置工具 entry 的 Zod 校验 */
-const builtinToolEntrySchema = z.union([
-  z.boolean(),
-  z.object({
-    enabled: z.boolean(),
-    need_approval: z.boolean().optional(),
-  }),
-]);
 
 /** 创建 Agent 的输入校验 */
 export const createAgentSchema = z.object({
@@ -80,8 +68,6 @@ export const createAgentSchema = z.object({
   temperature: z.number().min(0).max(2).optional().default(0.7),
   max_steps: z.number().int().positive().optional().default(10),
   rag_mode: z.string().optional().default('auto'),
-  builtin_tools: z.record(z.string(), builtinToolEntrySchema).optional().default({}),
-  skills: z.array(z.string()).optional().default([]),
 });
 
 export type CreateAgentInput = z.infer<typeof createAgentSchema>;
@@ -98,18 +84,9 @@ export const updateAgentSchema = z.object({
   rag_mode: z.string().optional(),
   kb_id: z.string().nullable().optional(),
   enabled: z.number().min(0).max(1).optional(),
-  builtin_tools: z.record(z.string(), builtinToolEntrySchema).optional(),
-  skills: z.array(z.string()).optional(),
 });
 
 export type UpdateAgentInput = z.infer<typeof updateAgentSchema>;
-
-/** 设置/替换 Agent 绑定的 Skill（名称数组） */
-export const replaceSkillsSchema = z.object({
-  skills: z.array(z.string()),
-});
-
-export type ReplaceSkillsInput = z.infer<typeof replaceSkillsSchema>;
 
 /** 设置/替换 Agent 绑定的知识库（单 KB） */
 export const replaceKnowledgeSchema = z.object({

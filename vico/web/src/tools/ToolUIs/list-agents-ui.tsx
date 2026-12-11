@@ -44,7 +44,6 @@ function AgentRow({agent}: {agent: ListAgentsResult['agents'][number]}) {
         </span>
         <span className="block truncate text-[11px] text-muted-foreground">
           {agent.model_name || agent.model_id}
-          {agent.skills.length > 0 && ` · ${t('tool.listAgents.skills', {count: agent.skills.length})}`}
         </span>
       </span>
       <ChevronRight size={12} className="shrink-0 text-muted-foreground/60 group-hover:text-muted-foreground" />

@@ -104,13 +104,12 @@ export const servicesProvider: ServerServiceProvider = {
       { tags: ['agent.context-processor'] },
     );
 
-    // create_agent：policy=always（必须审批），依赖 Agent/模型/技能三处访问入口
+    // create_agent：policy=always（必须审批），依赖 Agent/模型访问入口
     c.register(
       'createAgentTool',
       ({ get }) => createCreateAgentTool({
         agentManager: get('agentManager'),
         modelManager: get('modelManager'),
-        listSkills: async () => (await c.resolve('skills')).listAll(),
       }),
       { tags: [AGENT_TOOL_TAG] },
     );

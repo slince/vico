@@ -19,7 +19,6 @@ const listAgentsOutputSchema = z.object({
     system_prompt: z.string(),
     model_id: z.string(),
     model_name: z.string(),
-    skills: z.array(z.string()),
     enabled: z.number(),
     is_default: z.number(),
     updated_at: z.number(),
@@ -40,7 +39,7 @@ export function summarizeListAgents(_args: ListAgentsArgs): ToolRunActivitySumma
 }
 
 export const listAgentsTool: VicoToolkitDefinitionEntry<ListAgentsArgs, ListAgentsResult> = {
-  description: '列出全部 Agent（ID / 名称 / 模型 / 绑定 Skill / 启用状态）。',
+  description: '列出全部 Agent（ID / 名称 / 模型 / 启用状态）。',
   parameters: listAgentsSchema,
   render: ListAgentsRenderer,
   display: 'standalone' as const,

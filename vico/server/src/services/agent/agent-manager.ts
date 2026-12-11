@@ -9,23 +9,11 @@ import {
   type CreateAgentInput,
   createAgentSchema,
   replaceKnowledgeSchema,
-  replaceSkillsSchema,
   type UpdateAgentInput,
   updateAgentSchema,
 } from './types.js';
 
 const { agents } = schema;
-
-/** 将 DB 中的 skills JSON 字符串解析为名称数组（容错） */
-function parseSkills(raw: string | null | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const value = JSON.parse(raw);
-    return Array.isArray(value) ? value.filter((s): s is string => typeof s === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 export class AgentManager {
   constructor(
@@ -57,7 +45,7 @@ export class AgentManager {
 
     const result: AgentDetail[] = [];
     for (const a of rows) {
-      const detail = { ...a, skills: parseSkills(a.skills) } as AgentDetail;
+      const detail: AgentDetail = { ...a };
       // 解析模型配置，供前端模型选择器读取 provider + model
       if (a.model_id) {
         const model = await this.modelManager.getById(a.model_id);
@@ -82,7 +70,7 @@ export class AgentManager {
       .get();
 
     if (!agent) return null;
-    return { ...agent, skills: parseSkills(agent.skills) } as AgentDetail;
+    return { ...agent };
   }
 
   /**
@@ -139,8 +127,6 @@ export class AgentManager {
       temperature: data.temperature,
       max_steps: data.max_steps,
       rag_mode: data.rag_mode,
-      builtin_tools: JSON.stringify(data.builtin_tools ?? {}),
-      skills: JSON.stringify(data.skills ?? []),
       enabled: 1,
       created_at: now,
       updated_at: now,
@@ -167,13 +153,6 @@ export class AgentManager {
     }
 
     if (Object.keys(updateData).length === 0) return;
-
-    if (updateData.builtin_tools !== undefined) {
-      updateData.builtin_tools = JSON.stringify(updateData.builtin_tools);
-    }
-    if (updateData.skills !== undefined) {
-      updateData.skills = JSON.stringify(updateData.skills);
-    }
 
     updateData.updated_at = Date.now();
     await db.update(agents).set(updateData)
@@ -208,17 +187,6 @@ export class AgentManager {
 
     await db.update(agents)
       .set({ kb_id: kb_id ?? null, updated_at: Date.now() })
-      .where(eq(agents.id, id))
-      .run();
-  }
-
-  /** 设置/替换 Agent 绑定的 Skill 名称列表 */
-  async replaceSkills(id: string, input: unknown): Promise<void> {
-    const { skills } = replaceSkillsSchema.parse(input);
-    const db = this.db;
-
-    await db.update(agents)
-      .set({ skills: JSON.stringify(skills), updated_at: Date.now() })
       .where(eq(agents.id, id))
       .run();
   }

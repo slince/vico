@@ -182,10 +182,8 @@
       "agentIdLabel": "Target agent",
       "nameLabel": "Name",
       "modelLabel": "Model",
-      "skillsLabel": "Skills",
       "promptLabel": "System prompt",
       "defaultModel": "Default model",
-      "noSkills": "None",
       "running": "Creating agent...",
       "updating": "Updating agent...",
       "rejected": "Agent creation was rejected",
@@ -202,8 +200,7 @@
       "count": "{{count}} total",
       "empty": "No agents yet",
       "default": "Default",
-      "disabled": "Disabled",
-      "skills": "{{count}} skills"
+      "disabled": "Disabled"
     },
     "semanticMemory": {
       "title": "Update Semantic Memory",

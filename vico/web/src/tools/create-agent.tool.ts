@@ -15,7 +15,6 @@ const createAgentSchema = z.object({
   name: z.string().optional(),
   system_prompt: z.string().optional(),
   model_id: z.string().optional(),
-  skills: z.array(z.string()).optional(),
   temperature: z.number().optional(),
   max_steps: z.number().int().optional(),
   avatar_icon: z.string().optional(),
@@ -28,7 +27,6 @@ const createAgentOutputSchema = z.object({
   name: z.string(),
   model_id: z.string(),
   model_name: z.string(),
-  skills: z.array(z.string()),
   temperature: z.number(),
   max_steps: z.number(),
 });

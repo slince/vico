@@ -33,19 +33,6 @@ function CreateAgentResultView({result}: {result: CreateAgentResult}) {
         </div>
       </div>
 
-      {result.skills.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {result.skills.map((skill) => (
-            <span
-              key={skill}
-              className="rounded-md bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground"
-            >
-              {skill}
-            </span>
-          ))}
-        </div>
-      )}
-
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] text-muted-foreground">
           {t(
@@ -101,12 +88,6 @@ export const CreateAgentRenderer: ToolCallMessagePartComponent<CreateAgentArgs, 
     ...(args.model_id
       ? [{label: t('tool.createAgent.modelLabel'), value: args.model_id}]
       : (isUpdate ? [] : [{label: t('tool.createAgent.modelLabel'), value: t('tool.createAgent.defaultModel')}])),
-    ...(args.skills
-      ? [{
-        label: t('tool.createAgent.skillsLabel'),
-        value: args.skills.length ? args.skills.join('、') : t('tool.createAgent.noSkills'),
-      }]
-      : []),
     ...(args.system_prompt
       ? [{
         label: t('tool.createAgent.promptLabel'),

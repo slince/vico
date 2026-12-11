@@ -88,7 +88,6 @@ export async function seedMainAgent(logger: Logger) {
     temperature: 0.7,
     max_steps: 15,
     rag_mode: 'auto',
-    builtin_tools: '{"read":true,"write":true,"edit":true,"ls":true,"grep":true,"stat":true}',
     is_default: 1,
     enabled: 1,
     created_at: nowMs,

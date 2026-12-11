@@ -182,10 +182,8 @@
       "agentIdLabel": "目標 Agent",
       "nameLabel": "名稱",
       "modelLabel": "模型",
-      "skillsLabel": "綁定技能",
       "promptLabel": "系統提示詞",
       "defaultModel": "預設模型",
-      "noSkills": "未綁定",
       "running": "正在建立 Agent...",
       "updating": "正在更新 Agent...",
       "rejected": "建立 Agent 已被拒絕",
@@ -202,8 +200,7 @@
       "count": "共 {{count}} 個",
       "empty": "還沒有建立任何 Agent",
       "default": "預設",
-      "disabled": "已停用",
-      "skills": "{{count}} 項技能"
+      "disabled": "已停用"
     },
     "semanticMemory": {
       "title": "更新語義記憶",

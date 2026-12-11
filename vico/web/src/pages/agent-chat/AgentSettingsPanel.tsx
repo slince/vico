@@ -5,7 +5,6 @@ import {ChevronRight, Puzzle} from 'lucide-react';
 
 import {api} from '@/api/client';
 import {AgentPromptPanel} from './AgentPromptPanel';
-import {AgentSkillsPanel} from './AgentSkillsPanel';
 import {AgentMemoryPanel} from './AgentMemoryPanel';
 import {
   AGENT_AVATAR_COLORS,
@@ -36,7 +35,6 @@ export interface PanelAgent {
   temperature?: number;
   max_steps?: number;
   rag_mode?: string;
-  skills?: string[];
   kb_id?: string | null;
   enabled?: boolean;
   is_default?: number;
@@ -64,8 +62,8 @@ interface AgentSettingsPanelProps {
 /**
  * 侧边栏内的 Agent 编辑区。
  *
- * 与独立配置页字段一致（名称 / 头像 / 提示词 / 模型 / 温度 / 步数 / 检索模式 /
- * 技能 / 知识库），但改成侧边栏形态：分组 + 「标签 — 当前值 ›」行，点行就地展开控件，
+ * 与独立配置页字段一致（名称 / 头像 / 提示词 / 模型 / 温度 / 步数 / 检索模式 / 知识库），
+ * 技能与工具为环境级配置、不在此处编辑，但改成侧边栏形态：分组 + 「标签 — 当前值 ›」行，点行就地展开控件，
  * 贴合窄栏的操作习惯。
  */
 export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
@@ -74,7 +72,6 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
   const [openRow, setOpenRow] = useState<RowKey | null>(null);
   // 提示词与技能都不在行内展开，点行进独立页
   const [showPrompt, setShowPrompt] = useState(false);
-  const [showSkills, setShowSkills] = useState(false);
   const [showMemory, setShowMemory] = useState(false);
 
   const [name, setName] = useState(agent.name);
@@ -118,7 +115,6 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
     onSuccess: () => queryClient.invalidateQueries({queryKey: ['agent', agent.id]}),
   });
 
-  const boundSkills = agent.skills ?? [];
   const chatModels = useMemo(
     () => (models ?? []).filter((m) => m.model_type === 'chat'),
     [models],
@@ -164,17 +160,6 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
         agentId={agent.id}
         agentName={agent.name}
         onBack={() => setShowMemory(false)}
-      />
-    );
-  }
-
-  if (showSkills) {
-    return (
-      <AgentSkillsPanel
-        agentId={agent.id}
-        agentName={agent.name}
-        selected={agent.skills ?? []}
-        onBack={() => setShowSkills(false)}
       />
     );
   }
@@ -403,19 +388,6 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
               {memory?.exists
                 ? t('panel.memoryChars', {n: memory.content.length})
                 : t('panel.memoryEmpty')}
-            </span>
-            <ChevronRight size={14} className="shrink-0 text-muted-foreground/60" />
-          </button>
-
-          {/* 技能 — 点击进入独立选择页（全选 / 反选 / 清空） */}
-          <button
-            type="button"
-            onClick={() => setShowSkills(true)}
-            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] transition-colors hover:bg-black/5 dark:hover:bg-white/5"
-          >
-            <span className="shrink-0">{t('panel.skills')}</span>
-            <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
-              {t('panel.count', {n: boundSkills.length})}
             </span>
             <ChevronRight size={14} className="shrink-0 text-muted-foreground/60" />
           </button>

@@ -1,7 +1,6 @@
-// @vico/server - create_agent 工具测试（审批策略、新建/更新分支、模型/Skill 校验）
+// @vico/server - create_agent 工具测试（审批策略、新建/更新分支、模型校验）
 
 import { describe, expect, it, vi } from 'vitest';
-import type { Skill } from '@vico/skill';
 import type { ToolCallContext } from '@vico/tool';
 import type { AgentManager } from '../../../services/agent/agent-manager.js';
 import type { ModelManager } from '../../../services/model/model-manager.js';
@@ -24,21 +23,6 @@ function makeModel(id: string, isDefault = 0, modelType = 'chat'): ModelConfigRo
   };
 }
 
-/** 构造 Skill */
-function makeSkill(name: string): Skill {
-  return {
-    name,
-    description: `${name} description`,
-    instructions: '',
-    path: `/tmp/${name}`,
-    source: 'local',
-    userInvocable: true,
-    references: [],
-    scripts: [],
-    assets: [],
-  };
-}
-
 /** 构造已存在的 Agent 详情 */
 function makeAgent(overrides: Partial<AgentDetail> = {}): AgentDetail {
   return {
@@ -52,8 +36,6 @@ function makeAgent(overrides: Partial<AgentDetail> = {}): AgentDetail {
     rag_mode: 'auto',
     max_steps: 10,
     enabled: 1,
-    builtin_tools: '{}',
-    skills: [],
     kb_id: null,
     is_default: 0,
     created_at: 0,
@@ -65,11 +47,9 @@ function makeAgent(overrides: Partial<AgentDetail> = {}): AgentDetail {
 /** 组装工具与依赖桩（内存版 Agent 表） */
 function setup(options: {
   models?: ModelConfigRow[];
-  skills?: Skill[];
   agents?: AgentDetail[];
 } = {}) {
   const models = options.models ?? [makeModel('m1', 1), makeModel('m2')];
-  const skills = options.skills ?? [makeSkill('pdf'), makeSkill('sheet')];
   const store = new Map<string, AgentDetail>(
     (options.agents ?? []).map((a) => [a.id, a]),
   );
@@ -80,7 +60,6 @@ function setup(options: {
       name: input.name as string,
       system_prompt: (input.system_prompt as string) ?? '',
       model_id: input.model_id as string,
-      skills: (input.skills as string[]) ?? [],
       temperature: (input.temperature as number | undefined) ?? 0.7,
       max_steps: (input.max_steps as number | undefined) ?? 10,
     });
@@ -99,11 +78,7 @@ function setup(options: {
   const agentManager = { create, getById, update } as unknown as AgentManager;
   const modelManager = { list: vi.fn(async () => models) } as unknown as ModelManager;
 
-  const tool = createCreateAgentTool({
-    agentManager,
-    modelManager,
-    listSkills: async () => skills,
-  });
+  const tool = createCreateAgentTool({ agentManager, modelManager });
 
   // 工具执行不读取 ctx，占位即可
   const ctx = {} as ToolCallContext;
@@ -131,7 +106,6 @@ describe('createCreateAgentTool', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       name: '周报助手',
       model_id: 'm1',
-      skills: [],
     }));
   });
 
@@ -158,17 +132,7 @@ describe('createCreateAgentTool', () => {
     await expect(run({ name: 'x', model_id: 'nope' })).rejects.toThrow(/模型不存在：nope/);
   });
 
-  it('新建：绑定不存在的 Skill 时报错', async () => {
-    const { run, create } = setup();
-    await expect(run({ name: 'x', skills: ['pdf', 'ghost'] })).rejects.toThrow(/Skill 不存在：ghost/);
-    expect(create).not.toHaveBeenCalled();
-  });
 
-  it('新建：Skill 名称去重后写入', async () => {
-    const { run } = setup();
-    const out = await run({ name: 'x', skills: ['pdf', 'pdf', 'sheet'] });
-    expect(out.skills).toEqual(['pdf', 'sheet']);
-  });
 
   it('更新：只写显式给出的字段，其余保持原值', async () => {
     const { run, update } = setup({ agents: [makeAgent()] });
@@ -192,12 +156,6 @@ describe('createCreateAgentTool', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('更新：传 skills 空数组表示解绑全部', async () => {
-    const { run, update } = setup({ agents: [makeAgent({ skills: ['pdf'] })] });
-    const out = await run({ agent_id: 'agent-1', skills: [] });
-    expect(out.skills).toEqual([]);
-    expect(update).toHaveBeenCalledWith('agent-1', { skills: [] });
-  });
 
   it('更新：切换模型后回填新的 model_name', async () => {
     const { run } = setup({ agents: [makeAgent()] });

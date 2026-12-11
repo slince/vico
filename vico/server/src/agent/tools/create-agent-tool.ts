@@ -9,11 +9,11 @@
  * policy 固定为 `always`：Agent 配置属于不可逆写入，无论前端当前选择的审批模式
  * 是什么（含 full-access），服务端 `toolPolicyResolver` 都会强制暂停并要求用户审批。
  *
- * 模型与 Skill 在写入前做存在性校验，避免写出「绑定不存在技能 / 没有模型」的 Agent。
+ * 模型在写入前做存在性校验，避免写出「没有模型」的 Agent。
+ * 技能与工具为环境级配置，不由本工具绑定。
  */
 import { z } from 'zod';
 import { createTool } from '@vico/tool';
-import type { Skill } from '@vico/skill';
 import type { AgentManager } from '../../services/agent/agent-manager.js';
 import type { ModelManager } from '../../services/model/model-manager.js';
 
@@ -21,8 +21,6 @@ import type { ModelManager } from '../../services/model/model-manager.js';
 export interface CreateAgentToolDeps {
   agentManager: AgentManager;
   modelManager: ModelManager;
-  /** 列出已安装的 Skill（用于校验绑定名称） */
-  listSkills: () => Promise<Skill[]>;
 }
 
 /** 工具入参 */
@@ -44,10 +42,6 @@ const inputSchema = z.object({
     .string()
     .optional()
     .describe('模型 ID；新建时不填用默认对话模型，更新时不填保持原模型'),
-  skills: z
-    .array(z.string())
-    .optional()
-    .describe('要绑定的 Skill 名称列表（全量覆盖），必须是已安装的 Skill；更新时传空数组表示解绑全部'),
   temperature: z.number().min(0).max(2).optional().describe('采样温度，默认 0.7'),
   max_steps: z.number().int().positive().optional().describe('单轮最大工具调用步数，默认 10'),
   avatar_icon: z.string().max(32).optional().describe('头像图标 key，默认 bot'),
@@ -62,7 +56,6 @@ const outputSchema = z.object({
   name: z.string(),
   model_id: z.string(),
   model_name: z.string(),
-  skills: z.array(z.string()),
   temperature: z.number(),
   max_steps: z.number(),
 });
@@ -73,14 +66,14 @@ export type CreateAgentToolOutput = z.infer<typeof outputSchema>;
 /**
  * 构建 create_agent 工具（新建 + 更新）。
  *
- * @param deps - Agent/模型/技能访问依赖
+ * @param deps - Agent/模型访问依赖
  * @returns 已配置 approval policy 的 Tool（`always`：每次调用都需审批）
  */
 export function createCreateAgentTool(deps: CreateAgentToolDeps) {
   return createTool<CreateAgentToolInput, CreateAgentToolOutput>({
     name: 'create_agent',
     description:
-      '创建新的 Agent，或更新已有 Agent 的名称/系统提示词/模型/绑定 Skill。'
+      '创建新的 Agent，或更新已有 Agent 的名称/系统提示词/模型。'
       + '新建时不传 agent_id；更新时传 agent_id（先用 list_agents 查询）并只给出要改的字段。'
       + '该操作必须经用户审批，仅在用户明确要求新建或修改 Agent 时调用。',
     policy: 'always',
@@ -92,38 +85,17 @@ export function createCreateAgentTool(deps: CreateAgentToolDeps) {
       const chatModels = (await deps.modelManager.list())
         .filter((m) => (m.model_type ?? 'chat') === 'chat');
 
-      // Skill 名称校验（两种模式共用），undefined 表示「不修改」
-      const skills = args.skills === undefined
-        ? undefined
-        : await resolveSkillNames(deps, args.skills);
-
       if (args.agent_id) {
-        return updateAgent(deps, chatModels, args, skills);
+        return updateAgent(deps, chatModels, args);
       }
 
-      return createAgent(deps, chatModels, args, skills ?? []);
+      return createAgent(deps, chatModels, args);
     },
   });
 }
 
 /** 已配置的对话模型行（只取工具需要的字段） */
 type ChatModel = Awaited<ReturnType<ModelManager['list']>>[number];
-
-/**
- * 校验并去重 Skill 名称。
- *
- * @throws 存在未安装的 Skill 名称时抛错，并列出已安装项
- */
-async function resolveSkillNames(deps: CreateAgentToolDeps, names: string[]): Promise<string[]> {
-  const installed = new Set((await deps.listSkills()).map((s) => s.name));
-  const unknown = names.filter((n) => !installed.has(n));
-  if (unknown.length > 0) {
-    throw new Error(
-      `Skill 不存在：${unknown.join('、')}；已安装：${[...installed].join('、') || '（无）'}`,
-    );
-  }
-  return [...new Set(names)];
-}
 
 /** 按 id 取模型名（模型可能已被删除，取不到时返回空串） */
 function modelNameOf(models: ChatModel[], modelId: string): string {
@@ -135,7 +107,6 @@ async function createAgent(
   deps: CreateAgentToolDeps,
   chatModels: ChatModel[],
   args: CreateAgentToolInput,
-  skills: string[],
 ): Promise<CreateAgentToolOutput> {
   if (!args.name) {
     throw new Error('新建 Agent 需要提供 name');
@@ -158,7 +129,6 @@ async function createAgent(
     name: args.name,
     system_prompt: args.system_prompt ?? '',
     model_id: model.id,
-    skills,
     ...(args.temperature !== undefined ? { temperature: args.temperature } : {}),
     ...(args.max_steps !== undefined ? { max_steps: args.max_steps } : {}),
     ...(args.avatar_icon ? { avatar_icon: args.avatar_icon } : {}),
@@ -171,7 +141,6 @@ async function createAgent(
     name: agent.name,
     model_id: model.id,
     model_name: model.model_name,
-    skills: agent.skills,
     temperature: agent.temperature,
     max_steps: agent.max_steps,
   };
@@ -182,7 +151,6 @@ async function updateAgent(
   deps: CreateAgentToolDeps,
   chatModels: ChatModel[],
   args: CreateAgentToolInput,
-  skills: string[] | undefined,
 ): Promise<CreateAgentToolOutput> {
   const agentId = args.agent_id!;
   const existing = await deps.agentManager.getById(agentId);
@@ -200,14 +168,13 @@ async function updateAgent(
   if (args.name !== undefined) patch.name = args.name;
   if (args.system_prompt !== undefined) patch.system_prompt = args.system_prompt;
   if (args.model_id !== undefined) patch.model_id = args.model_id;
-  if (skills !== undefined) patch.skills = skills;
   if (args.temperature !== undefined) patch.temperature = args.temperature;
   if (args.max_steps !== undefined) patch.max_steps = args.max_steps;
   if (args.avatar_icon !== undefined) patch.avatar_icon = args.avatar_icon;
   if (args.avatar_color !== undefined) patch.avatar_color = args.avatar_color;
 
   if (Object.keys(patch).length === 0) {
-    throw new Error('没有需要更新的字段：请至少提供 name / system_prompt / model_id / skills 之一');
+    throw new Error('没有需要更新的字段：请至少提供 name / system_prompt / model_id / temperature / max_steps 之一');
   }
 
   await deps.agentManager.update(agentId, patch);
@@ -222,7 +189,6 @@ async function updateAgent(
     name: updated.name,
     model_id: updated.model_id,
     model_name: modelNameOf(chatModels, updated.model_id),
-    skills: updated.skills,
     temperature: updated.temperature,
     max_steps: updated.max_steps,
   };

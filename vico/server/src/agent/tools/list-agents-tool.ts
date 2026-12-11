@@ -30,7 +30,6 @@ const outputSchema = z.object({
     model_id: z.string(),
     /** 模型名（模型已被删除时为空串） */
     model_name: z.string(),
-    skills: z.array(z.string()),
     /** 1 启用 / 0 停用 */
     enabled: z.number(),
     /** 1 为默认 Agent */
@@ -51,7 +50,7 @@ export function createListAgentsTool(deps: ListAgentsToolDeps) {
   return createTool<Record<string, never>, ListAgentsToolOutput>({
     name: 'list_agents',
     description:
-      '列出全部 Agent 的 ID、名称、模型、绑定的 Skill 与启用状态。'
+      '列出全部 Agent 的 ID、名称、模型与启用状态。'
       + '在需要修改某个 Agent（调用 create_agent 并传 agent_id）之前，先用本工具查询。',
     policy: 'auto',
     kind: 'readonly',
@@ -70,7 +69,6 @@ export function createListAgentsTool(deps: ListAgentsToolDeps) {
             : a.system_prompt,
           model_id: a.model_id,
           model_name: a.llm?.model ?? '',
-          skills: a.skills,
           enabled: a.enabled,
           is_default: a.is_default,
           updated_at: a.updated_at,
