@@ -68,6 +68,7 @@ export const servicesProvider: ServerServiceProvider = {
         get('agentManager'),
         getConfig('memory'),
         getConfig('model'),
+        c,
       ));
 
     c.register('threadManager', ({ get }) =>
@@ -91,7 +92,7 @@ export const servicesProvider: ServerServiceProvider = {
     // 打 agent.tool 标签：由 boot 的 tool-provider 收集进容器 tools 的 extraTools
     c.register('weatherTool', () => weatherTool, { tags: [AGENT_TOOL_TAG] });
 
-    // Agent 个人主页提示词：打 agent.context-processor 标签，由 lib/utils 的 createIfAbsent
+    // Agent 个人主页提示词：打 agent.context-processor 标签，由 AgentFactory.createIfAbsent
     // 按标签取出注入每个 Agent（主页路径按 ctx.agent.id 在调用时解析，单实例复用）
     c.register('agentHomeProcessor', () => new AgentHomeProcessor(), { tags: ['agent.context-processor'] });
 

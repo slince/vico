@@ -4,7 +4,7 @@
  * 职责只有「告知」：从 `~/vico/agents/{agent-id}/skills` 加载个人技能，在系统提示词追加
  * `agent-skills` section，说明这些技能的归属与写权限，让模型知道该去调 skill_read。
  *
- * 技能的实际读取不在这里做：`skill_list` / `skill_read` 的 registry 在 createIfAbsent 里
+ * 技能的实际读取不在这里做：`skill_list` / `skill_read` 的 registry 在 AgentFactory.createIfAbsent 里
  * 挂了动态来源（见 lib/utils.ts），每次调用前会自行刷新，因此不存在「工具实例过期」的问题，
  * 处理器也不需要重建工具或改动工具快照。
  */
