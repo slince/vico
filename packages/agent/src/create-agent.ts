@@ -4,7 +4,7 @@ import {LoopAgent} from './loop-agent.js';
 import {createDefaultProcessors} from './utils.js';
 import {isLanguageModel, type LanguageModel, type ModelConfig, type ModelRef, type ReasoningEffort} from '@vico/model';
 import type {TurnEvent} from './types.js';
-import type {ApprovalResolver, Tool, ToolLoader} from '@vico/tool';
+import type {ApprovalResolver, Tool} from '@vico/tool';
 import {ToolRegistry} from '@vico/tool';
 import type {Skill} from '@vico/skill';
 import {SkillRegistry} from '@vico/skill';
@@ -37,11 +37,9 @@ export interface AgentConfig {
   reasoning?: ReasoningEffort;
   /**
    * Agent 使用的工具集：可直接传数组（已组装，含内置/文件系统/coding/语义记忆/skill 工具），
-   * 也可传已构造好的 {@link ToolRegistry}（自带 loader）。数组形态可用 `toolLoaders` 追加自定义来源。
+   * 也可传已构造好的 {@link ToolRegistry}。需要 loader 的动态来源，调用方自行构造注册表传入。
    */
   tools?: Tool[] | ToolRegistry;
-  /** 工具加载器（自定义来源）；仅在 `tools` 传数组时生效，`dynamic: true` 的每个 turn 起始重新解析 */
-  toolLoaders?: ToolLoader | ToolLoader[];
   /**
    * Agent 绑定的技能：可直接传数组（已加载），也可传 {@link SkillRegistry}（自带 loader）。
    */
@@ -70,7 +68,7 @@ export async function createAgent(config: AgentConfig): Promise<Agent> {
     conversation: new ConversationHistoryMemory(thread)
   });
 
-  // 归一化：数组则包一层注册表（工具可附带 loader），已是注册表则沿用其 loader 状态
+  // 归一化：数组则包一层注册表，已是注册表则沿用其 loader 状态
   const skills =
     config.skills instanceof SkillRegistry
       ? config.skills
@@ -78,7 +76,7 @@ export async function createAgent(config: AgentConfig): Promise<Agent> {
   const tools =
     config.tools instanceof ToolRegistry
       ? config.tools
-      : new ToolRegistry(config.tools ?? [], config.toolLoaders ?? []);
+      : new ToolRegistry(config.tools ?? []);
 
   // 上下文处理器：默认管道 + 调用方追加的处理器（洋葱层顺序由各自 priority 决定）
   const processors = [

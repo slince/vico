@@ -21,7 +21,7 @@ import { AGENT_TOOL_TAG, TOOL_LOADER_TAG, type VicoServiceProvider } from '../to
  * 追加，避免容器级单例工具把全局 Skill 暴露给只绑定了子集的 Agent。
  *
  * 容器级 `tools` 是单例，`tool.loader` 只在首次解析时执行一次；需要按 turn 刷新的
- * 动态来源请改用 `AgentConfig.toolLoaders`（`dynamic: true`）。
+ * 动态来源，请自行构造 `ToolRegistry`（loader 标 `dynamic: true`）后经 `AgentConfig.tools` 传入。
  *
  * 工厂为异步（fs/shell 可能异步构建），需通过 `resolve('tools')` 解析。
  * 标签服务在解析时才收集，因此使用方可在 `setup` 阶段补注册。

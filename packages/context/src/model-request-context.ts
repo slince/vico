@@ -2,7 +2,6 @@
 import type {AgentMessage, ModelMessage} from '@vico/model';
 import {getMessageText, pickPrimaryUserMessage} from '@vico/model';
 import type {Tool} from '@vico/tool';
-import type {ToolLoader} from '@vico/tool';
 import {ToolRegistry} from '@vico/tool';
 import type {Thread, TurnSession, TurnStep} from '@vico/thread';
 import {PromptSectionBuilder} from './prompt-section-builder.js';
@@ -41,17 +40,14 @@ export class ModelRequestContext {
     userMessages,
     messages,
     tools,
-    toolLoaders,
     session,
     step,
   }: {
     agent: AgentRef;
     userMessages?: AgentMessage[];
     messages?: AgentMessage[];
-    /** 本轮工具集：既有注册表（引擎按 turn fork 出的视图）或静态工具数组 */
+    /** 本轮工具集：既有注册表（引擎按 turn fork 出的视图）或静态工具数组；需要 loader 时调用方自行构造注册表 */
     tools?: Tool[] | ToolRegistry;
-    /** 工具加载器（自定义来源）；仅 `tools` 传数组时生效，引擎在洋葱执行前调用 `tools.resolve()` 解析 */
-    toolLoaders?: ToolLoader | ToolLoader[];
     session: TurnSession;
     step?: TurnStep;
   }) {
@@ -65,7 +61,7 @@ export class ModelRequestContext {
     this.tools =
       tools instanceof ToolRegistry
         ? tools
-        : new ToolRegistry(tools ?? [], toolLoaders ?? []);
+        : new ToolRegistry(tools ?? []);
     this.session = session;
     this.step = step;
   }

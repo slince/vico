@@ -101,7 +101,8 @@ export const AGENT_TOOL_TAG = 'agent.tool';
  * 追加到内置/fs/shell/浏览器/记忆工具之后。
  *
  * 注意：容器级 `tools` 是单例，loader 只在 `tools` 首次解析时执行一次。
- * 需要「每个 turn 刷新」的动态来源，改用 `AgentConfig.toolLoaders`（`dynamic: true`）。
+ * 需要「每个 turn 刷新」的动态来源，请自行构造 `ToolRegistry`（loader 标 `dynamic: true`）
+ * 后经 `AgentConfig.tools` 传入。
  *
  * @example
  * ```ts
