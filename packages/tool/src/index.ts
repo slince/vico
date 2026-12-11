@@ -1,7 +1,7 @@
 // @vico/tool - 工具框架与内置工具
 
 export { createTool, type ToolOptions } from './create-tool.js';
-export { defineToolLoader, loadTools, type ToolLoader } from './tool-loader.js';
+export { defineToolLoader, type ToolLoader } from './tool-loader.js';
 export { ToolRegistry } from './tool-registry.js';
 export {
   ToolExecutor,

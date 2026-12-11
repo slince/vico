@@ -189,3 +189,23 @@ describe('ToolRegistry fork（按 turn 派生视图）', () => {
     expect(turn.has('late')).toBe(false);
   });
 });
+
+describe('ToolRegistry clone（Agent 级独立副本）', () => {
+  it('追加的工具只作用于副本，不回写父注册表，且共享 loader 状态', async () => {
+    let names = ['remote_1'];
+    const loader = Object.assign(async () => names.map((n) => makeTool(n)), { dynamic: true }) as ToolLoader;
+    const base = new ToolRegistry([makeTool('container')], [loader]);
+    await base.resolve();
+
+    const agent = base.clone();
+    agent.registerAll([makeTool('skill_list')]);
+
+    expect(agent.list().map((t) => t.name)).toEqual(['container', 'remote_1', 'skill_list']);
+    expect(base.has('skill_list')).toBe(false);
+
+    names = ['remote_2'];
+    await agent.resolve();
+    expect(agent.has('remote_2')).toBe(true);
+    expect(agent.has('remote_1')).toBe(false); // 动态 loader 整体替换快照
+  });
+});

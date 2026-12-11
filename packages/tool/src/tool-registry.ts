@@ -72,6 +72,23 @@ export class ToolRegistry {
   }
 
   /**
+   * 复制一个独立注册表（基础集与视图各存一份，loader 状态共享）。
+   *
+   * 与 {@link fork} 的区别：fork 用于「同一 Agent 的单轮视图」，基础集仍指回父注册表；
+   * clone 用于「以现有集合为起点、追加属于自己作用域的工具而不回写父注册表」，
+   * 例如每个 Agent 在容器级工具集之上追加各自的 skill 工具。
+   *
+   * @returns 新的注册表（loader 仍按各自 dynamic 策略刷新）
+   */
+  clone(): ToolRegistry {
+    const copy = new ToolRegistry();
+    copy.base = new Map(this.base);
+    copy.entries = this.entries;
+    copy.view = new Map(this.view);
+    return copy;
+  }
+
+  /**
    * 直接注册工具实例（数组/内联 Tool），写入基础集。
    *
    * @param tools - 待注册的工具列表

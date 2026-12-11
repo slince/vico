@@ -32,25 +32,3 @@ export function defineToolLoader(
 ): ToolLoader {
   return Object.assign(load, {dynamic: options.dynamic ?? false});
 }
-
-/**
- * 并发执行多个加载器并拍平结果，单个 loader 失败不影响其余来源（失败视作空集）。
- *
- * @param loaders - 加载器（单个或数组）
- * @returns 全部加载器产出的 Tool 列表（按声明顺序拼接）
- */
-export async function loadTools(loaders: ToolLoader | ToolLoader[] = []): Promise<Tool[]> {
-  const list = Array.isArray(loaders) ? loaders : [loaders];
-  if (list.length === 0) return [];
-
-  const results = await Promise.all(
-    list.map(async (loader) => {
-      try {
-        return await loader();
-      } catch {
-        return [];
-      }
-    }),
-  );
-  return results.flat();
-}

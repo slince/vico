@@ -46,17 +46,17 @@ export async function createIfAbsent(agentId: string, factory: () => Promise<Age
           defineSkillLoader(() => loadAgentSkills(agentId, { fs }), { dynamic: true }),
         ]);
 
-  // 工具注册表：容器 `tools`（内置 + fs + shell + 浏览器 + 记忆 + 打 agent.tool 标签的应用层工具）
-  // + 按该 Agent 绑定 skills 构造的 skill 工具（skill 为 Agent 级子集，不能复用容器级工具）。
-  const tools =
-    config.tools instanceof ToolRegistry
-      ? config.tools
-      : new ToolRegistry(
-          config.tools ?? [
-            ...(await c.resolve('tools')),
-            ...createSkillTools(skills, [], fs),
-          ],
-        );
+  // 工具注册表：以容器 `tools` 为起点克隆一份（共享 loader 状态，不把 Agent 级工具写回容器），
+  // 再追加按该 Agent 绑定 skills 构造的 skill 工具（skill 为 Agent 级子集，不能复用容器级工具）。
+  let tools: ToolRegistry;
+  if (config.tools instanceof ToolRegistry) {
+    tools = config.tools;
+  } else if (config.tools) {
+    tools = new ToolRegistry(config.tools);
+  } else {
+    tools = (await c.resolve('tools')).clone();
+    tools.registerAll(createSkillTools(skills, [], fs));
+  }
   
   // 上下文处理器：调用方 config 追加 + 容器按 agent.context-processor 标签注入的扩展（如 fs-tool-selection）
   const processors = [

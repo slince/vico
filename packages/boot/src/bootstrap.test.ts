@@ -18,7 +18,8 @@ import type { Skill, SkillLoader } from '@vico/skill';
 import type { Tool } from '@vico/tool';
 import { z } from 'zod';
 import { createVicoContainer, vicoProviders } from './bootstrap.js';
-import { AGENT_TOOL_TAG, SKILL_LOADER_TAG, type VicoServiceProvider, type VicoTokens } from './tokens.js';
+import { defineToolLoader } from '@vico/tool';
+import { AGENT_TOOL_TAG, SKILL_LOADER_TAG, TOOL_LOADER_TAG, type VicoServiceProvider, type VicoTokens } from './tokens.js';
 
 /** 构造最小可用 Skill */
 function makeSkill(name: string): Skill {
@@ -209,7 +210,7 @@ describe('providers 真实装配', () => {
     });
 
     await c.boot();
-    const names = (await c.resolve('tools')).map((t) => t.name);
+    const names = (await c.resolve('tools')).list().map((t) => t.name);
     expect(names).toContain('todo_write');    // 内置 basicTools
     expect(names).toContain('weather');       // 标签工具（注册顺序）
     expect(names).toContain('async_extra');   // 标签工具（异步工厂）
@@ -220,11 +221,38 @@ describe('providers 真实装配', () => {
     const c = await createVicoContainer();
     await c.boot();
 
-    const names = (await c.resolve('tools')).map((t) => t.name);
+    const names = (await c.resolve('tools')).list().map((t) => t.name);
     expect(names).toContain('todo_write');
     // skill 工具按 Agent 绑定的 skills 在装配层追加，容器级工具集不包含
     expect(names).not.toContain('skill_list');
     expect(names).not.toContain('skill_read');
+  });
+
+  it('tool.loader 标签的动态加载器由注册表按 turn 刷新，而不是启动时定型', async () => {
+    interface LoaderTokens extends VicoTokens {
+      remoteTools: unknown;
+    }
+
+    let names = ['remote_a'];
+    const c = await createVicoContainer<LoaderTokens>({
+      setup: (container) => {
+        container.register(
+          'remoteTools',
+          () => defineToolLoader(async () => names.map((n) => makeTool(n)), { dynamic: true }),
+          { tags: [TOOL_LOADER_TAG] },
+        );
+      },
+    });
+    await c.boot();
+
+    const tools = await c.resolve('tools');
+    await tools.resolve();
+    expect(tools.has('remote_a')).toBe(true);
+
+    names = ['remote_b'];
+    await tools.resolve();
+    expect(tools.has('remote_b')).toBe(true);
+    expect(tools.has('remote_a')).toBe(false);
   });
 
   it('embedder 配置为 none 时禁用 episodic', async () => {

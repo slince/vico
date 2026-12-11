@@ -9,7 +9,7 @@ import type { MemoryStore } from '@vico/memory';
 import type { Embedder, VectorStore } from '@vico/rag';
 import type { Filesystem } from '@vico/fs';
 import type { Skill } from '@vico/skill';
-import type { Tool } from '@vico/tool';
+import type { Tool, ToolRegistry } from '@vico/tool';
 import type { ThreadStore } from '@vico/thread';
 import type { Logger } from 'pino';
 import type { VicoConfigKeys } from './config/keys.js';
@@ -47,8 +47,8 @@ export interface VicoTokens {
   fsToolSelectionProcessor: ContextProcessor;
   /** shell 命令执行工具（bash.backend 决定 local 自动选择 / ssh 远端执行） */
   shellTool: Tool;
-  /** 通用工具列表（内置 + fs + shell + 浏览器 + 记忆 + 打 `agent.tool` 标签的应用层工具；不含 Agent 级 skill 工具） */
-  tools: Tool[];
+  /** 通用工具注册表（内置 + fs + shell + 浏览器 + 记忆 + 打 `agent.tool` 标签的应用层工具 + `tool.loader` 加载器；不含 Agent 级 skill 工具） */
+  tools: ToolRegistry;
   /** Agent 运行时（LRU 缓存） */
   agentRuntime: AgentRuntime;
   /** 持久化后端数据库连接（libsql/mysql 的 drizzle db），由使用方注入；memory 后端无需。token 名可由 storage.db_service 覆盖 */
@@ -97,12 +97,10 @@ export const AGENT_TOOL_TAG = 'agent.tool';
  *
  * 与 `SKILL_LOADER_TAG` 对称：使用方在容器里注册 `ToolLoader`（`() => Promise<Tool[]>`，
  * 可用 `defineToolLoader` 标注 `dynamic`）时打上该标签，`tools` 服务在解析时用
- * `resolveByTag(TOOL_LOADER_TAG)` 收集并按注册顺序执行，结果与 `AGENT_TOOL_TAG` 的工具一起
- * 追加到内置/fs/shell/浏览器/记忆工具之后。
+ * `resolveByTag(TOOL_LOADER_TAG)` 收集，交给 {@link ToolRegistry} 管理。
  *
- * 注意：容器级 `tools` 是单例，loader 只在 `tools` 首次解析时执行一次。
- * 需要「每个 turn 刷新」的动态来源，请自行构造 `ToolRegistry`（loader 标 `dynamic: true`）
- * 后经 `AgentConfig.tools` 传入。
+ * 刷新策略由注册表决定：引擎在每个 turn 起始 `resolve()`，`dynamic: true` 每次重新执行，
+ * `false` / 省略只跑首次。loader 不在容器装配时提前执行，因此动态来源不会冻结在启动那一刻。
  *
  * @example
  * ```ts
