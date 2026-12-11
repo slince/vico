@@ -8,7 +8,6 @@ import { memorySchema, modelSchema } from '@vico/boot';
 import type { z } from 'zod';
 import type { Agent, AgentConfig } from '@vico/agent';
 import type { CompactionSettings } from '@vico/compaction';
-import type { Skill } from '@vico/skill';
 import { createIfAbsent } from './utils.js';
 import type { AgentManager } from '../services/agent/agent-manager.js';
 import type { AgentRuntimeConfig } from '../services/agent/types.js';
@@ -37,14 +36,16 @@ function toCompactionSettings(raw: MemoryConfig['compaction']): Partial<Compacti
 /**
  * Agent 实例工厂。
  *
- * 通过构造注入获取依赖：agentManager（运行时配置查询）、listSkills（skill 加载）、
- * memoryConfig / modelConfig（config.yaml 配置切片）。`create` 每次调用按 agentId
- * 查询运行时配置、构建 AgentConfig 并复用全局 LRU 缓存。
+ * 通过构造注入获取依赖：agentManager（运行时配置查询）、memoryConfig / modelConfig
+ * （config.yaml 配置切片）。`create` 每次调用按 agentId 查询运行时配置、构建 AgentConfig
+ * 并复用全局 LRU 缓存。
+ *
+ * 技能与工具不再按 Agent 绑定装配：`AgentConfig` 不传 `skills` / `tools`，
+ * 由 `createIfAbsent` 统一取容器装配的环境级技能集与工具集。
  */
 export class AgentFactory {
   constructor(
     private readonly agentManager: AgentManager,
-    private readonly listSkills: () => Promise<Skill[]>,
     private readonly memoryConfig: MemoryConfig,
     private readonly modelConfig: ModelConfig,
   ) {}
@@ -64,11 +65,6 @@ export class AgentFactory {
   private async buildAgentConfig(runtimeConfig: AgentRuntimeConfig): Promise<AgentConfig> {
     const { agent: a, model, workspace } = runtimeConfig;
 
-    // 解析 Agent 绑定的 skills：名字列表 → 全局 Skill 对象（仅启用已绑定的）
-    const allSkills = await this.listSkills();
-    const boundNames = new Set(a.skills ?? []);
-    const skills = allSkills.filter((s) => boundNames.has(s.name));
-
     return {
       id: a.id,
       name: a.name,
@@ -87,7 +83,6 @@ export class AgentFactory {
       maxSteps: a.max_steps ?? 10,
       compaction: toCompactionSettings(this.memoryConfig.compaction),
       workspace,
-      skills,
     };
   }
 }

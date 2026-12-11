@@ -6,7 +6,6 @@ import type {ModelManager} from '../model/model-manager.js';
 import {
   type AgentDetail,
   type AgentRuntimeConfig,
-  type BuiltinToolsConfig,
   type CreateAgentInput,
   createAgentSchema,
   replaceKnowledgeSchema,
@@ -115,17 +114,12 @@ export class AgentManager {
 
     const instructions = agent.system_prompt || 'You are a helpful assistant.';
 
-    let builtin_tools: BuiltinToolsConfig = {};
-    try {
-      builtin_tools = JSON.parse(agent.builtin_tools || '{}');
-    } catch { /* use empty default */ }
-
+    // 技能与工具一律取环境级配置，这里只带出 Agent 自身的运行参数
     return {
       model,
       instructions,
-      agent: { ...agent, skills: parseSkills(agent.skills) } as AgentDetail,
+      agent,
       workspace: this.workspacePath,
-      builtin_tools,
     };
   }
 

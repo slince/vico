@@ -66,8 +66,6 @@ export const servicesProvider: ServerServiceProvider = {
     c.register('agentFactory', ({ get, getConfig }) =>
       new AgentFactory(
         get('agentManager'),
-        // skill 列表是异步工厂，FactoryContext 只暴露同步 get，这里经容器 resolve 后取列表
-        async () => (await c.resolve('skills')).listAll(),
         getConfig('memory'),
         getConfig('model'),
       ));

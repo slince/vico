@@ -3,12 +3,6 @@ import type { ModelConfigRow } from '../model/types.js';
 
 // ── DB 行类型 ──
 
-/** 单个内置工具的配置：简单工具为 boolean，exec 支持 need_approval */
-export type BuiltinToolEntry = boolean | { enabled: boolean; need_approval?: boolean };
-
-/** Agent 内置工具配置 */
-export type BuiltinToolsConfig = Record<string, BuiltinToolEntry>;
-
 /** agents 表行类型，与 Drizzle schema 对齐 */
 export interface AgentRow {
   id: string;
@@ -23,8 +17,8 @@ export interface AgentRow {
   rag_mode: string;
   max_steps: number;
   enabled: number;
-  builtin_tools: string;  // JSON string of BuiltinToolsConfig
-  skills: string;  // JSON string of string[]（绑定的 Skill 名称列表）
+  builtin_tools: string;  // JSON string（历史遗留列：运行时不消费，Agent 统一使用环境级工具集）
+  skills: string;  // JSON string of string[]（历史遗留列：运行时不消费，Agent 统一使用环境级技能集）
   kb_id: string | null;
   is_default: number;
   created_at: number;
@@ -51,18 +45,18 @@ export interface AgentDetail extends Omit<AgentRow, 'skills'> {
  * 一次性解析 Agent 运行所需的所有参数（模型、指令、选项），
  * 供 agentProxy 通过 requestContext 直接同步读取，避免在执行路径中
  * 反复查询 DB。
+ *
+ * 不含技能绑定与内置工具开关：Agent 一律读取环境级（容器装配的）技能集与工具集。
  */
 export interface AgentRuntimeConfig {
-  /** Agent 详情 */
-  agent: AgentDetail;
+  /** Agent 详情（去掉 skills 绑定，运行期不参与装配） */
+  agent: Omit<AgentDetail, 'skills'>;
   /** 模型配置 */
   model: ModelConfigRow;
   /** 编译后的基础系统指令（system_prompt + Skill 提示词），不含任务级动态内容 */
   instructions: string;
   /** 工作空间路径（来自全局配置） */
   workspace?: string;
-  /** 解析后的内置工具配置（来自 DB builtin_tools 字段） */
-  builtin_tools?: BuiltinToolsConfig;
 }
 
 // ── Zod 输入校验 schema ──
