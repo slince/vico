@@ -30,7 +30,7 @@ export class SkillRegistry {
   /** 基础集（静态技能） */
   private skills: Map<string, Skill> = new Map();
   /** 加载器及其解析状态 */
-  private readonly entries: LoaderEntry[];
+  private entries: LoaderEntry[];
 
   /**
    * @param skills - 静态 Skill 列表
@@ -40,6 +40,29 @@ export class SkillRegistry {
     this.registerAll(skills);
     const list = Array.isArray(loaders) ? loaders : [loaders];
     this.entries = list.map((loader) => ({loader, snapshot: [], loaded: false}));
+  }
+
+  /**
+   * 复制一个独立注册表（基础集各存一份，loader 状态共享）并追加 `extraLoaders`。
+   *
+   * 用于「以现有集合为起点、追加属于自己作用域的加载器」，例如每个 Agent 在容器级技能之上
+   * 挂自己的个人技能目录：追加的 loader 只在该副本里生效，已加载过的 loader（含共享快照）不重跑。
+   *
+   * @param extraLoaders - 追加的加载器（单个或数组），排在已有 loader 之后（同名优先覆盖）
+   * @returns 新的注册表
+   */
+  clone(extraLoaders: SkillLoader | SkillLoader[] = []): SkillRegistry {
+    const copy = new SkillRegistry([]);
+    copy.skills = new Map(this.skills);
+    copy.entries = [
+      ...this.entries,
+      ...(Array.isArray(extraLoaders) ? extraLoaders : [extraLoaders]).map((loader) => ({
+        loader,
+        snapshot: [],
+        loaded: false,
+      })),
+    ];
+    return copy;
   }
 
   /**

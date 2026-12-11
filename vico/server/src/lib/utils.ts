@@ -14,9 +14,9 @@ import {loadAgentSkills} from '../agent/agent-skill-loader.js';
 import type {ThreadStore} from '@vico/thread';
 import {getContainer} from '../container.js';
 
-/** 列出当前可用的全部 Skill（来自 boot 容器的 skills 异步工厂） */
+/** 列出当前可用的全部 Skill（来自 boot 容器的 skills 注册表，动态 loader 在此刷新） */
 export async function listSkills(): Promise<Skill[]> {
-  return getContainer().resolve('skills');
+  return (await getContainer().resolve('skills')).listAll();
 }
 
 /**
@@ -36,15 +36,16 @@ export async function createIfAbsent(agentId: string, factory: () => Promise<Age
   const config = await factory();
   const fs = c.get('filesystem')
 
-  // 技能注册表：磁盘上的个人技能目录作为 dynamic loader 挂在这里，于是
-  // 「系统提示词的技能目录」「skill_list / skill_read 工具」「Agent.skills」共用同一份视图，
-  // `~/vico/agents/{id}/skills` 下新增或删除的技能在运行期立即可见。
+  // 技能注册表：以容器 `skills` 为起点派生（共享 loader 状态），再把磁盘上的个人技能目录
+  // 作为 dynamic loader 追加到副本上，于是「系统提示词的技能目录」「skill_list / skill_read 工具」
+  // 「Agent.skills」共用同一份视图，`~/vico/agents/{id}/skills` 下新增或删除的技能在运行期立即可见。
+  const personalSkills = defineSkillLoader(() => loadAgentSkills(agentId, { fs }), { dynamic: true });
   const skills =
     config.skills instanceof SkillRegistry
-      ? config.skills
-      : new SkillRegistry(config.skills ?? (await c.resolve('skills')), [
-          defineSkillLoader(() => loadAgentSkills(agentId, { fs }), { dynamic: true }),
-        ]);
+      ? config.skills.clone([personalSkills])
+      : config.skills
+        ? new SkillRegistry(config.skills, [personalSkills])
+        : (await c.resolve('skills')).clone([personalSkills]);
 
   // 工具注册表：以容器 `tools` 为起点克隆一份（共享 loader 状态，不把 Agent 级工具写回容器），
   // 再追加按该 Agent 绑定 skills 构造的 skill 工具（skill 为 Agent 级子集，不能复用容器级工具）。

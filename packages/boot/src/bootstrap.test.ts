@@ -14,7 +14,7 @@ import { LibSQLVectorStore } from '@vico/rag-libsql';
 import { InMemoryThreadStore } from '@vico/thread';
 import { LibSqlThreadStore } from '@vico/thread-libsql';
 import { localFilesystem } from '@vico/fs';
-import type { Skill, SkillLoader } from '@vico/skill';
+import { defineSkillLoader, type Skill, type SkillLoader } from '@vico/skill';
 import type { Tool } from '@vico/tool';
 import { z } from 'zod';
 import { createVicoContainer, vicoProviders } from './bootstrap.js';
@@ -137,10 +137,10 @@ describe('providers 真实装配', () => {
     expect(c.get('shellTool')).toBeTruthy();
   });
 
-  it('skills 异步扫描（默认空路径 → 空列表）', async () => {
+  it('skills 异步扫描（默认空路径 → 空注册表）', async () => {
     const c = await createVicoContainer();
     await c.boot();
-    const skills = await c.resolve('skills');
+    const skills = await (await c.resolve('skills')).listAll();
     expect(skills).toEqual([]);
   });
 
@@ -167,11 +167,11 @@ describe('providers 真实装配', () => {
     });
 
     await c.boot();
-    const skills = await c.resolve('skills');
+    const skills = await (await c.resolve('skills')).listAll();
     expect(skills.map((s) => s.name)).toEqual(['remote', 'db']);
   });
 
-  it('loader 抛错时 skills 解析失败（不吞异常）', async () => {
+  it('loader 抛错时 skills 视作空集（与 ToolRegistry 的动态来源容错一致）', async () => {
     interface TestTokens extends VicoTokens {
       badSkillLoader: SkillLoader;
     }
@@ -189,7 +189,33 @@ describe('providers 真实装配', () => {
     });
 
     await c.boot();
-    await expect(c.resolve('skills')).rejects.toThrow(/remote skills unavailable/);
+    // 注册表对加载失败保留旧快照（首次视作空），不阻塞容器启动
+    const skills = await (await c.resolve('skills')).listAll();
+    expect(skills).toEqual([]);
+  });
+
+  it('skill.loader 标签的动态加载器按读取刷新，而不是启动时定型', async () => {
+    interface TestTokens extends VicoTokens {
+      remoteSkillLoader: SkillLoader;
+    }
+
+    let remote: Skill[] = [makeSkill('remote_a')];
+    const c = await createVicoContainer<TestTokens>({
+      setup: (container) => {
+        container.register(
+          'remoteSkillLoader',
+          () => defineSkillLoader(async () => remote, { dynamic: true }),
+          { tags: [SKILL_LOADER_TAG] },
+        );
+      },
+    });
+    await c.boot();
+
+    const registry = await c.resolve('skills');
+    expect((await registry.listAll()).map((s) => s.name)).toEqual(['remote_a']);
+
+    remote = [makeSkill('remote_b')];
+    expect((await registry.listAll()).map((s) => s.name)).toEqual(['remote_b']);
   });
 
   it('tools 装配内置工具，并收集 agent.tool 标签的额外工具', async () => {

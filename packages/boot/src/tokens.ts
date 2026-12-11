@@ -8,7 +8,7 @@ import type { EventRecorder } from '@vico/events';
 import type { MemoryStore } from '@vico/memory';
 import type { Embedder, VectorStore } from '@vico/rag';
 import type { Filesystem } from '@vico/fs';
-import type { Skill } from '@vico/skill';
+import type { SkillRegistry } from '@vico/skill';
 import type { Tool, ToolRegistry } from '@vico/tool';
 import type { ThreadStore } from '@vico/thread';
 import type { Logger } from 'pino';
@@ -37,8 +37,8 @@ export interface VicoTokens {
   vectorStore: VectorStore;
   /** 三层记忆存储 */
   memory: MemoryStore;
-  /** 扫描加载后的 Skill 列表（`scan_paths` 扫描 + 打 `skill.loader` 标签的自定义 loader 合并） */
-  skills: Skill[];
+  /** 技能注册表（`scan_paths` 扫描的静态技能 + 打 `skill.loader` 标签的自定义 loader；需列表时用 `listAll()`） */
+  skills: SkillRegistry;
   /** 默认工作空间路径（fs.base_path 展开 `~` 并解析为绝对路径） */
   workspace: string;
   /** 文件系统实现（fs 工具组注入用，默认本地文件系统） */
@@ -64,8 +64,8 @@ export type VicoContainer = Container<VicoTokens, VicoConfigKeys>;
  * 自定义 Skill 加载器的服务标签。
  *
  * 使用方在容器里注册 `SkillLoader` 时打上该标签（`tags: [SKILL_LOADER_TAG]`），
- * `skills` 服务在解析时用 `resolveByTag(SKILL_LOADER_TAG)` 收集并按注册顺序
- * 传入 `buildSkills` 的 `loaders`，与 `skills.scan_paths` 扫描结果合并。
+ * `skills` 服务在解析时用 `resolveByTag(SKILL_LOADER_TAG)` 收集，交给 {@link SkillRegistry}
+ * 与 `skills.scan_paths` 扫描结果合并。`dynamic: true` 的加载器每次读取技能时刷新，否则首次缓存。
  *
  * @example
  * ```ts

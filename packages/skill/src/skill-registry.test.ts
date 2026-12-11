@@ -158,3 +158,26 @@ describe('skill 工具的动态技能读取', () => {
     expect(content.content).toContain('# dynamic-b');
   });
 });
+
+describe('SkillRegistry clone（Agent 级派生）', () => {
+  it('追加的 loader 只作用于副本，基础集与已有 loader 状态共享', async () => {
+    const baseLoader = vi.fn(async () => [makeSkill('container-dynamic', '/tmp/c')]);
+    const base = new SkillRegistry([makeSkill('shared', '/tmp/s')], [
+      defineSkillLoader(baseLoader, { dynamic: true }),
+    ]);
+
+    const extra = defineSkillLoader(async () => [makeSkill('personal', '/tmp/p')], { dynamic: true });
+    const agent = base.clone([extra]);
+
+    expect((await agent.listAll()).map((s) => s.name).sort()).toEqual([
+      'container-dynamic',
+      'personal',
+      'shared',
+    ]);
+    expect((await base.listAll()).map((s) => s.name).sort()).toEqual([
+      'container-dynamic',
+      'shared',
+    ]);
+    expect(baseLoader).toHaveBeenCalledTimes(2); // 父、子各一次，快照各自持有
+  });
+});
