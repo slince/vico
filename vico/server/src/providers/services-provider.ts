@@ -17,6 +17,7 @@ import { DocumentManager } from '../services/knowledge/document-manager.js';
 import { RAGManager } from '../lib/rag-manager.js';
 import { TerminalSessionManager } from '@vico/terminal';
 import { AGENT_TOOL_TAG } from '@vico/boot';
+import type { ContextProcessor } from '@vico/context';
 import { AgentHomeProcessor } from '../agent/agent-home-processor.js';
 import { AgentSkillProcessor } from '../agent/agent-skill-processor.js';
 import { loadAgentSkills } from '../agent/agent-skill-loader.js';
@@ -66,9 +67,20 @@ export const servicesProvider: ServerServiceProvider = {
     c.register('agentFactory', ({ get, getConfig }) =>
       new AgentFactory(
         get('agentManager'),
+        {
+          runtime: get('agentRuntime'),
+          filesystem: get('filesystem'),
+          memory: get('memory'),
+          thread: get('thread'),
+          checkpointStore: get('checkpointStore'),
+          events: get('events'),
+          contextProcessors: () => c.getByTag<ContextProcessor>('agent.context-processor'),
+        },
+        // 环境级技能 / 工具注册表按需异步解析（内部会触发 loader 首次加载）
+        () => c.resolve('skills'),
+        () => c.resolve('tools'),
         getConfig('memory'),
         getConfig('model'),
-        c,
       ));
 
     c.register('threadManager', ({ get }) =>

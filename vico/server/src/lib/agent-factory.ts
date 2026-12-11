@@ -1,21 +1,32 @@
 /**
  * AgentFactory — 组合 DB 配置查询、Agent 装配与 Vico Runtime 注册。
  *
- * 由容器以依赖注入方式装配（见 services-provider.ts）：agentManager、memory/model
- * 配置切片与容器本身均通过构造注入，不在构建路径上读取全局单例。
+ * 依赖全部构造注入（见 services-provider.ts）：不持有容器，只接收自己直接用到的
+ * 运行时实例、环境级技能/工具来源与配置切片。
  */
-import { memorySchema, modelSchema } from '@vico/boot';
+import { memorySchema, modelSchema, type VicoTokens } from '@vico/boot';
 import type { z } from 'zod';
-import { createAgent, type Agent, type AgentConfig } from '@vico/agent';
+import {
+  createAgent,
+  type Agent,
+  type AgentConfig,
+  type AgentRuntime,
+} from '@vico/agent';
+import type { CheckpointStore } from '@vico/checkpoint';
 import type { ContextProcessor } from '@vico/context';
 import type { CompactionSettings } from '@vico/compaction';
-import { createSkillTools, defineSkillLoader } from '@vico/skill';
+import type { Filesystem } from '@vico/fs';
+import { createSkillTools, defineSkillLoader, type SkillRegistry } from '@vico/skill';
+import type { ThreadStore } from '@vico/thread';
+import type { ToolRegistry } from '@vico/tool';
 import { loadAgentSkills } from '../agent/agent-skill-loader.js';
 import type { AgentManager } from '../services/agent/agent-manager.js';
 import type { AgentRuntimeConfig } from '../services/agent/types.js';
-import type { ServerContainer } from '../tokens.js';
 
-/** 记忆配置切片（compaction 等） */
+// server 未直接依赖 @vico/events / @vico/memory，这两个实例的类型从 token 映射取（同一来源）。
+type MemoryStore = VicoTokens['memory'];
+type TurnEventRecorder = VicoTokens['events'];
+
 type MemoryConfig = z.infer<typeof memorySchema>;
 
 /** 全局模型默认配置切片（默认上下文窗口） */
@@ -37,19 +48,45 @@ function toCompactionSettings(raw: MemoryConfig['compaction']): Partial<Compacti
 }
 
 /**
+ * Agent 运行环境依赖 — 装配 Agent 时用到的全局实例与扩展点。
+ *
+ * 除 `contextProcessors` 外都是创建期的 fallback 来源（`AgentConfig` 未显式指定时才取）。
+ */
+export interface AgentFactoryEnvironment {
+  /** Agent 实例缓存（LRU）与注册入口 */
+  runtime: AgentRuntime;
+  /** 文件系统实现（skill_read 与个人技能目录扫描） */
+  filesystem: Filesystem;
+  /** 记忆存储 */
+  memory: MemoryStore;
+  /** 会话存储 */
+  thread: ThreadStore;
+  /** Checkpoint 存储 */
+  checkpointStore: CheckpointStore;
+  /** 回合事件记录器 */
+  events: TurnEventRecorder;
+  /** 按 `agent.context-processor` 标签注入的上下文处理器（每次创建 Agent 时求值） */
+  contextProcessors: () => ContextProcessor[];
+}
+
+/**
  * Agent 实例工厂。
  *
  * `create` 按 agentId 查运行时配置、经 {@link createIfAbsent} 装配并复用全局 LRU 缓存。
  *
- * 技能与工具不再按 Agent 绑定装配：`AgentConfig` 不传 `skills` / `tools`，
- * 统一取容器装配的环境级技能集与工具集。
+ * 技能与工具不按 Agent 绑定：统一取环境级注册表（由 `skills` / `tools` 工厂提供），
+ * 技能再叠加该 Agent 的个人技能目录。
  */
 export class AgentFactory {
   constructor(
     private readonly agentManager: AgentManager,
+    private readonly environment: AgentFactoryEnvironment,
+    /** 环境级技能注册表来源（容器装配的 `skills` 服务，异步解析） */
+    private readonly skills: () => Promise<SkillRegistry>,
+    /** 环境级工具注册表来源（容器装配的 `tools` 服务，异步解析） */
+    private readonly tools: () => Promise<ToolRegistry>,
     private readonly memoryConfig: MemoryConfig,
     private readonly modelConfig: ModelConfig,
-    private readonly container: ServerContainer,
   ) {}
 
   /**
@@ -64,41 +101,42 @@ export class AgentFactory {
   }
 
   /**
-   * 获取或注册 Agent 实例（容器缓存命中直接返回，否则按 `factory` 构建后注册）。
+   * 获取或注册 Agent 实例（缓存命中直接返回，否则按 `factory` 构建后注册）。
    *
-   * 技能与工具统一取环境级配置：以容器 `skills` / `tools` 为起点派生，技能再叠加该 Agent
+   * 技能与工具统一取环境级配置：以环境技能/工具注册表为起点派生，技能再叠加该 Agent
    * 的个人技能目录（`~/vico/agents/{id}/skills`，动态 loader，运行期增删立即可见）。
-   * memory/thread/checkpointStore/events 未显式指定时 fallback 到容器装配的全局实例。
-   * 上下文处理器额外从容器按 `agent.context-processor` 标签取出（与 config.processors 合并后注入）。
+   * memory/thread/checkpointStore/events 未显式指定时 fallback 到注入的全局实例。
+   * 上下文处理器由 config.processors 与 `agent.context-processor` 标签扩展合并。
    *
    * @param agentId - Agent ID
    * @param factory - 未命中缓存时构建 AgentConfig 的回调（通常来自 DB 运行时配置）
    */
   async createIfAbsent(agentId: string, factory: () => Promise<AgentConfig>): Promise<Agent> {
-    const c = this.container;
-    const runtime = c.get('agentRuntime');
+    const env = this.environment;
 
-    const existing = runtime.getAgent(agentId);
+    const existing = env.runtime.getAgent(agentId);
     if (existing) return existing;
 
     const config = await factory();
-    const fs = c.get('filesystem');
 
-    // 技能注册表：以容器 `skills` 为起点派生（共享 loader 状态），再把磁盘上的个人技能目录
+    // 技能注册表：以环境级 `skills` 为起点派生（共享 loader 状态），再把磁盘上的个人技能目录
     // 作为 dynamic loader 追加到副本上，于是「系统提示词的技能目录」「skill_list / skill_read 工具」
     // 「Agent.skills」共用同一份视图，`~/vico/agents/{id}/skills` 下新增或删除的技能在运行期立即可见。
-    const personalSkills = defineSkillLoader(() => loadAgentSkills(agentId, { fs }), { dynamic: true });
-    const skills = (await c.resolve('skills')).clone([personalSkills]);
+    const personalSkills = defineSkillLoader(
+      () => loadAgentSkills(agentId, { fs: env.filesystem }),
+      { dynamic: true },
+    );
+    const skills = (await this.skills()).clone([personalSkills]);
 
-    // 工具注册表：以容器 `tools` 为起点克隆一份（共享 loader 状态，不把 Agent 级工具写回容器），
+    // 工具注册表：以环境级 `tools` 为起点克隆一份（共享 loader 状态，不把 Agent 级工具写回环境），
     // 再追加按该 Agent 技能视图构造的 skill 工具。
-    const tools = (await c.resolve('tools')).clone();
-    tools.registerAll(createSkillTools(skills, [], fs));
+    const tools = (await this.tools()).clone();
+    tools.registerAll(createSkillTools(skills, [], env.filesystem));
 
-    // 上下文处理器：调用方 config 追加 + 容器按 agent.context-processor 标签注入的扩展（如 fs-tool-selection）
+    // 上下文处理器：调用方 config 追加 + 按 `agent.context-processor` 标签注入的扩展（如 fs-tool-selection）
     const processors = [
       ...(config.processors ?? []),
-      ...c.getByTag<ContextProcessor>('agent.context-processor'),
+      ...env.contextProcessors(),
     ];
 
     const agent = await createAgent({
@@ -106,12 +144,12 @@ export class AgentFactory {
       skills,
       tools,
       processors,
-      memory: config.memory ?? c.get('memory'),
-      thread: config.thread ?? c.get('thread'),
-      checkpointStore: config.checkpointStore ?? c.get('checkpointStore'),
-      events: config.events ?? c.get('events'),
+      memory: config.memory ?? env.memory,
+      thread: config.thread ?? env.thread,
+      checkpointStore: config.checkpointStore ?? env.checkpointStore,
+      events: config.events ?? env.events,
     });
-    runtime.register(agent);
+    env.runtime.register(agent);
     return agent;
   }
 
