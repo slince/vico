@@ -64,7 +64,8 @@ export const servicesProvider: ServerServiceProvider = {
     c.register('agentMemory', ({ get }) =>
       new AgentMemoryService(() => get('memory').semantic, get('db'), get('agentManager')));
 
-    c.register('agentFactory', ({ get, getConfig }) =>
+    // 异步工厂：skills / tools 是异步服务（首次解析会扫盘并加载 loader），在此一次性解析成实例
+    c.register('agentFactory', async ({ get, resolve, getConfig }) =>
       new AgentFactory(
         get('agentManager'),
         {
@@ -74,11 +75,10 @@ export const servicesProvider: ServerServiceProvider = {
           thread: get('thread'),
           checkpointStore: get('checkpointStore'),
           events: get('events'),
-          contextProcessors: () => c.getByTag<ContextProcessor>('agent.context-processor'),
+          skills: await resolve('skills'),
+          tools: await resolve('tools'),
+          contextProcessors: c.getByTag<ContextProcessor>('agent.context-processor'),
         },
-        // 环境级技能 / 工具注册表按需异步解析（内部会触发 loader 首次加载）
-        () => c.resolve('skills'),
-        () => c.resolve('tools'),
         getConfig('memory'),
         getConfig('model'),
       ));

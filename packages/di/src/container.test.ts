@@ -115,6 +115,23 @@ describe('createContainer', () => {
       expect(() => container.get('db')).toThrow(/resolve/);
     });
 
+    it('工厂上下文可通过 resolve 解析异步依赖', async () => {
+      const container = createContainer<Tokens>();
+      let storageBuilt = 0;
+      container.register('storage', async () => {
+        storageBuilt += 1;
+        return { root: '/tmp' };
+      });
+      container.register('db', async ({ resolve }) => {
+        const storage = await resolve('storage');
+        return { name: `db@${storage.root}` };
+      });
+
+      const db = await container.resolve('db');
+      expect(db.name).toBe('db@/tmp');
+      expect(storageBuilt).toBe(1);
+    });
+
     it('异步工厂失败后清空缓存，允许下次重试', async () => {
       const container = createContainer<Tokens>();
       let built = 0;

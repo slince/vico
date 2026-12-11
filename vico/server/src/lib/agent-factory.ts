@@ -59,9 +59,10 @@ export type AgentInitConfig = Omit<
 >;
 
 /**
- * Agent 运行环境依赖 — 装配 Agent 时用到的全局实例与扩展点。
+ * Agent 运行环境依赖 — 装配 Agent 时用到的全部环境级实例与扩展点。
  *
- * 除 `contextProcessors` 外都是创建期的 fallback 来源（`AgentConfig` 未显式指定时才取）。
+ * 由 services-provider 一次性注入（异步服务在这里已解析成实例）；`createIfAbsent`
+ * 只做派生：注册表 clone 出每 Agent 的副本，其余实例直接复用。
  */
 export interface AgentFactoryEnvironment {
   /** Agent 实例缓存（LRU）与注册入口 */
@@ -76,8 +77,12 @@ export interface AgentFactoryEnvironment {
   checkpointStore: CheckpointStore;
   /** 回合事件记录器 */
   events: TurnEventRecorder;
-  /** 按 `agent.context-processor` 标签注入的上下文处理器（每次创建 Agent 时求值） */
-  contextProcessors: () => ContextProcessor[];
+  /** 环境级技能注册表（每 Agent 装配时 clone 出带个人技能 loader 的副本） */
+  skills: SkillRegistry;
+  /** 环境级工具注册表（每 Agent 装配时 clone 出副本再追加 skill 工具） */
+  tools: ToolRegistry;
+  /** 按 `agent.context-processor` 标签注入的上下文处理器 */
+  contextProcessors: ContextProcessor[];
 }
 
 /**
@@ -92,10 +97,6 @@ export class AgentFactory {
   constructor(
     private readonly agentManager: AgentManager,
     private readonly environment: AgentFactoryEnvironment,
-    /** 环境级技能注册表来源（容器装配的 `skills` 服务，异步解析） */
-    private readonly skills: () => Promise<SkillRegistry>,
-    /** 环境级工具注册表来源（容器装配的 `tools` 服务，异步解析） */
-    private readonly tools: () => Promise<ToolRegistry>,
     private readonly memoryConfig: MemoryConfig,
     private readonly modelConfig: ModelConfig,
   ) {}
@@ -141,15 +142,15 @@ export class AgentFactory {
       () => loadAgentSkills(agentId, { fs: env.filesystem }),
       { dynamic: true },
     );
-    const skills = (await this.skills()).clone([personalSkills]);
+    const skills = env.skills.clone([personalSkills]);
 
     // 工具注册表：以环境级 `tools` 为起点克隆一份（共享 loader 状态，不把 Agent 级工具写回环境），
     // 再追加按该 Agent 技能视图构造的 skill 工具。
-    const tools = (await this.tools()).clone();
+    const tools = env.tools.clone();
     tools.registerAll(createSkillTools(skills, [], env.filesystem));
 
     // 上下文处理器：按 `agent.context-processor` 标签注入的扩展（如 fs-tool-selection）
-    const processors = env.contextProcessors();
+    const processors = env.contextProcessors;
 
     const agent = await createAgent({
       ...config,

@@ -51,6 +51,12 @@ export interface FactoryContext<
 > {
   /** 同步解析其他依赖；被解析的依赖必须是同步可解析的，否则请用 `resolve` */
   get: <K extends keyof TTokens & string>(token: K) => TTokens[K];
+  /**
+   * 异步解析其他依赖（并发解析同一 token 共享同一个 Promise）。
+   *
+   * 仅当工厂本身返回 `Promise`（异步工厂）时才能 `await`；同步工厂里调用只会拿到 Promise。
+   */
+  resolve: <K extends keyof TTokens & string>(token: K) => Promise<TTokens[K]>;
   /** 读取已通过 `registerConfig` + `load` 加载并验证的配置段 */
   getConfig: <K extends keyof TConfigKeys & string>(key: K) => z.infer<TConfigKeys[K] & z.ZodType>;
 }
