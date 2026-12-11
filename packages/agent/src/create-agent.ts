@@ -82,7 +82,7 @@ export async function createAgent(config: AgentConfig): Promise<Agent> {
 
   // 上下文处理器：默认管道 + 调用方追加的处理器（洋葱层顺序由各自 priority 决定）
   const processors = [
-    ...createDefaultProcessors(memory),
+    ...createDefaultProcessors(skills, memory),
     ...(config.processors ?? []),
   ];
 

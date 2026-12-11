@@ -119,7 +119,7 @@ export class LoopAgent
     // 执行侧按本轮快照查找（见 templateTools / executeToolCalls 传参），此处静态表仅作兜底
     this.toolExecutor = new ToolExecutor({ tools: options.tools.list() });
 
-    const processors = options.processors ?? createDefaultProcessors(options.memory)
+    const processors = options.processors ?? createDefaultProcessors(options.skills, options.memory)
     this.contextProcessors = new Pipeline<ModelRequestContext>().use(...processors);
   }
 
@@ -345,8 +345,6 @@ export class LoopAgent
       agent: this,
       userMessages: converted,
       tools: turnTools,
-      // 技能注册表不按 turn fork：技能侧无 turn 级增删语义，动态 loader 自行按访问刷新
-      skills: this.skills,
       session,
     });
 

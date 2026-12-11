@@ -4,6 +4,7 @@ import type {ModelMessage} from '@vico/model';
 import type {UserMessage} from '@vico/stream';
 import {MemoryStore} from '@vico/memory';
 import {ContextProcessor} from '@vico/context';
+import type {SkillRegistry} from '@vico/skill';
 import {SystemPromptProcessor} from '@vico/context';
 import {SkillProcessor} from '@vico/context';
 import {MemoryProcessor} from '@vico/context';
@@ -40,10 +41,10 @@ export async function collectTurnResult(
 
 
 /** 组装默认上下文处理器管道：系统提示词（含工作区注入与工具过滤）+ Skill 目录 + 记忆 */
-export function createDefaultProcessors(memory: MemoryStore): ContextProcessor[] {
+export function createDefaultProcessors(skills: SkillRegistry, memory: MemoryStore): ContextProcessor[] {
   return [
     new SystemPromptProcessor(),
-    new SkillProcessor(),
+    new SkillProcessor(skills),
     new MemoryProcessor(memory),
   ];
 }
