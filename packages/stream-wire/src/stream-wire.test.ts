@@ -105,3 +105,39 @@ describe('messages', () => {
     expect(content[1]?.reason).toBe(SESSION_SCOPE_REASON);
   });
 });
+
+describe('chunkSSEResponse 断连语义', () => {
+  it('客户端断开只停止转发，不取消上游 run', async () => {
+    let produced = 0;
+    let upstreamCancelled = false;
+
+    const stream = new ReadableStream<ChunkType>({
+      pull(controller) {
+        produced += 1;
+        controller.enqueue({type: 'text-delta', runId: 'run-1', payload: {id: 't1', text: 'x'}} as ChunkType);
+      },
+      cancel() {
+        upstreamCancelled = true;
+      },
+    });
+
+    let ended = false;
+    const response = chunkSSEResponse(stream, {}, {onEnd: () => { ended = true; }});
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    // 断连不打断上游：流没有被 cancel，仍可继续产出
+    expect(upstreamCancelled).toBe(false);
+    expect(ended).toBe(true);
+
+    const next = stream.getReader();
+    const {value, done} = await next.read();
+    next.releaseLock();
+    expect(done).toBe(false);
+    expect(value).toBeDefined();
+    expect(produced).toBeGreaterThan(1);
+  });
+});

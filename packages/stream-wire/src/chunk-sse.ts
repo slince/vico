@@ -84,54 +84,84 @@ function sseHeaders(extra?: Record<string, string>): HeadersInit {
 /**
  * chunk 来源统一为异步迭代器（引擎给的是 ReadableStream，测试桩给的是 generator）。
  *
+ * 注意：必须优先走 `getReader()` 分支。ReadableStream 自身也是 AsyncIterable，
+ * 若落到 `yield*` 分支，提前退出（客户端断开）会触发流迭代器的 `return()`，
+ * 把上游 run 一起 cancel 掉 —— 这正是「切会话就等于停掉后台对话」的成因。
+ *
  * @param input - ReadableStream 或 AsyncIterable
  * @returns AsyncIterable
  */
 async function* iterateChunks(
   input: ReadableStream<ChunkType> | AsyncIterable<ChunkType>,
 ): AsyncGenerator<ChunkType> {
-  if (typeof (input as AsyncIterable<ChunkType>)[Symbol.asyncIterator] === 'function') {
-    yield* input as AsyncIterable<ChunkType>;
+  if (typeof (input as ReadableStream<ChunkType>).getReader === 'function') {
+    const reader = (input as ReadableStream<ChunkType>).getReader();
+    try {
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) return;
+        yield value;
+      }
+    } finally {
+      // 只解开锁，不 cancel：上游 run 继续执行
+      reader.releaseLock();
+    }
     return;
   }
-  const reader = (input as ReadableStream<ChunkType>).getReader();
-  try {
-    while (true) {
-      const {done, value} = await reader.read();
-      if (done) return;
-      yield value;
-    }
-  } finally {
-    reader.releaseLock();
-  }
+  yield* input as AsyncIterable<ChunkType>;
 }
 
 /**
  * 把 chunk 流编码为 SSE Response（每帧 `data: <json>\n\n`）。
  *
+ * 断连语义：客户端断开时只「停止转发」，**不级联取消上游 run**。
+ * 这保证切会话 / 刷新 / 网络抖动不会终止一轮正在执行的对话，
+ * 上游照常跑完并落库，前端回来时按历史接口读回。
+ *
  * @param chunks - chunk 流（ReadableStream 或 AsyncIterable）
  * @param headers - 追加响应头（如 `x-thread-id`）
+ * @param options.onEnd - 转发结束（正常结束或断连）后的回调，用于回收 run 注册
  * @returns `text/event-stream` 响应
  */
 export function chunkSSEResponse(
   chunks: ReadableStream<ChunkType> | AsyncIterable<ChunkType>,
   headers?: Record<string, string>,
+  options?: {onEnd?: () => void},
 ): Response {
   const encoder = new TextEncoder();
+  // 客户端已断开：后续帧不再写入，也不再去 cancel 上游流
+  let closed = false;
+
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
         for await (const chunk of iterateChunks(chunks)) {
+          if (closed) break;
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(toWireChunk(chunk))}\n\n`));
         }
       } catch (error) {
         // 引擎在流中途抛错时，先把错误作为最后一帧下发，再把流正常关闭，
         // 让前端能区分「服务端出错」与「连接被切断」
-        const message = error instanceof Error ? error.message : String(error);
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({type: 'error', runId: 'stream', payload: {error: message}})}\n\n`));
+        if (!closed) {
+          const message = error instanceof Error ? error.message : String(error);
+          try {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({type: 'error', runId: 'stream', payload: {error: message}})}\n\n`));
+          } catch {
+            // 控制器已关闭（客户端断开后才抛错），静默
+          }
+        }
       } finally {
-        controller.close();
+        try {
+          controller.close();
+        } catch {
+          // 已关闭
+        }
+        options?.onEnd?.();
       }
+    },
+    cancel() {
+      // 只标记断开，不 cancel 上游：run 继续执行
+      closed = true;
     },
   });
 

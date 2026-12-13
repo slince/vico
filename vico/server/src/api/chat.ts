@@ -5,6 +5,7 @@ import {chunkSSEResponse, resumeToModelMessages, vicoMessagesToModelMessages, ty
 import type {Variables} from '../index.js';
 import {getAuthContext} from './helpers.js';
 import {executeAgentChat} from '../chat/chat.js';
+import {cancelRun, registerRun, releaseRun} from '../chat/run-registry.js';
 
 /** 合法的推理力度取值（与 @vico/model 的 ReasoningEffort 一致） */
 const REASONING_EFFORTS: readonly ReasoningEffort[] = [
@@ -70,19 +71,42 @@ export function chatRoutes(app: Hono<{ Variables: Variables }>) {
       return c.json({ error: 'agentId is required' }, 400);
     }
 
+    // run 的中断信号由注册表持有，不取 c.req.raw.signal：
+    // 客户端断开（切会话 / 刷新 / 代理抖动）只代表「不再看」，不代表「停止执行」。
+    const runId = body.runId;
+    const abortController = registerRun(runId, auth.userId);
+
     const { output, thread } = await executeAgentChat({
       agentId,
       messages,
       threadId,
-      runId: body.runId,
+      runId,
       userId: auth.userId,
       model: config?.modelName,
       reasoning: toReasoningEffort(config?.reasoningEffort),
       approvalMode: toApprovalMode(config?.approvalMode),
       workspace: config?.workspace,
-      signal: c.req.raw.signal,
+      signal: abortController.signal,
     });
 
-    return chunkSSEResponse(output.stream, { 'x-thread-id': thread.id });
+    return chunkSSEResponse(
+      output.stream,
+      { 'x-thread-id': thread.id },
+      { onEnd: () => releaseRun(runId) },
+    );
+  });
+
+  /**
+   * 显式取消一次 run —— 只有这个接口才真正终止执行。
+   *
+   * 前端「停止生成」按钮走这里；连接断开不再隐式取消，避免切会话误杀后台对话。
+   */
+  app.post('/api/v1/runs/:runId/cancel', async (c) => {
+    const auth = await getAuthContext(c);
+    if (auth instanceof Response) return auth;
+
+    const runId = c.req.param('runId');
+    const cancelled = cancelRun(runId, auth.userId);
+    return c.json({ cancelled });
   });
 }

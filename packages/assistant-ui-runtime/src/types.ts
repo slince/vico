@@ -62,6 +62,14 @@ export interface VicoTransport {
    */
   run(request: VicoRunRequest, options: {signal: AbortSignal}): Promise<VicoRunHandle>;
 
+  /**
+   * 显式取消一次 run（前端「停止生成」）。
+   *
+   * 与 `signal` 的区别：连接断开不再代表取消，服务端只认这个显式请求；
+   * 未实现时退化为仅断开本地连接（服务端会继续跑完）。
+   */
+  cancel?(runId: string): Promise<void> | void;
+
   /** 读取线程历史消息（AgentMessage[]，含 id / turnId / usage） */
   loadMessages(threadId: string): Promise<AgentMessage[]>;
 }

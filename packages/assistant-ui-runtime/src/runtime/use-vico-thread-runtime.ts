@@ -30,13 +30,20 @@ export function useVicoThreadRuntime(options: Omit<VicoRuntimeOptions, 'threadLi
   // 本线程的 remoteId —— 历史加载和发送请求都会因此串到别的会话
   const selfItem = useAuiState((state) => state.threadListItem);
   const isLoadingThreads = useAuiState((state) => state.threads.isLoading);
+  // 本线程是否是当前主线程：后台线程绝不能拿 URL 上的 threadId 兜底，
+  // 否则切换会话的瞬间会把「另一个会话」的 ID 塞进本线程的 history，
+  // 触发 scope 变更、丢掉正在流式的消息（表现为切回来就停了）。
+  const isMainThread = useAuiState(
+    (state) => state.threads.mainThreadId === state.threadListItem?.id,
+  );
 
   // 历史加载用的 threadId：只认本线程条目自己的 remoteId。
   // 草稿（status==='new'）的 remoteId 为空，此时必须为 undefined —— 否则会读到 URL 上旧会话的历史，
   // 而本地 runtime 一旦导入旧消息就不会再清空（没有 scopeId 重置）。
-  // 仅当条目还没拿到（列表首屏加载）时，才用宿主注入的 URL threadId 兜底。
+  // 仅当「主线程」条目还没拿到（列表首屏加载）时，才用宿主注入的 URL threadId 兜底。
   const selfRemoteId = isRemoteThreadId(selfItem?.remoteId) ? selfItem.remoteId : undefined;
-  const effectiveThreadId = selfItem ? selfRemoteId : isLoadingThreads ? options.threadId : undefined;
+  const effectiveThreadId =
+    selfRemoteId ?? (isMainThread && isLoadingThreads ? options.threadId : undefined);
 
   // 请求发出时同步读取的值：渲染期直接写 ref，避免 effect 时序晚于发送
   const threadIdRef = useRef<string | undefined>(undefined);

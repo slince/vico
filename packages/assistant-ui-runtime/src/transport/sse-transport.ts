@@ -14,6 +14,8 @@ import {iterateSseData} from './parse-sse.js';
 export interface SseTransportOptions {
   /** chat 端点，默认 `/api/v1/chat` */
   url?: string;
+  /** 取消端点，默认 `/api/v1/runs/:id/cancel` */
+  cancelUrl?: (runId: string) => string;
   /** 历史端点，默认 `/api/v1/threads/:id` */
   threadUrl?: (threadId: string) => string;
   /** 注入 fetch（测试/SSR 场景替换） */
@@ -61,6 +63,7 @@ async function* toChunkStream(body: ReadableStream<Uint8Array>): AsyncGenerator<
 export function createSseTransport(options: SseTransportOptions = {}): VicoTransport {
   const {
     url = '/api/v1/chat',
+    cancelUrl = (runId: string) => `/api/v1/runs/${encodeURIComponent(runId)}/cancel`,
     threadUrl = (threadId: string) => `/api/v1/threads/${encodeURIComponent(threadId)}`,
     fetch: fetchImpl = fetch,
   } = options;
@@ -85,6 +88,22 @@ export function createSseTransport(options: SseTransportOptions = {}): VicoTrans
         ...(threadId !== undefined && {threadId}),
         chunks: toChunkStream(response.body),
       };
+    },
+
+    /**
+     * 显式取消：断开连接后再通知服务端中断。
+     *
+     * 顺序无关紧要——服务端只认这个请求，不认连接断开的信号。
+     */
+    async cancel(runId) {
+      try {
+        await fetchImpl(cancelUrl(runId), {
+          method: 'POST',
+          headers: {'content-type': 'application/json'},
+        });
+      } catch {
+        // 取消失败不阻断 UI：本地连接已断，服务端 run 会继续跑完并落库
+      }
     },
 
     async loadMessages(threadId) {

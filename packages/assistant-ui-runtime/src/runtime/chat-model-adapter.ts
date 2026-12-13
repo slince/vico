@@ -133,6 +133,16 @@ export function createVicoChatModelAdapter(options: VicoChatModelAdapterOptions)
         // 新会话首条消息：真实 threadId 由响应头带回来，需立刻通知宿主（否则后续消息可能继续用草稿 ID）
         if (handle.threadId) options.onThreadId?.(handle.threadId);
 
+        // 本地 abort 只断开连接，服务端不再据此推断「停止」；这里补一次显式取消，
+        // 保证用户点「停止生成」时后台 run 真的被终止（切会话/卸载不会触发本分支）。
+        if (runOptions.abortSignal) {
+          const cancel = () => {
+            void options.transport.cancel?.(request.runId);
+          };
+          if (runOptions.abortSignal.aborted) cancel();
+          else runOptions.abortSignal.addEventListener('abort', cancel, {once: true});
+        }
+
         const accumulator = new ChunkAccumulator();
         const toResult = (): ChatModelRunResult => {
           const snapshot = accumulator.snapshot();
