@@ -6,6 +6,7 @@ import {ensureMemoryTables} from '@vico/memory-libsql';
 import {ensureThreadTables} from '@vico/thread-libsql';
 import {
   authSchema,
+  chatSchema,
   databaseSchema,
   fileStorageSchema,
   type ServerConfigKeys,
@@ -39,7 +40,8 @@ const serverProvider: ServerServiceProvider = {
       .registerConfig('auth', authSchema)
       .registerConfig('database', databaseSchema)
       .registerConfig('file_storage', fileStorageSchema)
-      .registerConfig('upload', uploadSchema);
+      .registerConfig('upload', uploadSchema)
+      .registerConfig('chat', chatSchema);
   },
 
   async boot(c) {

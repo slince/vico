@@ -107,7 +107,7 @@ describe('messages', () => {
 });
 
 describe('chunkSSEResponse 断连语义', () => {
-  it('客户端断开只停止转发，不取消上游 run', async () => {
+  it('onDisconnect=detach：客户端断开只停止转发，不取消上游 run', async () => {
     let produced = 0;
     let upstreamCancelled = false;
 
@@ -122,7 +122,10 @@ describe('chunkSSEResponse 断连语义', () => {
     });
 
     let ended = false;
-    const response = chunkSSEResponse(stream, {}, {onEnd: () => { ended = true; }});
+    const response = chunkSSEResponse(stream, {}, {
+      onEnd: () => { ended = true; },
+      onDisconnect: 'detach',
+    });
     const reader = response.body!.getReader();
     await reader.read();
     await reader.cancel();
@@ -139,5 +142,52 @@ describe('chunkSSEResponse 断连语义', () => {
     expect(done).toBe(false);
     expect(value).toBeDefined();
     expect(produced).toBeGreaterThan(1);
+  });
+
+  it('默认（abort）：客户端断开级联取消上游 run', async () => {
+    let upstreamCancelled = false;
+
+    const stream = new ReadableStream<ChunkType>({
+      pull(controller) {
+        controller.enqueue({type: 'text-delta', runId: 'run-1', payload: {id: 't1', text: 'x'}} as ChunkType);
+      },
+      cancel() {
+        upstreamCancelled = true;
+      },
+    });
+
+    let ended = false;
+    const response = chunkSSEResponse(stream, {}, {onEnd: () => { ended = true; }});
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    // 历史行为：断开即终止上游
+    expect(upstreamCancelled).toBe(true);
+    expect(ended).toBe(true);
+  });
+
+  it('onDisconnect=abort：显式传入时同样取消上游', async () => {
+    let upstreamCancelled = false;
+
+    const stream = new ReadableStream<ChunkType>({
+      pull(controller) {
+        controller.enqueue({type: 'text-delta', runId: 'run-1', payload: {id: 't1', text: 'x'}} as ChunkType);
+      },
+      cancel() {
+        upstreamCancelled = true;
+      },
+    });
+
+    const response = chunkSSEResponse(stream, {}, {onDisconnect: 'abort'});
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(upstreamCancelled).toBe(true);
   });
 });

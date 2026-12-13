@@ -56,6 +56,16 @@ export const appsSchema = z.object({
   data_dir: z.string().default('~/vico/app-data'),
 });
 
+/** 对话流配置 */
+export const chatSchema = z.object({
+  /**
+   * 客户端断开（切会话 / 刷新 / 代理抖动）时如何处理正在执行的 run：
+   * - `detach`（默认）：只停止往前端转发，run 继续执行并正常落库 —— 多会话并行执行的前提；
+   * - `abort`：级联取消上游 run（历史行为，适合「断开即代表用户放弃」的部署）。
+   */
+  on_disconnect: z.enum(['detach', 'abort']).default('detach'),
+});
+
 /** server 配置段映射：framework 段 + 应用层专属段 */
 export interface ServerConfigKeys extends VicoConfigKeys {
   server: typeof serverSchema;
@@ -64,7 +74,11 @@ export interface ServerConfigKeys extends VicoConfigKeys {
   file_storage: typeof fileStorageSchema;
   upload: typeof uploadSchema;
   apps: typeof appsSchema;
+  chat: typeof chatSchema;
 }
+
+/** 对话流配置切片 */
+export type ChatConfig = z.infer<typeof chatSchema>;
 
 /** 文件持久化存储配置切片（供 StorageManager 构造注入） */
 export type FileStorageConfig = z.infer<typeof fileStorageSchema>;

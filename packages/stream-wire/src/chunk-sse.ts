@@ -81,21 +81,46 @@ function sseHeaders(extra?: Record<string, string>): HeadersInit {
   };
 }
 
+/** 客户端断开时对上游流（即正在执行的 run）的处理策略 */
+export type DisconnectBehavior = 'abort' | 'detach';
+
+/** `chunkSSEResponse` 的可选项 */
+export interface ChunkSSEResponseOptions {
+  /** 转发结束（正常结束或断连）后的回调，用于回收 run 注册等 */
+  onEnd?: () => void;
+  /**
+   * 客户端断开时的上游处理策略：
+   * - `'abort'`（默认，即历史行为）：取消上游流，run 随之终止；
+   * - `'detach'`：只停止转发，上游 run 继续执行，前端回来后按历史接口读回结果。
+   */
+  onDisconnect?: DisconnectBehavior;
+}
+
 /**
  * chunk 来源统一为异步迭代器（引擎给的是 ReadableStream，测试桩给的是 generator）。
  *
- * 注意：必须优先走 `getReader()` 分支。ReadableStream 自身也是 AsyncIterable，
- * 若落到 `yield*` 分支，提前退出（客户端断开）会触发流迭代器的 `return()`，
- * 把上游 run 一起 cancel 掉 —— 这正是「切会话就等于停掉后台对话」的成因。
+ * ReadableStream 一律走 `getReader()` 显式读，避免落到 `yield*` 分支后
+ * 由「流迭代器被 return()」这种副作用来隐式决定是否取消上游；
+ * 取消与否由 `cancelOnExit` 显式表达。
  *
  * @param input - ReadableStream 或 AsyncIterable
+ * @param cancelOnExit - 提前退出（客户端断开）时是否取消上游流
+ * @param setAbortHandle - 注册「立刻掐断上游」的句柄（供断连时主动调用），退出时置 null
  * @returns AsyncIterable
  */
 async function* iterateChunks(
   input: ReadableStream<ChunkType> | AsyncIterable<ChunkType>,
+  cancelOnExit: boolean,
+  setAbortHandle: (handle: (() => void) | null) => void,
 ): AsyncGenerator<ChunkType> {
   if (typeof (input as ReadableStream<ChunkType>).getReader === 'function') {
     const reader = (input as ReadableStream<ChunkType>).getReader();
+    if (cancelOnExit) {
+      // 断连时可立即掐断，不必等下一帧到达才退出循环
+      setAbortHandle(() => {
+        void reader.cancel().catch(() => {});
+      });
+    }
     try {
       while (true) {
         const {done, value} = await reader.read();
@@ -103,39 +128,53 @@ async function* iterateChunks(
         yield value;
       }
     } finally {
-      // 只解开锁，不 cancel：上游 run 继续执行
+      setAbortHandle(null);
+      if (cancelOnExit) {
+        // 非正常结束（提前退出）才取消上游；正常读完时 cancel 是空操作
+        await reader.cancel().catch(() => {});
+      }
       reader.releaseLock();
     }
     return;
   }
+  // 纯 AsyncIterable（generator）没有「只解绑」的概念，退出即 return()，语义等同 cancel
   yield* input as AsyncIterable<ChunkType>;
 }
 
 /**
  * 把 chunk 流编码为 SSE Response（每帧 `data: <json>\n\n`）。
  *
- * 断连语义：客户端断开时只「停止转发」，**不级联取消上游 run**。
- * 这保证切会话 / 刷新 / 网络抖动不会终止一轮正在执行的对话，
- * 上游照常跑完并落库，前端回来时按历史接口读回。
+ * 断连语义由 `options.onDisconnect` 显式控制，默认 `'abort'`：
+ * - `'abort'`：客户端断开 → 取消上游流（`TurnOutput` 随之终止，run 不再继续），历史行为；
+ * - `'detach'`：客户端断开 → 只停止转发，上游 run 继续执行并正常落库。
+ *
+ * 对话流用 `'detach'`（切会话 / 刷新不再误杀后台对话），其余场景默认保持旧语义。
  *
  * @param chunks - chunk 流（ReadableStream 或 AsyncIterable）
  * @param headers - 追加响应头（如 `x-thread-id`）
- * @param options.onEnd - 转发结束（正常结束或断连）后的回调，用于回收 run 注册
+ * @param options - `onEnd` 回收回调；`onDisconnect` 断连策略
  * @returns `text/event-stream` 响应
  */
 export function chunkSSEResponse(
   chunks: ReadableStream<ChunkType> | AsyncIterable<ChunkType>,
   headers?: Record<string, string>,
-  options?: {onEnd?: () => void},
+  options?: ChunkSSEResponseOptions,
 ): Response {
   const encoder = new TextEncoder();
-  // 客户端已断开：后续帧不再写入，也不再去 cancel 上游流
+  const {onEnd, onDisconnect = 'abort'} = options ?? {};
+  const cancelUpstreamOnExit = onDisconnect === 'abort';
+
+  // 客户端已断开：后续帧不再写入
   let closed = false;
+  // 断连时立刻掐断上游的句柄（仅 cancel 策略 + ReadableStream 输入时可）
+  let abortUpstream: (() => void) | null = null;
 
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        for await (const chunk of iterateChunks(chunks)) {
+        for await (const chunk of iterateChunks(chunks, cancelUpstreamOnExit, (handle) => {
+          abortUpstream = handle;
+        })) {
           if (closed) break;
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(toWireChunk(chunk))}\n\n`));
         }
@@ -156,12 +195,13 @@ export function chunkSSEResponse(
         } catch {
           // 已关闭
         }
-        options?.onEnd?.();
+        onEnd?.();
       }
     },
     cancel() {
-      // 只标记断开，不 cancel 上游：run 继续执行
       closed = true;
+      // 'abort' 策略：断开即终止上游 run
+      if (cancelUpstreamOnExit) abortUpstream?.();
     },
   });
 

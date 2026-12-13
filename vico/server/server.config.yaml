@@ -33,6 +33,12 @@ memory:
     retain_ratio: 0.16
     max_tokens: 65536
 
+# 对话流：客户端断开（切会话 / 刷新 / 网络抖动）时的上游处理策略
+# detach: 只停止转发，run 继续执行并落库 —— 多会话并行执行的前提（默认）
+# abort : 级联取消上游 run（历史行为）
+chat:
+  on_disconnect: detach
+
 # 聊天模型全局默认上下文窗口（provider v4 不暴露 contextWindow，压缩判定用）
 model:
   context_window: 131072
