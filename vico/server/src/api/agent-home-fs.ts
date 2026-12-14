@@ -12,7 +12,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import type { Variables } from '../index.js';
 import { getAuthContext } from './helpers.js';
 import { isBinary } from './fs.js';
-import { agentHomePath } from '../agent/agent-personal-processor.js';
+import { agentHomePath } from '../agent/agent-home.js';
 import { expandHome } from '../lib/path.js';
 
 const MAX_READ_BYTES = 1_048_576; // 1 MB

@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { PromptSectionBuilder, type ModelRequestContext } from '@vico/context';
 import type { Skill } from '@vico/skill';
-import { AgentPersonalProcessor, agentHomePath } from '../agent-personal-processor.js';
+import { agentHomePath } from '../agent-home.js';
+import { AgentPersonalProcessor } from '../agent-personal-processor.js';
 import type { AgentMemorySnapshot } from '../agent-memory-loader.js';
 
 /** 构造 Skill */

@@ -15,23 +15,13 @@
  * 三个 section 各自独立注册（`agent-home` / `agent-skills` / `agent-memory`），
  * 无内容的部分不写 section，避免系统提示词里出现空标题。
  */
-import { homedir } from 'node:os';
 import { Priority, type ContextProcessor, type ModelRequestContext } from '@vico/context';
 import type { Skill } from '@vico/skill';
 import type { Next } from '@vico/utils';
 import { expandHome } from '../lib/path.js';
-import { agentSkillsDir, loadAgentSkills } from './agent-skill-loader.js';
-import {
-  agentMemoryDir,
-  loadAgentMemory,
-  MAX_INJECT_LINES,
-  type AgentMemorySnapshot,
-} from './agent-memory-loader.js';
-
-/** Agent 个人主页根目录（`~` 形式，供提示词展示） */
-export function agentHomePath(agentId: string): string {
-  return `~/vico/agents/${agentId}`;
-}
+import { agentHomePath, agentSubDir } from './agent-home.js';
+import { loadAgentSkills } from './agent-skill-loader.js';
+import { loadAgentMemory, MAX_INJECT_LINES, type AgentMemorySnapshot } from './agent-memory-loader.js';
 
 /** 个人技能加载函数（可注入，便于测试） */
 export type AgentSkillLoader = (agentId: string) => Promise<Skill[]>;
@@ -66,7 +56,7 @@ export class AgentPersonalProcessor implements ContextProcessor {
     if (personal.length > 0) {
       ctx.systemPrompt.registerSection('agent-skills', [
         '## Your personal skills',
-        `These skills live in your personal home directory \`${agentSkillsDir(agentId)}\` and belong to you alone — ` +
+        `These skills live in your personal home directory \`${agentSubDir(agentId, 'skills')}\` and belong to you alone — ` +
           'you may add, edit, or delete them there.',
         ...personal.map((s) => `- ${s.name}: ${s.description}`),
         'Load a skill with `skill_read` before applying it.',
