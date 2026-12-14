@@ -9,7 +9,16 @@ import { z } from 'zod';
 import type { Variables } from '../index.js';
 import { getAuthContext } from './helpers.js';
 import { getContainer } from '../container.js';
-import { scheduleToCron, type ScheduleConfig, type ScheduleType } from '../scheduled/cron.js';
+import type { ScheduleType } from '../scheduled/cron.js';
+import {
+  DEFAULT_TIMEZONE,
+  TASK_NAME_MAX,
+  TASK_PROMPT_MAX,
+  deliverySchema,
+  isValidTimezone,
+  scheduleSchema,
+  toCronAndConfig,
+} from '../scheduled/schema.js';
 import {
   createTask,
   deleteTask,
@@ -24,33 +33,10 @@ import {
   type ScheduledTaskRow,
 } from '../scheduled/service.js';
 
-/** 任务名长度上限 */
-const NAME_MAX = 64;
-/** 提示词长度上限 */
-const PROMPT_MAX = 8000;
-
-/** 运行时机：选项联动，不同类型带不同字段 */
-const scheduleSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('hourly'), minute: z.number().int().min(0).max(59) }),
-  z.object({
-    type: z.literal('daily'),
-    hour: z.number().int().min(0).max(23),
-    minute: z.number().int().min(0).max(59),
-  }),
-  z.object({
-    type: z.literal('weekly'),
-    weekday: z.number().int().min(0).max(6),
-    hour: z.number().int().min(0).max(23),
-    minute: z.number().int().min(0).max(59),
-  }),
-  z.object({ type: z.literal('custom'), cron: z.string().min(1).max(120) }),
-]);
-
-/** 投递方式：选已有会话时必须带目标会话 */
-const deliverySchema = z.discriminatedUnion('mode', [
-  z.object({ mode: z.literal('new-thread') }),
-  z.object({ mode: z.literal('existing-thread'), threadId: z.string().min(1) }),
-]);
+/** 任务名长度上限（错误文案用） */
+const NAME_MAX = TASK_NAME_MAX;
+/** 提示词长度上限（错误文案用） */
+const PROMPT_MAX = TASK_PROMPT_MAX;
 
 const createBodySchema = z.object({
   name: z.string().trim().min(1, '任务名称不能为空').max(NAME_MAX, `任务名称不能超过 ${NAME_MAX} 个字符`),
@@ -74,34 +60,6 @@ const updateBodySchema = z.object({
   approvalMode: z.enum(['readonly', 'full-access']).optional(),
   timezone: z.string().min(1).max(64).optional(),
 });
-
-/** 校验 IANA 时区是否可用 */
-function isValidTimezone(timezone: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** 运行时机参数转 cron，顺带抽出要落库的 config */
-function toCronAndConfig(schedule: z.infer<typeof scheduleSchema>): {
-  cron: string;
-  type: ScheduleType;
-  config: ScheduleConfig;
-} | null {
-  const config: ScheduleConfig = {};
-  if (schedule.type === 'custom') {
-    config.cron = schedule.cron.trim().replace(/\s+/g, ' ');
-  } else {
-    config.minute = schedule.minute;
-    if (schedule.type !== 'hourly') config.hour = schedule.hour;
-    if (schedule.type === 'weekly') config.weekday = schedule.weekday;
-  }
-  const cron = scheduleToCron(schedule.type, config);
-  return cron ? { cron, type: schedule.type, config } : null;
-}
 
 /** 出参 DTO — 前端直接消费，避免 camelCase 转换散落在页面里 */
 function toDto(row: ScheduledTaskRow, agentName: string | null) {
@@ -207,7 +165,7 @@ export function scheduledTaskRoutes(app: Hono<{ Variables: Variables }>) {
     }
 
     // 时区
-    const timezone = body.timezone ?? 'Asia/Shanghai';
+    const timezone = body.timezone ?? DEFAULT_TIMEZONE;
     if (!isValidTimezone(timezone)) return c.json({ error: '时区不合法' }, 400);
 
     // 投递目标会话必须存在且归属当前用户

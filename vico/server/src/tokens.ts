@@ -58,6 +58,10 @@ export interface ServerTokens extends VicoTokens {
   createAgentTool: Tool;
   /** list_agents 工具（只读，列出全部 Agent） */
   listAgentsTool: Tool;
+  /** list_scheduled_tasks 工具（只读，列出当前用户的定时任务） */
+  listScheduledTasksTool: Tool;
+  /** create_scheduled_task 工具（policy=always，落库前必须审批） */
+  createScheduledTaskTool: Tool;
   /** Agent 个人空间处理器（主页 + 技能 + 记忆；打 agent.context-processor 标签，按标签注入每个 Agent） */
   agentPersonalProcessor: AgentPersonalProcessor;
   llmProviders: { meta: typeof meta; providers: typeof providers };

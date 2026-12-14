@@ -24,6 +24,10 @@ import { loadAgentMemory } from '../agent/agent-memory-loader.js';
 import { weatherTool } from '../agent/tools/weather-tool.js';
 import { createCreateAgentTool } from '../agent/tools/create-agent-tool.js';
 import { createListAgentsTool } from '../agent/tools/list-agents-tool.js';
+import {
+  createCreateScheduledTaskTool,
+  createListScheduledTasksTool,
+} from '../agent/tools/scheduled-task-tool.js';
 import { meta, providers } from '../llm/providers/index.js';
 import type { ServerServiceProvider } from '../tokens.js';
 import { AppManager } from '../apps/app-manager.js';
@@ -133,6 +137,23 @@ export const servicesProvider: ServerServiceProvider = {
     c.register(
       'listAgentsTool',
       ({ get }) => createListAgentsTool({ agentManager: get('agentManager') }),
+      { tags: [AGENT_TOOL_TAG] },
+    );
+
+    // 定时任务（server 级能力，不进 @vico/tool 的 basicTools）：
+    // list 只读自动放行；create policy=always，落库前必须经用户审批
+    c.register(
+      'listScheduledTasksTool',
+      ({ get }) => createListScheduledTasksTool({ agentManager: get('agentManager') }),
+      { tags: [AGENT_TOOL_TAG] },
+    );
+
+    c.register(
+      'createScheduledTaskTool',
+      ({ get }) => createCreateScheduledTaskTool({
+        agentManager: get('agentManager'),
+        threadManager: get('threadManager'),
+      }),
       { tags: [AGENT_TOOL_TAG] },
     );
 
