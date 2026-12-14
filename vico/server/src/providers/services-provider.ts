@@ -18,9 +18,9 @@ import { RAGManager } from '../lib/rag-manager.js';
 import { TerminalSessionManager } from '@vico/terminal';
 import { AGENT_TOOL_TAG } from '@vico/boot';
 import type { ContextProcessor } from '@vico/context';
-import { AgentHomeProcessor } from '../agent/agent-home-processor.js';
-import { AgentSkillProcessor } from '../agent/agent-skill-processor.js';
+import { AgentPersonalProcessor } from '../agent/agent-personal-processor.js';
 import { loadAgentSkills } from '../agent/agent-skill-loader.js';
+import { loadAgentMemory } from '../agent/agent-memory-loader.js';
 import { weatherTool } from '../agent/tools/weather-tool.js';
 import { createCreateAgentTool } from '../agent/tools/create-agent-tool.js';
 import { createListAgentsTool } from '../agent/tools/list-agents-tool.js';
@@ -105,16 +105,17 @@ export const servicesProvider: ServerServiceProvider = {
     // 打 agent.tool 标签：由 boot 的 tool-provider 收集进容器 tools 的 extraTools
     c.register('weatherTool', () => weatherTool, { tags: [AGENT_TOOL_TAG] });
 
-    // Agent 个人主页提示词：打 agent.context-processor 标签，由 AgentFactory.createIfAbsent
-    // 按标签取出注入每个 Agent（主页路径按 ctx.agent.id 在调用时解析，单实例复用）
-    c.register('agentHomeProcessor', () => new AgentHomeProcessor(), { tags: ['agent.context-processor'] });
-
-    // Agent 个人技能：每轮扫描 `~/vico/agents/{id}/skills`，叠加提示词目录并重建 skill 工具
+    // Agent 个人空间（主页 + 技能 + 记忆）：打 agent.context-processor 标签，由 AgentFactory.createIfAbsent
+    // 按标签取出注入每个 Agent。每轮扫描 `~/vico/agents/{id}/skills` 与 `memory`，分别叠加
+    // 技能清单与记忆摘要；主页路径按 ctx.agent.id 在调用时解析，单实例复用。
     // 文件系统取自容器 `filesystem`，将来切换远程适配器时本处理器无需改动
     c.register(
-      'agentSkillProcessor',
+      'agentPersonalProcessor',
       ({ get }) =>
-        new AgentSkillProcessor((agentId) => loadAgentSkills(agentId, { fs: get('filesystem') })),
+        new AgentPersonalProcessor(
+          (agentId) => loadAgentSkills(agentId, { fs: get('filesystem') }),
+          (agentId) => loadAgentMemory(agentId, { fs: get('filesystem') }),
+        ),
       { tags: ['agent.context-processor'] },
     );
 

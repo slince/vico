@@ -2,7 +2,7 @@
  * Agent 个人主页文件系统 API — Agent 对话页右侧「文件」页签的后端。
  *
  * 与线程 workspace 的 fs API 完全独立：这里固定以 Agent 个人主页
- * `~/vico/agents/{agent-id}` 为根（见 agent-home-processor），不受 thread.metadata.workspace
+ * `~/vico/agents/{agent-id}` 为根（见 agent-personal-processor），不受 thread.metadata.workspace
  * 绑定影响，也不允许越出主页目录。
  */
 import { Hono } from 'hono';
@@ -12,7 +12,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import type { Variables } from '../index.js';
 import { getAuthContext } from './helpers.js';
 import { isBinary } from './fs.js';
-import { agentHomePath } from '../agent/agent-home-processor.js';
+import { agentHomePath } from '../agent/agent-personal-processor.js';
 import { expandHome } from '../lib/path.js';
 
 const MAX_READ_BYTES = 1_048_576; // 1 MB

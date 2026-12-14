@@ -2,7 +2,7 @@
  * Agent 个人技能加载 — 读取 `~/vico/agents/{agent-id}/skills` 下的 Skill。
  *
  * LoopAgent 的 skills 在创建时一次性解析并被实例缓存，无法感知运行期新增的技能；
- * 因此这里提供一个可在每个 turn 调用的加载入口，并由 AgentSkillProcessor 注入提示词与工具。
+ * 因此这里提供一个可在每个 turn 调用的加载入口，并由 AgentPersonalProcessor 注入提示词与工具。
  *
  * 目录结构约定（与全局技能扫描一致，一级子目录含 SKILL.md 即视为一个技能）：
  *
@@ -25,7 +25,7 @@ import { expandHome } from '../lib/path.js';
 /** Agent id 允许的字符集（用于路径拼接前的校验，防目录穿越） */
 const AGENT_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
-/** 个人主页默认根目录（`~` 形式，与 AgentHomeProcessor 的约定一致） */
+/** 个人主页默认根目录（`~` 形式，与 AgentPersonalProcessor 的约定一致） */
 const DEFAULT_HOME_ROOT = '~/vico/agents';
 
 /** 单个 Agent 的技能缓存条目 */
