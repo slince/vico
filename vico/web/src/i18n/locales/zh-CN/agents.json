@@ -108,6 +108,9 @@
   "panel": {
     "tabHome": "首页",
     "tabThreads": "会话记录",
+    "tabFiles": "文件",
+    "filesBack": "返回文件树",
+    "filesRefresh": "刷新",
     "settingsTitle": "设置",
     "sectionAgent": "智能体",
     "sectionMemory": "灵魂与记忆",

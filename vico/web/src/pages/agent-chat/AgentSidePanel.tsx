@@ -1,12 +1,13 @@
 import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useQuery} from '@tanstack/react-query';
-import {Home, MessagesSquare} from 'lucide-react';
+import {FolderTree, Home, MessagesSquare} from 'lucide-react';
 
 import {api} from '@/api/client';
 import {useResizableWidth} from '@/hooks/use-resizable-width';
 import {cn} from '@/lib/utils';
 
+import {AgentFilesTab} from './AgentFilesTab';
 import {AgentHomeTab} from './AgentHomeTab';
 import {AgentSettingsPanel, type PanelAgent} from './AgentSettingsPanel';
 import {AgentThreadsTab} from './AgentThreadsTab';
@@ -17,7 +18,7 @@ interface ThreadItem {
   updatedAt: number;
 }
 
-type PanelTab = 'home' | 'threads';
+type PanelTab = 'home' | 'threads' | 'files';
 
 interface AgentSidePanelProps {
   agentId: string;
@@ -27,9 +28,10 @@ interface AgentSidePanelProps {
 /**
  * Agent 对话页专属的右侧面板。
  *
- * 与 `/chat` 的 ChatSidebar（文件树 / 终端）完全独立：顶部是固定的两个页签，
+ * 与 `/chat` 的 ChatSidebar（文件树 / 终端）完全独立：顶部是固定的三个页签，
  * - 首页：Agent 基础信息 + 齿轮进入编辑（字段与独立配置页一致，改为侧栏布局）
  * - 会话记录：该 Agent 参与的全部会话
+ * - 文件：浏览该 Agent 的个人主页 `~/vico/agents/{id}`（固定根，不受会话 workspace 影响）
  */
 export function AgentSidePanel({agentId, activeThreadId}: AgentSidePanelProps) {
   const {t} = useTranslation('agents');
@@ -68,6 +70,7 @@ export function AgentSidePanel({agentId, activeThreadId}: AgentSidePanelProps) {
   const tabs: {key: PanelTab; label: string; icon: typeof Home}[] = [
     {key: 'home', label: t('panel.tabHome'), icon: Home},
     {key: 'threads', label: t('panel.tabThreads'), icon: MessagesSquare},
+    {key: 'files', label: t('panel.tabFiles'), icon: FolderTree},
   ];
 
   return (
@@ -115,6 +118,10 @@ export function AgentSidePanel({agentId, activeThreadId}: AgentSidePanelProps) {
             <AgentSettingsPanel agent={agent} onBack={() => setEditing(false)} />
           ) : tab === 'home' ? (
             <AgentHomeTab agent={agent} subtitle={subtitle} onEdit={() => setEditing(true)} />
+          ) : tab === 'files' ? (
+            <div className="flex h-full min-h-0 flex-col">
+              <AgentFilesTab agentId={agentId} />
+            </div>
           ) : (
             <AgentThreadsTab
               agentId={agentId}

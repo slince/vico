@@ -70,6 +70,11 @@ export interface FileExplorerProps {
    * 组件据此调用 `GET /api/v1/threads/:directory/fs/listdir` 列出目录下的条目。
    */
   directory: string;
+  /**
+   * 自定义 listdir 地址构造器 — 用于把目录树指向线程 workspace 之外的根
+   * （如 Agent 个人主页）。省略时默认走 `/api/v1/threads/:directory/fs/listdir`。
+   */
+  listDirUrl?: (relPath: string) => string;
   /** 打开文件回调（相对路径 + 文件名） */
   onOpenFile: (path: string, name: string) => void;
   /** 工作目录变化回调（listdir 返回 cwd 时上报，供上层展示/回填） */
@@ -90,7 +95,7 @@ export interface FileExplorerRef {
  * 由上层适配组件负责。
  */
 export const FileExplorer = forwardRef<FileExplorerRef, FileExplorerProps>(
-  function FileExplorer({ directory, onOpenFile, onCwdChange }, ref) {
+  function FileExplorer({ directory, listDirUrl, onOpenFile, onCwdChange }, ref) {
     const [nodes, setNodes] = useState<Record<string, DirNode>>({});
 
     // ref 持有最新 onCwdChange，避免 loadDir 闭包捕获旧引用
@@ -111,10 +116,10 @@ export const FileExplorer = forwardRef<FileExplorerRef, FileExplorerProps>(
         }));
         try {
           const qs = relPath ? `?path=${encodeURIComponent(relPath)}` : '';
-          const res = await fetch(
-            `/api/v1/threads/${directory}/fs/listdir${qs}`,
-            { credentials: 'include' },
-          );
+          const url = listDirUrl
+            ? listDirUrl(relPath)
+            : `/api/v1/threads/${directory}/fs/listdir${qs}`;
+          const res = await fetch(url, { credentials: 'include' });
           const data = await res.json();
           if (data.error) throw new Error(data.error);
           if (!relPath && data.cwd) onCwdChangeRef.current?.(data.cwd);
@@ -139,7 +144,7 @@ export const FileExplorer = forwardRef<FileExplorerRef, FileExplorerProps>(
           }));
         }
       },
-      [directory],
+      [directory, listDirUrl],
     );
 
     /** 展开/收起目录：收起直接折叠，未加载则懒加载 */

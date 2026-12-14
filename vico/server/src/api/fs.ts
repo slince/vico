@@ -23,7 +23,7 @@ const MAX_READ_BYTES = 1_048_576; // 1 MB
  * 检测文件是否为二进制（null byte 启发式）。
  * 检查缓冲区前 1024 字节中 null 字节的数量，超过 3 个则判定为二进制。
  */
-function isBinary(buffer: Buffer): boolean {
+export function isBinary(buffer: Buffer): boolean {
   const sample = buffer.subarray(0, Math.min(buffer.length, 1024));
   let nullCount = 0;
   for (const byte of sample) {

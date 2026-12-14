@@ -108,6 +108,9 @@
   "panel": {
     "tabHome": "Home",
     "tabThreads": "Chats",
+    "tabFiles": "Files",
+    "filesBack": "Back to tree",
+    "filesRefresh": "Refresh",
     "settingsTitle": "Settings",
     "sectionAgent": "Agent",
     "sectionMemory": "Soul & memory",

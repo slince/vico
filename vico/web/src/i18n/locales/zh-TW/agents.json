@@ -108,6 +108,9 @@
   "panel": {
     "tabHome": "首頁",
     "tabThreads": "會話記錄",
+    "tabFiles": "檔案",
+    "filesBack": "返回檔案樹",
+    "filesRefresh": "重新整理",
     "settingsTitle": "設定",
     "sectionAgent": "智慧體",
     "sectionMemory": "靈魂與記憶",

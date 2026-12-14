@@ -12,6 +12,7 @@ import { threadRoutes } from './threads.js';
 import { execApprovalRoutes } from './exec-approvals.js';
 import { observabilityRoutes } from './observability.js';
 import { fsRoutes } from './fs.js';
+import { agentHomeFsRoutes } from './agent-home-fs.js';
 import { providerRoutes } from './providers.js';
 import { terminalRoutes } from './terminal.js';
 import { appRoutes } from './apps.js';
@@ -29,6 +30,7 @@ export function registerRoutes(app: Hono<{ Variables: Variables }>) {
   execApprovalRoutes(app);
   observabilityRoutes(app);
   fsRoutes(app);
+  agentHomeFsRoutes(app);
   providerRoutes(app);
   terminalRoutes(app);
   appRoutes(app);
