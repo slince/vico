@@ -57,7 +57,8 @@ export function resolveToolPath(workspace: string | undefined, targetPath: strin
 
   if (!workspace) {
     throw new Error(
-      `"${targetPath}" 是相对路径，但当前会话未配置 workspace。请改用绝对路径（支持 ~ 开头），或为该 Agent 配置 workspace。`,
+      `"${targetPath}" is a relative path, but no workspace is configured for this session. ` +
+      'Use an absolute path instead (a leading ~ is supported), or configure a workspace for this agent.',
     );
   }
   return resolve(normalizeWorkspace(workspace), expanded);
