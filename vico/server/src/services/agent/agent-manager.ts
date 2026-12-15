@@ -3,6 +3,7 @@ import {schema} from '../../db/db.js';
 import type {AppDb} from '../../db/db.js';
 import type {ModelManager} from '../model/model-manager.js';
 import {allocateAgentId, isUniqueViolation} from './agent-id.js';
+import {ensureAgentHome, isValidAgentId} from '../../agent/agent-home.js';
 import {
   type AgentDetail,
   type AgentRuntimeConfig,
@@ -51,17 +52,20 @@ export class AgentManager {
   }
 
   /**
-   * 补齐 llm 字段 —— 供前端模型选择器读取 provider + model，
-   * 以及对话区读取上下文窗口。列表与详情共用。
+   * 补齐详情字段 —— 默认工作区（个人主页）恒填，
+   * llm 供前端模型选择器读取 provider + model，以及对话区读取上下文窗口。列表与详情共用。
    */
   private async withLlm(detail: AgentDetail): Promise<AgentDetail> {
-    if (!detail.model_id) return detail;
+    // 工作区不依赖模型，先填再走模型分支，避免无模型的 Agent 拿不到
+    const withWorkspace: AgentDetail = { ...detail, workspace: this.resolveWorkspace(detail.id) };
 
-    const model = await this.modelManager.getById(detail.model_id);
-    if (!model) return detail;
+    if (!withWorkspace.model_id) return withWorkspace;
+
+    const model = await this.modelManager.getById(withWorkspace.model_id);
+    if (!model) return withWorkspace;
 
     return {
-      ...detail,
+      ...withWorkspace,
       llm: {
         provider: model.provider,
         model: model.model_name,
@@ -115,8 +119,19 @@ export class AgentManager {
       model,
       instructions,
       agent,
-      workspace: this.workspacePath,
+      // 默认工作区 = Agent 个人主页（`~/vico/agents/{id}`）；id 无法安全拼路径时回退环境级工作区
+      workspace: this.resolveWorkspace(agent.id),
     };
+  }
+
+  /**
+   * Agent 的默认工作区（绝对路径）。
+   *
+   * 正常取个人主页 `~/vico/agents/{id}`，并顺带确保目录存在；
+   * 存量异常 id（含非法字符，无法安全拼路径）回退到环境级工作区。
+   */
+  private resolveWorkspace(agentId: string): string {
+    return isValidAgentId(agentId) ? ensureAgentHome(agentId) : this.workspacePath;
   }
 
   async create(input: unknown): Promise<AgentDetail> {
@@ -148,6 +163,8 @@ export class AgentManager {
           created_at: now,
           updated_at: now,
         }).run();
+        // 落地个人主页目录，保证「文件」页签与首条会话的工作区立刻可用
+        this.resolveWorkspace(id);
         return (await this.getById(id))!;
       } catch (err) {
         if (!isUniqueViolation(err) || attempt === 2) throw err;

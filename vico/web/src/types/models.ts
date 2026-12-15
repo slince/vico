@@ -12,6 +12,13 @@ export interface Agent {
   name: string;
   /** 是否为默认 Agent（1=是，0=否），全局只有一个默认 Agent */
   is_default: number;
+  /**
+   * 默认工作区绝对路径 —— Agent 个人主页（`~/vico/agents/{id}` 展开后）。
+   *
+   * 新建会话时后端会把它写进 `thread.metadata.workspace`，
+   * 所以「绑定的工作区 === 本字段」即该 Agent 自己的会话，而不是外部工作区。
+   */
+  workspace?: string;
   /** 解析后的 LLM 模型信息（来自 model_configs），列表接口返回；无模型时缺省 */
   llm?: {
     provider: string;
@@ -36,8 +43,9 @@ export interface Thread {
   /**
    * 会话元数据（后端原样透传）。
    *
-   * `metadata.workspace` 表示该会话绑定的工作区；缺省即「未绑定」——
-   * 创建会话时不再兜底默认工作区，因此不能用它为空推断出任何默认目录。
+   * `metadata.workspace` 表示该会话绑定的工作区。经 Agent 创建的会话会兜底写入
+   * Agent 个人主页（`~/vico/agents/{id}`），只有历史遗留或显式清空的会话才缺省；
+   * 缺省即「未绑定」。
    */
   metadata?: { workspace?: string; [key: string]: unknown };
 }

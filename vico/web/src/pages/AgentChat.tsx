@@ -27,6 +27,8 @@ import {
 interface AgentSummary {
   id: string;
   name: string;
+  /** 默认工作区（个人主页绝对路径）—— 用它区分「Agent 自己的会话」与外部工作区会话 */
+  workspace?: string;
   avatar_icon?: string;
   avatar_color?: string;
   enabled?: number;
@@ -114,6 +116,7 @@ export default function AgentChat() {
     <div className="flex items-center gap-1">
       <AgentThreadSwitcher
         agentId={agent.id}
+        agentWorkspace={agent.workspace}
         mainThreadId={mainThread?.threadId}
         activeThreadId={activeThreadId}
         threads={threadList}

@@ -187,6 +187,8 @@ export class AgentFactory {
       temperature: a.temperature ?? 0.7,
       maxSteps: a.max_steps ?? 10,
       compaction: toCompactionSettings(this.memoryConfig.compaction),
+      // 已由 AgentManager 解析为 Agent 个人主页（`~/vico/agents/{id}` 的绝对路径），
+      // 不在此再次兜底：会话创建时 LoopAgent 会把它一次性写入 metadata.workspace。
       workspace,
     };
   }

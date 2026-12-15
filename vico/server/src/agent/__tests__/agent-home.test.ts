@@ -1,7 +1,27 @@
 // @vico/server - 个人主页路径约定测试
 
-import { describe, expect, it } from 'vitest';
-import { AGENT_HOME_ROOT, agentHomePath, agentSubDir, isValidAgentId } from '../agent-home.js';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { homedir } from 'node:os';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  AGENT_HOME_ROOT,
+  agentHomeAbsolutePath,
+  agentHomePath,
+  agentSubDir,
+  ensureAgentHome,
+  isValidAgentId,
+} from '../agent-home.js';
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  while (tempDirs.length) {
+    const dir = tempDirs.pop()!;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 describe('agent-home', () => {
   it('默认根目录下拼接主页与子目录', () => {
@@ -22,5 +42,21 @@ describe('agent-home', () => {
     expect(isValidAgentId('../escape')).toBe(false);
     expect(isValidAgentId('a/b')).toBe(false);
     expect(isValidAgentId('')).toBe(false);
+  });
+
+  it('默认主页展开为绝对路径', () => {
+    expect(agentHomeAbsolutePath('agent-1')).toBe(join(homedir(), 'vico', 'agents', 'agent-1'));
+  });
+
+  it('ensureAgentHome 幂等创建主页目录', () => {
+    const root = mkdtempSync(join(tmpdir(), 'vico-agenthome-'));
+    tempDirs.push(root);
+
+    const abs = ensureAgentHome('ke-fu-zhu-shou', root);
+    expect(abs).toBe(join(root, 'ke-fu-zhu-shou'));
+    expect(statSync(abs).isDirectory()).toBe(true);
+
+    // 重复调用不抛错（幂等）
+    expect(ensureAgentHome('ke-fu-zhu-shou', root)).toBe(abs);
   });
 });

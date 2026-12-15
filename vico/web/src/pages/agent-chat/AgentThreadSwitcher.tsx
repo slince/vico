@@ -22,6 +22,13 @@ export interface AgentThreadSummary {
 interface AgentThreadSwitcherProps {
   /** 所属 Agent，用于拼「Agent 会话」路由 */
   agentId: string;
+  /**
+   * 该 Agent 的默认工作区（个人主页 `~/vico/agents/{id}`）。
+   *
+   * 后端创建会话时会兜底写入这个路径，语义上仍是「Agent 自己的会话」，
+   * 因此与它相同的 workspace 不单独成 tab，统一归入「Agent 会话」。
+   */
+  agentWorkspace?: string;
   /** 主对话 id — 它的路由是 /agents/:id（不带 /t/:threadId） */
   mainThreadId?: string;
   /** 当前正在看的会话 */
@@ -35,11 +42,19 @@ interface AgentThreadSwitcherProps {
 /** 未绑定工作区的分组 key（空串，避免和真实路径冲突） */
 const UNGROUPED_KEY = '';
 
-/** 取会话绑定的工作区；空白或非字符串视为未绑定 */
-function workspaceOf(thread: AgentThreadSummary): string {
+/** 路径比较前归一化：去掉末尾斜杠、合并重复斜杠 */
+function normalizePath(path: string): string {
+  return path.replace(/\/+/g, '/').replace(/\/+$/, '');
+}
+
+/** 取会话绑定的工作区；空白、非字符串、或等于 Agent 自身主页时视为未绑定 */
+function workspaceOf(thread: AgentThreadSummary, agentWorkspace?: string): string {
   const raw = thread.metadata?.workspace;
   if (typeof raw !== 'string') return UNGROUPED_KEY;
-  return raw.trim() || UNGROUPED_KEY;
+  const path = raw.trim();
+  if (!path) return UNGROUPED_KEY;
+  if (agentWorkspace && normalizePath(path) === normalizePath(agentWorkspace)) return UNGROUPED_KEY;
+  return path;
 }
 
 /** 展示用名称 — 取路径末段，未绑定返回空串由调用方兜底文案 */
@@ -56,14 +71,15 @@ interface WorkspaceGroup {
 /**
  * Agent 对话页顶部的会话切换器。
  *
- * 按会话绑定的 workspace 分成多个 tab（未绑定 workspace 的归入「Agent 会话」），
+ * 按会话绑定的 workspace 分成多个 tab（未绑定、或绑定到 Agent 自身主页的归入「Agent 会话」），
  * tab 过多时横向滚动 / 滑动切换；tab 下列出该组的会话。
  *
- * 跳转规则：绑定了 workspace 的会话属于普通 chat 页（`/chat/:threadId`），
- * 未绑定的属于 Agent 会话（`/agents/:id` 或 `/agents/:id/t/:threadId`）。
+ * 跳转规则：绑定了外部 workspace 的会话属于普通 chat 页（`/chat/:threadId`），
+ * 未绑定 / 绑定自身主页的属于 Agent 会话（`/agents/:id` 或 `/agents/:id/t/:threadId`）。
  */
 export function AgentThreadSwitcher({
   agentId,
+  agentWorkspace,
   mainThreadId,
   activeThreadId,
   threads,
@@ -79,7 +95,7 @@ export function AgentThreadSwitcher({
   const groups = useMemo<WorkspaceGroup[]>(() => {
     const map = new Map<string, AgentThreadSummary[]>();
     for (const thread of threads) {
-      const key = workspaceOf(thread);
+      const key = workspaceOf(thread, agentWorkspace);
       const bucket = map.get(key);
       if (bucket) bucket.push(thread);
       else map.set(key, [thread]);
@@ -97,13 +113,13 @@ export function AgentThreadSwitcher({
       result.push({ key, label: basename(key), threads: list });
     }
     return result;
-  }, [threads, t]);
+  }, [threads, t, agentWorkspace]);
 
   // 当前会话所在的分组 — 打开面板时对齐到它
   const activeGroupKey = useMemo(() => {
     const current = threads.find((thread) => thread.id === activeThreadId);
-    return current ? workspaceOf(current) : UNGROUPED_KEY;
-  }, [threads, activeThreadId]);
+    return current ? workspaceOf(current, agentWorkspace) : UNGROUPED_KEY;
+  }, [threads, activeThreadId, agentWorkspace]);
 
   const [activeKey, setActiveKey] = useState(activeGroupKey);
 
@@ -123,7 +139,7 @@ export function AgentThreadSwitcher({
 
   const go = (thread: AgentThreadSummary) => {
     setOpen(false);
-    if (workspaceOf(thread) !== UNGROUPED_KEY) {
+    if (workspaceOf(thread, agentWorkspace) !== UNGROUPED_KEY) {
       navigate(`/chat/${thread.id}`);
       return;
     }
@@ -192,7 +208,7 @@ export function AgentThreadSwitcher({
           {activeGroup && activeGroup.threads.length > 0 ? (
             activeGroup.threads.map((thread) => {
               const isActive = thread.id === activeThreadId;
-              const hasWorkspace = workspaceOf(thread) !== UNGROUPED_KEY;
+              const hasWorkspace = workspaceOf(thread, agentWorkspace) !== UNGROUPED_KEY;
               return (
                 <button
                   key={thread.id}

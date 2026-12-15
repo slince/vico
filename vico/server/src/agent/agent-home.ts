@@ -10,6 +10,10 @@
  *
  * 路径统一以 `~` 形式对外展示（提示词里更易读），读取磁盘前再经 `expandHome` 展开。
  */
+import { mkdirSync } from 'node:fs';
+
+import { expandHome } from '../lib/path.js';
+
 /** Agent id 允许的字符集（用于路径拼接前的校验，防目录穿越） */
 export const AGENT_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
@@ -48,4 +52,34 @@ export function agentSubDir(agentId: string, sub?: string, root: string = AGENT_
  */
 export function agentHomePath(agentId: string, root: string = AGENT_HOME_ROOT): string {
   return agentSubDir(agentId, undefined, root);
+}
+
+/**
+ * Agent 个人主页目录（绝对路径，`~` 已展开）。
+ *
+ * 作为 Agent 的默认工作区使用：`AgentRuntimeConfig.workspace` 取这个值，
+ * 于是新建会话时 `metadata.workspace` 落库为 Agent 自己的主页，
+ * 每个 Agent 的会话天然相互隔离，且与右侧「文件」页签同根。
+ *
+ * @param agentId - Agent id
+ * @param root - 主页根目录，默认 {@link AGENT_HOME_ROOT}
+ * @returns 形如 `/Users/xxx/vico/agents/{agent-id}` 的绝对路径
+ */
+export function agentHomeAbsolutePath(agentId: string, root: string = AGENT_HOME_ROOT): string {
+  return expandHome(agentHomePath(agentId, root));
+}
+
+/**
+ * 确保 Agent 个人主页目录存在（幂等），返回绝对路径。
+ *
+ * Agent 创建时调用，避免「首次打开文件页签 / 首次对话」前目录不存在导致的空视图。
+ *
+ * @param agentId - Agent id
+ * @param root - 主页根目录，默认 {@link AGENT_HOME_ROOT}
+ * @returns 主页绝对路径
+ */
+export function ensureAgentHome(agentId: string, root: string = AGENT_HOME_ROOT): string {
+  const abs = agentHomeAbsolutePath(agentId, root);
+  mkdirSync(abs, { recursive: true });
+  return abs;
 }

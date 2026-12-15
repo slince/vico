@@ -25,6 +25,8 @@ export interface AgentRow {
 
 /** Agent 详情/列表类型 */
 export interface AgentDetail extends AgentRow {
+  /** 默认工作区绝对路径（`~/vico/agents/{id}` 展开后），由 list()/getById() 填充 */
+  workspace?: string;
   /** 解析后的 LLM 模型信息（provider + model + 上下文窗口/输出上限），由 list() 填充；详情等其它场景可能为空 */
   llm?: {
     provider: string;
@@ -52,7 +54,7 @@ export interface AgentRuntimeConfig {
   model: ModelConfigRow;
   /** 编译后的基础系统指令（system_prompt + Skill 提示词），不含任务级动态内容 */
   instructions: string;
-  /** 工作空间路径（来自全局配置） */
+  /** 默认工作区绝对路径（Agent 个人主页 `~/vico/agents/{id}`；id 非法时回退全局配置的 fs.base_path） */
   workspace?: string;
 }
 
