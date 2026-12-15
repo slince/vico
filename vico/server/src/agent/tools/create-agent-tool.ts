@@ -14,6 +14,12 @@
  */
 import { z } from 'zod';
 import { createTool } from '@vico/tool';
+import {
+  AGENT_AVATAR_COLOR_KEYS,
+  AGENT_AVATAR_ICON_KEYS,
+  DEFAULT_AVATAR_COLOR,
+  DEFAULT_AVATAR_ICON,
+} from '../../services/agent/avatar.js';
 import type { AgentManager } from '../../services/agent/agent-manager.js';
 import type { ModelManager } from '../../services/model/model-manager.js';
 
@@ -44,8 +50,18 @@ const inputSchema = z.object({
     .describe('模型 ID；新建时不填用默认对话模型，更新时不填保持原模型'),
   temperature: z.number().min(0).max(2).optional().describe('采样温度，默认 0.7'),
   max_steps: z.number().int().positive().optional().describe('单轮最大工具调用步数，默认 10'),
-  avatar_icon: z.string().max(32).optional().describe('头像图标 key，默认 bot'),
-  avatar_color: z.string().max(24).optional().describe('头像底色 key，默认 slate'),
+  avatar_icon: z
+    .enum(AGENT_AVATAR_ICON_KEYS)
+    .optional()
+    .describe(
+      `头像图标 key，可选：${AGENT_AVATAR_ICON_KEYS.join(' / ')}；默认 ${DEFAULT_AVATAR_ICON}`,
+    ),
+  avatar_color: z
+    .enum(AGENT_AVATAR_COLOR_KEYS)
+    .optional()
+    .describe(
+      `头像底色 key，可选：${AGENT_AVATAR_COLOR_KEYS.join(' / ')}；默认 ${DEFAULT_AVATAR_COLOR}`,
+    ),
 });
 
 /** 工具出参 — 回给前端渲染与模型复述 */

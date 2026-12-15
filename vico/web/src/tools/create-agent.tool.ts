@@ -7,8 +7,14 @@
  */
 import {z} from 'zod/v4';
 import {UserRoundPlus} from 'lucide-react';
+import {AGENT_AVATAR_COLORS, AGENT_AVATAR_ICONS} from '@/components/agent-avatar';
 import {CreateAgentRenderer} from './ToolUIs/create-agent-ui';
 import type {ToolRunActivitySummary, VicoToolkitDefinitionEntry} from './tool-summary';
+
+/** 头像图标 key 列表 — 与 AgentAvatar 的图标表同源，避免枚举漂移 */
+const AVATAR_ICON_KEYS = Object.keys(AGENT_AVATAR_ICONS) as [string, ...string[]];
+/** 头像底色 key 列表 — 与 AgentAvatar 的色板同源 */
+const AVATAR_COLOR_KEYS = Object.keys(AGENT_AVATAR_COLORS) as [string, ...string[]];
 
 const createAgentSchema = z.object({
   agent_id: z.string().optional(),
@@ -17,8 +23,8 @@ const createAgentSchema = z.object({
   model_id: z.string().optional(),
   temperature: z.number().optional(),
   max_steps: z.number().int().optional(),
-  avatar_icon: z.string().optional(),
-  avatar_color: z.string().optional(),
+  avatar_icon: z.enum(AVATAR_ICON_KEYS).optional(),
+  avatar_color: z.enum(AVATAR_COLOR_KEYS).optional(),
 });
 
 const createAgentOutputSchema = z.object({
