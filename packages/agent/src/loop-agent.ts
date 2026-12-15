@@ -155,8 +155,9 @@ export class LoopAgent
    */
   async createThread(options: CreateThreadOptions = {}): Promise<Thread> {
     const id = `${this.id}-${randomUUID()}`;
-    // 不兜底 agent 级 workspace：未显式传入即「未绑定工作区」，由会话自身决定后续是否绑定
-    const workspace = options.workspace;
+    // 唯一允许兜底的位置：创建会话时用 agent 级 workspace 作为默认值，并一次性落库到 metadata。
+    // 之后运行时（turn 起始、服务端 getThreadWorkspace）只认 metadata.workspace，不再二次兜底。
+    const workspace = options.workspace ?? this.workspace;
     const metadata: ThreadMetadata = { ...options.metadata };
     if (workspace) metadata.workspace = workspace;
     else delete metadata.workspace;
