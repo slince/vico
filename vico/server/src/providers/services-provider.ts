@@ -24,10 +24,8 @@ import { loadAgentMemory } from '../agent/agent-memory-loader.js';
 import { weatherTool } from '../agent/tools/weather-tool.js';
 import { createCreateAgentTool } from '../agent/tools/create-agent-tool.js';
 import { createListAgentsTool } from '../agent/tools/list-agents-tool.js';
-import {
-  createCreateScheduledTaskTool,
-  createListScheduledTasksTool,
-} from '../agent/tools/scheduled-task-tool.js';
+import { createCreateScheduledTaskTool } from '../agent/tools/create-scheduled-task-tool.js';
+import { createListScheduledTasksTool } from '../agent/tools/list-scheduled-tasks-tool.js';
 import { meta, providers } from '../llm/providers/index.js';
 import type { ServerServiceProvider } from '../tokens.js';
 import { AppManager } from '../apps/app-manager.js';
