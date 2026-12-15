@@ -20,6 +20,8 @@ import {webFetchTool} from './web-fetch.tool';
 import {delegateTool} from './delegate.tool';
 import {createAgentTool} from './create-agent.tool';
 import {listAgentsTool} from './list-agents.tool';
+import {createScheduledTaskTool} from './create-scheduled-task.tool';
+import {listScheduledTasksTool} from './list-scheduled-tasks.tool';
 import {semanticMemoryTool} from './semantic-memory.tool';
 
 export const toolkit = defineToolkit({
@@ -56,6 +58,12 @@ export const toolkit = defineToolkit({
 
   // List agents（只读）
   list_agents: listAgentsTool,
+
+  // Create scheduled task（服务端 policy=always，必须审批；新建/更新双模式）
+  create_scheduled_task: createScheduledTaskTool,
+
+  // List scheduled tasks（只读）
+  list_scheduled_tasks: listScheduledTasksTool,
 
   // Semantic memory
   update_semantic_memory: semanticMemoryTool,
