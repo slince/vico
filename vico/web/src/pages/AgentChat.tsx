@@ -11,6 +11,7 @@ import { ChevronDown, MessageSquarePlus, SlidersHorizontal } from 'lucide-react'
 // 3. API / Hooks / Store
 import { api } from '@/api/client';
 import { useAssistantRuntime } from '@/hooks/use-assistant-runtime';
+import { ChatScopeProvider } from '@/providers/chat-provider';
 import { useAgentSelection } from '@/stores/agent-selection';
 import { toolkit } from '@/tools/toolkit';
 
@@ -225,13 +226,15 @@ function AgentRuntime({ agentId, threadId, activeThreadId, headerLeading, header
 
   return (
     <AssistantRuntimeProvider runtime={runtime} aui={aui}>
-      <ChatPanel
-        threadId={threadId}
-        headerLeading={headerLeading}
-        headerActions={headerActions}
-        titleOverride={titleOverride}
-        rightPanel={<AgentSidePanel agentId={agentId} activeThreadId={activeThreadId ?? threadId} />}
-      />
+      <ChatScopeProvider threadId={threadId}>
+        <ChatPanel
+          threadId={threadId}
+          headerLeading={headerLeading}
+          headerActions={headerActions}
+          titleOverride={titleOverride}
+          rightPanel={<AgentSidePanel agentId={agentId} activeThreadId={activeThreadId ?? threadId} />}
+        />
+      </ChatScopeProvider>
     </AssistantRuntimeProvider>
   );
 }

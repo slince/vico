@@ -45,22 +45,30 @@ export class AgentManager {
 
     const result: AgentDetail[] = [];
     for (const a of rows) {
-      const detail: AgentDetail = { ...a };
-      // 解析模型配置，供前端模型选择器读取 provider + model
-      if (a.model_id) {
-        const model = await this.modelManager.getById(a.model_id);
-        if (model) {
-          detail.llm = {
-            provider: model.provider,
-            model: model.model_name,
-            context_window: model.context_window,
-            max_output_tokens: model.max_output_tokens,
-          };
-        }
-      }
-      result.push(detail);
+      result.push(await this.withLlm({ ...a }));
     }
     return result;
+  }
+
+  /**
+   * 补齐 llm 字段 —— 供前端模型选择器读取 provider + model，
+   * 以及对话区读取上下文窗口。列表与详情共用。
+   */
+  private async withLlm(detail: AgentDetail): Promise<AgentDetail> {
+    if (!detail.model_id) return detail;
+
+    const model = await this.modelManager.getById(detail.model_id);
+    if (!model) return detail;
+
+    return {
+      ...detail,
+      llm: {
+        provider: model.provider,
+        model: model.model_name,
+        context_window: model.context_window,
+        max_output_tokens: model.max_output_tokens,
+      },
+    };
   }
 
   async getById(id: string): Promise<AgentDetail | null> {
@@ -70,7 +78,7 @@ export class AgentManager {
       .get();
 
     if (!agent) return null;
-    return { ...agent };
+    return this.withLlm({ ...agent });
   }
 
   /**

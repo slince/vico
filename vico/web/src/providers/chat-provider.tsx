@@ -30,9 +30,50 @@ interface ChatContextType {
   threadId: string;
   /** 是否处于 Chat 路由（/chat 或 /chat/:threadId） */
   isChatRoute: boolean;
+  /**
+   * 当前对话作用域：
+   * - `chat`：/chat 系列路由，由路径推导 threadId；
+   * - `agent`：Agent 对话页（/agents/:id、/agents/:id/t/:threadId），由上层显式覆盖；
+   * - `none`：其它页面（无对话区）。
+   *
+   * composer 中的动作按钮按作用域决定是否展示，避免用 pathname 猜。
+   */
+  scope: ChatScope;
 }
 
+export type ChatScope = 'chat' | 'agent' | 'none';
+
 const ChatContext = createContext<ChatContextType | null>(null);
+
+/** Agent 对话页对 chat 上下文的覆盖 —— 只覆盖显式声明的字段 */
+interface ChatScopeOverride {
+  threadId?: string;
+  scope: Extract<ChatScope, 'agent'>;
+}
+
+const ChatScopeOverrideContext = createContext<ChatScopeOverride | null>(null);
+
+/**
+ * Agent 对话页的作用域覆盖层。
+ *
+ * 包在 Agent 对话区的根节点上，让复用的 chat 组件（ChatPanel / composer 动作）
+ * 拿到正确的 threadId 与作用域，而不必从 pathname 反推（`/agents/:id` 不匹配
+ * `/chat` 规则）。
+ */
+export function ChatScopeProvider({
+  threadId,
+  children,
+}: {
+  threadId?: string;
+  children: ReactNode;
+}) {
+  const value = useMemo<ChatScopeOverride>(() => ({ threadId, scope: 'agent' }), [threadId]);
+  return (
+    <ChatScopeOverrideContext.Provider value={value}>
+      {children}
+    </ChatScopeOverrideContext.Provider>
+  );
+}
 
 /** 从 pathname 解析 threadId：/chat/:threadId → threadId，否则返回空串 */
 function getThreadIdFromPath(pathname: string): string {
@@ -117,7 +158,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const aui = useAui({ tools: Tools({ toolkit }) });
 
   const value = useMemo<ChatContextType>(
-    () => ({ threadId, isChatRoute }),
+    () => ({ threadId, isChatRoute, scope: isChatRoute ? 'chat' : 'none' }),
     [threadId, isChatRoute],
   );
 
@@ -136,9 +177,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** 读取 Chat 全局状态，必须在 ChatProvider 内使用 */
-export function useChat() {
+/**
+ * 读取 Chat 全局状态，必须在 ChatProvider 内使用。
+ *
+ * 处于 Agent 对话页的 `ChatScopeProvider` 内时，threadId 与 scope 以覆盖值为准，
+ * 这样复用的 chat 组件不必依赖 `/chat` 这样的路径特征。
+ */
+export function useChat(): ChatContextType {
   const ctx = useContext(ChatContext);
+  const override = useContext(ChatScopeOverrideContext);
   if (!ctx) throw new Error('useChat must be used within ChatProvider');
-  return ctx;
+
+  if (!override) return ctx;
+
+  return {
+    ...ctx,
+    threadId: override.threadId ?? '',
+    scope: override.scope,
+  };
 }

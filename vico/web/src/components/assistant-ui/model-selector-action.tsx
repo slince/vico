@@ -41,19 +41,20 @@ function toModelOptions(catalog: LlmCatalog, providerId: string): ModelOption[] 
  * 默认选中 Agent 绑定的模型名（`llm.model`）。切换 Agent 时通过 key 强制重建以刷新默认值。
  */
 export function ModelSelectorAction() {
-  const { isChatRoute } = useChat();
+  const { scope } = useChat();
+  const inConversation = scope === 'chat' || scope === 'agent';
   const selectedAgent = useAgentSelection((s) => s.selectedAgent);
 
   const { data: catalog } = useQuery<LlmCatalog>({
     queryKey: ['llm-providers'],
     queryFn: () => api('/llm-providers'),
-    enabled: isChatRoute,
+    enabled: inConversation,
   });
 
   const providerId = selectedAgent?.llm?.provider;
   const models = catalog && providerId ? toModelOptions(catalog, providerId) : [];
 
-  if (!isChatRoute || !providerId || models.length === 0) return null;
+  if (!inConversation || !providerId || models.length === 0) return null;
 
   return (
     <ModelSelector

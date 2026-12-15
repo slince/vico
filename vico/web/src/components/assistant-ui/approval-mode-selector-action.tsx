@@ -67,11 +67,12 @@ type ApprovalModeConfig = LanguageModelConfig & { approvalMode?: ApprovalMode };
  *
  * 选中值通过 assistant-ui 的 modelContext 机制随请求注入 body.config.approvalMode，
  * 由服务端解析为 run 级审批策略（覆盖 agent 默认 resolver 链）。
- * 仅在 Chat 路由下渲染（Agent 详情页测试区不显示）。
+ * 在 Chat 路由与 Agent 对话页均渲染（scope 由 useChat 显式给出）。
  */
 export function ApprovalModeSelectorAction() {
   const { t } = useTranslation("assistant");
-  const { isChatRoute } = useChat();
+  const { scope } = useChat();
+  const inConversation = scope === 'chat' || scope === 'agent';
   const api = useAui();
   const [mode, setMode] = useState<ApprovalMode>(DEFAULT_MODE);
 
@@ -85,8 +86,8 @@ export function ApprovalModeSelectorAction() {
     });
   }, [api, mode]);
 
-  // 非 Chat 路由（如 Agent 详情页测试区）不展示选择器
-  if (!isChatRoute) return null;
+  // 不在对话区（如 Agent 列表页）时不展示选择器
+  if (!inConversation) return null;
 
   const current = APPROVAL_MODES.find((m) => m.id === mode) ?? APPROVAL_MODES[0];
 
