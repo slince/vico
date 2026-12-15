@@ -94,7 +94,9 @@
     "title": "切换会话",
     "current": "当前会话",
     "main": "主对话",
-    "new": "新建对话"
+    "new": "新建对话",
+    "agentSessions": "Agent 会话",
+    "empty": "该分组暂无会话"
   },
   "createDialogPromptLabel": "提示词",
   "createDialogPromptPlaceholder": "描述这个 Agent 要做什么，例如：负责把用户反馈归类并生成周报",

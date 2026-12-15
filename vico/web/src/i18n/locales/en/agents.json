@@ -94,7 +94,9 @@
     "title": "Switch conversation",
     "current": "Conversation",
     "main": "Main conversation",
-    "new": "New conversation"
+    "new": "New conversation",
+    "agentSessions": "Agent chats",
+    "empty": "No conversations in this group"
   },
   "createDialogPromptLabel": "Prompt",
   "createDialogPromptPlaceholder": "Describe what this agent should do, e.g. triage user feedback and produce a weekly report",

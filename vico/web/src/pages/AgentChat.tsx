@@ -6,7 +6,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AssistantRuntimeProvider, Tools, useAui } from '@assistant-ui/react';
-import { ChevronDown, MessageSquarePlus, SlidersHorizontal } from 'lucide-react';
 
 // 3. API / Hooks / Store
 import { api } from '@/api/client';
@@ -17,18 +16,13 @@ import { toolkit } from '@/tools/toolkit';
 
 // 4. UI / 子组件
 import { AgentAvatar } from '@/components/agent-avatar';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ChatPanel } from './chat/ChatPanel';
 import { AgentSidePanel } from './agent-chat/AgentSidePanel';
+import {
+  AgentThreadSwitcher,
+  type AgentThreadSummary,
+} from './agent-chat/AgentThreadSwitcher';
 
 interface AgentSummary {
   id: string;
@@ -37,12 +31,6 @@ interface AgentSummary {
   avatar_color?: string;
   enabled?: number;
   is_default?: number;
-}
-
-interface ThreadSummary {
-  id: string;
-  title: string | null;
-  updatedAt?: number;
 }
 
 /**
@@ -79,7 +67,7 @@ export default function AgentChat() {
 
   const { data: threads } = useQuery({
     queryKey: ['agent', agentId, 'threads'],
-    queryFn: () => api<ThreadSummary[]>(`/threads?agent_id=${agentId}`),
+    queryFn: () => api<AgentThreadSummary[]>(`/threads?agent_id=${agentId}`),
     enabled: !!agentId,
   });
 
@@ -93,7 +81,7 @@ export default function AgentChat() {
   }, [agent, setSelectedAgent]);
 
   const { mutate: createThread, isPending: creating } = useMutation({
-    mutationFn: () => api<ThreadSummary>('/threads', {
+    mutationFn: () => api<AgentThreadSummary>('/threads', {
       method: 'POST',
       body: JSON.stringify({ agentId }),
     }),
@@ -120,57 +108,18 @@ export default function AgentChat() {
     );
   }
 
-  const isMain = !!activeThreadId && activeThreadId === mainThread?.threadId;
-  // 普通计算即可 —— 不能放在上面的 early return 之后用 useMemo，否则 hooks 数量在
-  // loading → loaded 两次渲染间不一致，直接抛 "Rendered more hooks than during previous render"
   const threadList = threads ?? [];
-  const mainThreadItem = threadList.find((t) => t.id === mainThread?.threadId);
-  const orderedThreads = mainThreadItem
-    ? [mainThreadItem, ...threadList.filter((t) => t.id !== mainThreadItem.id)]
-    : threadList;
 
   const headerActions = (
     <div className="flex items-center gap-1">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="gap-1 px-2 text-xs">
-            <SlidersHorizontal className="size-4" />
-            <span className="hidden sm:inline">
-              {isMain ? t('thread.main') : t('thread.current')}
-            </span>
-            <ChevronDown className="size-3 opacity-60" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
-          <DropdownMenuLabel>{t('thread.title')}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {orderedThreads.slice(0, 10).map((thread) => (
-            <DropdownMenuItem
-              key={thread.id}
-              onSelect={() => {
-                navigate(
-                  thread.id === mainThread?.threadId
-                    ? `/agents/${agentId}`
-                    : `/agents/${agentId}/t/${thread.id}`,
-                );
-              }}
-              className="gap-2"
-            >
-              <span className="truncate">
-                {thread.id === mainThread?.threadId
-                  ? t('thread.main')
-                  : thread.title || t('threads:newChat')}
-              </span>
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={creating} onSelect={() => createThread()} className="gap-2">
-            <MessageSquarePlus className="size-4" />
-            {t('thread.new')}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
+      <AgentThreadSwitcher
+        agentId={agent.id}
+        mainThreadId={mainThread?.threadId}
+        activeThreadId={activeThreadId}
+        threads={threadList}
+        creating={creating}
+        onCreate={() => createThread()}
+      />
     </div>
   );
 
