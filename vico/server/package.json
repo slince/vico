@@ -50,6 +50,7 @@
     "mammoth": "^1.12.0",
     "pdf-parse": "^1.1.1",
     "pino": "catalog:",
+    "pinyin-pro": "^3.29.5",
     "uuid": "^10.0.0",
     "ws": "^8.21.3",
     "yaml": "catalog:",

@@ -1,8 +1,8 @@
 import {count, desc, eq} from 'drizzle-orm';
-import {v4 as uuid} from 'uuid';
 import {schema} from '../../db/db.js';
 import type {AppDb} from '../../db/db.js';
 import type {ModelManager} from '../model/model-manager.js';
+import {allocateAgentId, isUniqueViolation} from './agent-id.js';
 import {
   type AgentDetail,
   type AgentRuntimeConfig,
@@ -114,24 +114,39 @@ export class AgentManager {
   async create(input: unknown): Promise<AgentDetail> {
     const data = createAgentSchema.parse(input) as CreateAgentInput;
     const db = this.db;
-    const id = uuid();
     const now = Date.now();
 
-    await db.insert(agents).values({
-      id,
-      name: data.name,
-      avatar_icon: data.avatar_icon,
-      avatar_color: data.avatar_color,
-      system_prompt: data.system_prompt,
-      model_id: data.model_id,
-      temperature: data.temperature,
-      max_steps: data.max_steps,
-      rag_mode: data.rag_mode,
-      enabled: 1,
-      created_at: now,
-      updated_at: now,
-    }).run();
-    return (await this.getById(id))!;
+    // id 由名称派生（汉字转拼音 slug），冲突时自动加序号后缀；
+    // 并发下仍可能与唯一约束撞车，捕获后重新分配，最多重试 3 次。
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const id = await allocateAgentId(data.name, async (candidate) => {
+        const row = await db.select({ id: agents.id }).from(agents)
+          .where(eq(agents.id, candidate)).get();
+        return !!row;
+      });
+
+      try {
+        await db.insert(agents).values({
+          id,
+          name: data.name,
+          avatar_icon: data.avatar_icon,
+          avatar_color: data.avatar_color,
+          system_prompt: data.system_prompt,
+          model_id: data.model_id,
+          temperature: data.temperature,
+          max_steps: data.max_steps,
+          rag_mode: data.rag_mode,
+          enabled: 1,
+          created_at: now,
+          updated_at: now,
+        }).run();
+        return (await this.getById(id))!;
+      } catch (err) {
+        if (!isUniqueViolation(err) || attempt === 2) throw err;
+      }
+    }
+
+    throw new Error('创建 Agent 失败：无法分配唯一的 id');
   }
 
   async update(id: string, input: unknown): Promise<void> {
