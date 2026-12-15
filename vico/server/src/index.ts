@@ -33,6 +33,17 @@ async function main() {
   });
 }
 
+// 进程级兜底：单个请求/流里的游离 promise 拒绝不应带走整个服务（多会话并行下尤其致命）。
+// 只记录不退出，日志带栈信息以便定位真正的归属方——兜底不是修复，正常路径不该走到这里。
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection (process kept alive)', reason);
+});
+// 同步异常则说明进程状态已不可信，仍按默认语义退出，只把日志做得比默认崩溃更清楚
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception, exiting', err);
+  process.exit(1);
+});
+
 main().catch((err) => {
   // bootstrap 失败时容器 logger 可能不可用，直接打印原始错误
   console.error('Server failed to start', err);

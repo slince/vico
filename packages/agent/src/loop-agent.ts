@@ -4,7 +4,7 @@ import type {Logger} from 'pino';
 import pino from 'pino';
 
 import type {Agent, AgentOptions, CreateThreadOptions} from './agent.js';
-import type {AgentMessage, CallModelResult, ModelMessage, ModelRequest, ReasoningEffort} from '@vico/model';
+import type {AgentMessage, CallModelResult, ModelMessage, ModelRequest, ModelStreamResult, ReasoningEffort} from '@vico/model';
 import {
   buildAssistantMessage,
   buildToolResultMessage,
@@ -722,14 +722,14 @@ export class LoopAgent
 
     const modelResult = await this.callModel(step, context);
 
+    // 已中止优先于模型错误：取消导致的 AbortError 不是失败，走 break 让 runLoop 落到 aborted
+    if (context.signal.aborted) {
+      return { action: 'break', usage };
+    }
+
     // 如果模型调用出错，提前结束
     if (modelResult.error) {
       return { action: 'break', usage, error: modelResult.error };
-    }
-
-    // 模型返回后检查中断信号，避免在已取消的 turn 中继续执行工具
-    if (context.signal.aborted) {
-      return { action: 'break', usage };
     }
 
     usage = addUsage(usage, modelResult.usage);
@@ -951,10 +951,17 @@ export class LoopAgent
     const { output } = context;
 
     const resolveError = (error: Error | string): CallModelResult => {
-      try {
-        output.write(stampRunId(context.runId, { type: 'error', payload: { error } }));
-      } catch (e) {
-        this.log.warn({ threadId: context.session.thread.id, err: e }, 'controller closed, error enqueue ignored');
+      // 已中止的 turn 不算模型失败：终态统一发 abort 帧，这里不再写 error 帧
+      if (!context.signal.aborted) {
+        try {
+          // Error 需先取 message 再序列化，否则 error 帧的 payload 会序列化成空对象
+          output.write(stampRunId(context.runId, {
+            type: 'error',
+            payload: { error: error instanceof Error ? error.message : error },
+          }));
+        } catch (e) {
+          this.log.warn({ threadId: context.session.thread.id, err: e }, 'controller closed, error enqueue ignored');
+        }
       }
       return { text: '', reasoning: '', toolCalls: [], usage: emptyUsage(), error };
     };
@@ -971,13 +978,18 @@ export class LoopAgent
         reasoning: context.reasoning ?? this.reasoning,
         abortSignal: context.signal,
       };
+      // pendingResult 提升到 try 外：forward 失败（含 abort）时 completionPromise 仍会 reject，
+      // 而那时 attempt 已放弃 await；必须在 catch 里给它挂上处理者，否则成为游离拒绝（进程级 unhandledRejection）
+      let pendingResult: ModelStreamResult | undefined;
       try {
-        const result = await context.modelClient.stream(request);
-        const stream = result.stream.pipeThrough(createModelStreamTransformer(context.runId));
+        pendingResult = await context.modelClient.stream(request);
+        const stream = pendingResult.stream.pipeThrough(createModelStreamTransformer(context.runId));
         // 已盖章的 chunk 流泵入输出写入器
         await output.forward(stream);
-        return result.result();
+        return await pendingResult.result();
       } catch (e) {
+        // 只吞掉这条流的完成信号（错误本身下面照常走 resolveError），不让它升到进程级
+        void pendingResult?.result().catch(() => {});
         return resolveError(e instanceof Error ? e : new Error(String(e)));
       }
     };
