@@ -1,10 +1,9 @@
 // @vico/fs-tool - 编辑文件工具
-import { relative } from 'node:path';
 import { createPatch, FILE_HEADERS_ONLY } from 'diff';
 import { z } from 'zod';
 import type { Filesystem } from '@vico/fs';
 import { createTool } from '@vico/tool';
-import { resolveWorkspacePath } from '@vico/utils';
+import { displayPath, resolveToolPath } from '@vico/utils';
 import type { ToolCallContext } from '@vico/tool';
 
 const editParams = z.object({
@@ -119,9 +118,10 @@ export function createEditTool(fs: Filesystem) {
     kind: 'mutation',
     tags: ['requires-workspace'],
     async execute(args: z.infer<typeof editParams>, ctx: ToolCallContext): Promise<EditOutput> {
-      const workspace = ctx.session.workspace!;
-      const absPath = resolveWorkspacePath(workspace, args.path);
-      const rel = relative(workspace, absPath);
+      // 绝对路径不依赖 workspace；仅相对路径才要求 workspace（缺省时报错说明）
+      const workspace = ctx.session.workspace;
+      const absPath = resolveToolPath(workspace, args.path);
+      const rel = displayPath(workspace, absPath);
 
       // 读入后统一到 LF 基准做匹配与 diff，写回前还原原行尾风格
       const raw = await fs.readTextFile(absPath);

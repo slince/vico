@@ -1,9 +1,9 @@
 // @vico/fs-tool - 写入文件工具
-import { dirname, relative } from 'node:path';
+import { dirname } from 'node:path';
 import { z } from 'zod';
 import type { Filesystem } from '@vico/fs';
 import { createTool } from '@vico/tool';
-import { resolveWorkspacePath } from '@vico/utils';
+import { displayPath, resolveToolPath } from '@vico/utils';
 import type { ToolCallContext } from '@vico/tool';
 
 const writeParams = z.object({
@@ -35,8 +35,9 @@ export function createWriteTool(fs: Filesystem) {
     kind: 'mutation',
     tags: ['requires-workspace'],
     async execute(args: z.infer<typeof writeParams>, ctx: ToolCallContext): Promise<WriteOutput> {
-      const workspace = ctx.session.workspace!;
-      const absPath = resolveWorkspacePath(workspace, args.path);
+      // 绝对路径不依赖 workspace；仅相对路径才要求 workspace（缺省时报错说明）
+      const workspace = ctx.session.workspace;
+      const absPath = resolveToolPath(workspace, args.path);
       const dir = dirname(absPath);
 
       await fs.mkdir(dir, { recursive: true });
@@ -44,7 +45,7 @@ export function createWriteTool(fs: Filesystem) {
       const existed = await fs.exists(absPath);
       await fs.writeFile(absPath, args.content);
 
-      const rel = relative(workspace, absPath);
+      const rel = displayPath(workspace, absPath);
       const action = existed ? 'updated' as const : 'created' as const;
       const lines = args.content.split('\n').length;
       const size = Buffer.byteLength(args.content, 'utf-8');

@@ -1,9 +1,8 @@
 // @vico/fs-tool - 读取文件工具
-import { relative } from 'node:path';
 import { z } from 'zod';
 import type { Filesystem } from '@vico/fs';
 import { createTool } from '@vico/tool';
-import { resolveWorkspacePath } from '@vico/utils';
+import { displayPath, resolveToolPath } from '@vico/utils';
 import type { ToolCallContext } from '@vico/tool';
 
 const readParams = z.object({
@@ -86,17 +85,17 @@ type ReadOutput = z.infer<typeof readOutputSchema>;
  * @param fs - 文件系统实现
  * @param absPath - 图片文件的绝对路径
  * @param ext - 文件扩展名（含点号，如 ".png"）
- * @param workspace - 工作区根路径，用于计算相对路径
- * @returns 包含 base64 data URI、类型和相对路径的 ReadOutput 对象
+ * @param rel - 展示用路径（workspace 内为相对路径，否则为绝对路径）
+ * @returns 包含 base64 data URI、类型和展示路径的 ReadOutput 对象
  */
-async function readImageFile(fs: Filesystem, absPath: string, ext: string, workspace: string): Promise<ReadOutput> {
+async function readImageFile(fs: Filesystem, absPath: string, ext: string, rel: string): Promise<ReadOutput> {
   const buffer = Buffer.from(await fs.readFile(absPath));
   const b64 = buffer.toString('base64');
   const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
   return {
     content: `data:${mime};base64,${b64}`,
     type: 'image',
-    path: relative(workspace, absPath),
+    path: rel,
   };
 }
 
@@ -115,8 +114,9 @@ export function createReadTool(fs: Filesystem) {
     kind: 'readonly',
     tags: ['requires-workspace'],
     async execute(args: z.infer<typeof readParams>, ctx: ToolCallContext): Promise<ReadOutput> {
-      const workspace = ctx.session.workspace!;
-      const absPath = resolveWorkspacePath(workspace, args.path);
+      // 绝对路径不依赖 workspace；仅相对路径才要求 workspace（缺省时报错说明）
+      const workspace = ctx.session.workspace;
+      const absPath = resolveToolPath(workspace, args.path);
       const stat = await fs.stat(absPath);
 
       if (!stat.isFile) {
@@ -124,10 +124,11 @@ export function createReadTool(fs: Filesystem) {
       }
 
       const ext = absPath.slice(absPath.lastIndexOf('.')).toLowerCase();
-      const rel = relative(workspace, absPath);
+      // 展示路径：workspace 内给相对路径，workspace 外的绝对路径原样返回
+      const rel = displayPath(workspace, absPath);
 
       if (IMAGE_EXTENSIONS.has(ext)) {
-        return readImageFile(fs, absPath, ext, workspace);
+        return readImageFile(fs, absPath, ext, rel);
       }
 
       const buffer = Buffer.from(await fs.readFile(absPath));

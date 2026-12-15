@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import type { Tool, ToolCallContext } from '@vico/tool';
 import { createTool } from '@vico/tool';
-import { resolveWorkspacePath } from '@vico/utils';
+import { resolveToolPath } from '@vico/utils';
 import { LocalCommandExecutor } from '@vico/bash';
 import type { CommandExecutor } from '@vico/bash';
 import { resolvePwshPath } from './resolve-pwsh.js';
@@ -48,7 +48,10 @@ export function createPwshTool(
     kind: 'mutation',
     tags: ['requires-workspace'],
     async execute(args: z.infer<typeof pwshParams>, ctx: ToolCallContext): Promise<PwshOutput> {
-      const cwd = resolveWorkspacePath(ctx.session.workspace!, '.');
+      // workspace 未配置时退回进程 working dir：命令本身没有路径入参，
+      // 不能靠「绝对路径」绕开依赖，否则整工具不可用（审批仍由 approvalMode 把关）
+      const workspace = ctx.session.workspace;
+      const cwd = workspace ? resolveToolPath(workspace, '.') : process.cwd();
 
       const result = await executor.execute({ raw: args.command, segments: [], cwd, timeout: args.timeout });
 

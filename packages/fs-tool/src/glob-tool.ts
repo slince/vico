@@ -1,7 +1,7 @@
 // @vico/fs-tool - glob 查找文件工具
 import { z } from 'zod';
 import { createTool } from '@vico/tool';
-import { resolveWorkspacePath } from '@vico/utils';
+import { resolveToolPath } from '@vico/utils';
 import type { ToolCallContext } from '@vico/tool';
 import { runRipgrep, toWorkdirRelative } from './ripgrep.js';
 
@@ -54,9 +54,11 @@ export function createGlobTool() {
     kind: 'readonly',
     tags: ['requires-workspace'],
     async execute(args: z.infer<typeof globParams>, ctx: ToolCallContext): Promise<GlobOutput> {
-      const workspace = ctx.session.workspace!;
-      const cwd = resolveWorkspacePath(workspace, '.');
-      const searchPath = args.path ? resolveWorkspacePath(workspace, args.path) : undefined;
+      // 绝对搜索路径不依赖 workspace；仅相对路径才要求 workspace。
+      // 两者都缺时（无 workspace 且未给 path）退回进程 working dir，避免整工具不可用。
+      const workspace = ctx.session.workspace;
+      const cwd = workspace ? resolveToolPath(workspace, '.') : process.cwd();
+      const searchPath = args.path ? resolveToolPath(workspace, args.path) : undefined;
       const root = searchPath ? toWorkdirRelative(searchPath, cwd) : '.';
 
       const { stdout, noMatches } = await runRipgrep(buildGlobArgv(args.pattern, searchPath), {
