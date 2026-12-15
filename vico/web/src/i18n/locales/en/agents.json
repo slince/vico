@@ -64,7 +64,7 @@
   "config": "Settings",
   "editDialog": {
     "title": "Edit agent",
-    "description": "Change the name and avatar. Other options live on the config page.",
+    "description": "Change the avatar, name and prompt.",
     "name": "Name",
     "icon": "Icon",
     "color": "Color"

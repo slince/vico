@@ -64,7 +64,7 @@
   "config": "配置",
   "editDialog": {
     "title": "编辑 Agent",
-    "description": "修改名称与头像，配置项请进入配置页。",
+    "description": "修改头像、名称与提示词。",
     "name": "名称",
     "icon": "图标",
     "color": "底色"
