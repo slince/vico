@@ -5,10 +5,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { keymap } from '@codemirror/view';
 import { AlertCircle, Eye, Loader2, PenLine, RefreshCw, RotateCcw, Save } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 
 import { SyntaxHighlighter } from '@/components/assistant-ui/elements/shiki-highlighter';
+import { MarkdownPreview } from '@/components/file-explorer/MarkdownPreview';
 import { getCodeMirrorExtensions, guessLanguage } from '@/components/file-explorer/codemirror-language';
 import { Button } from '@/components/ui/button';
 import { useTheme } from '@/hooks/use-theme';
@@ -41,7 +40,7 @@ export interface FileContentViewerProps {
  * 文件内容查看 / 编辑组件 — 通用可复用能力。
  *
  * 顶部为文件路径 + 操作按钮（重载 / 编辑切换 / 保存），下方为内容区：
- * 浏览态 markdown 文件用富文本渲染，其余用 Shiki 语法高亮；
+ * 浏览态 markdown 文件用富文本渲染（内部围栏代码块同样由 Shiki 高亮），其余用 Shiki 语法高亮；
  * 编辑态用 CodeMirror 提供带语法高亮的编辑器，并支持 Cmd/Ctrl+S 保存。
  */
 export function FileContentViewer({
@@ -143,8 +142,9 @@ export function FileContentViewer({
   }
 
   const lang = guessLanguage(filePath);
-  // markdown 文件走富文本渲染，其余文件走语法高亮
-  const renderMarkdown = lang === 'markdown';
+  // markdown / mdx 文件走富文本渲染（其中的代码块由 MarkdownPreview 交给 Shiki 高亮），
+  // 其余文件按源码整体做语法高亮
+  const renderMarkdown = lang === 'markdown' || lang === 'mdx';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -192,12 +192,11 @@ export function FileContentViewer({
             className="text-xs"
           />
         ) : renderMarkdown ? (
-          <div data-aui="markdown" className="px-4 py-3">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{draft}</ReactMarkdown>
-          </div>
+          <MarkdownPreview content={draft} />
         ) : (
           <div className="px-2 py-2">
-            <SyntaxHighlighter code={draft} language={lang} />
+            {/* 文件内容保留原始首尾缩进，不做 trim */}
+            <SyntaxHighlighter code={draft} language={lang} trim={false} />
           </div>
         )}
       </div>
