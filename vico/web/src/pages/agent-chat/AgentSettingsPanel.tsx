@@ -28,6 +28,8 @@ import {cn} from '@/lib/utils';
 export interface PanelAgent {
   id: string;
   name: string;
+  /** 默认工作区（个人主页绝对路径）—— 侧栏会话分组用它区分 Agent 会话与外部工作区 */
+  workspace?: string;
   avatar_icon?: string;
   avatar_color?: string;
   system_prompt?: string;

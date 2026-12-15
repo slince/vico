@@ -125,6 +125,7 @@ export function AgentSidePanel({agentId, activeThreadId}: AgentSidePanelProps) {
           ) : (
             <AgentThreadsTab
               agentId={agentId}
+              agentWorkspace={agent.workspace}
               activeThreadId={activeThreadId}
               mainThreadId={mainThread?.threadId}
             />
