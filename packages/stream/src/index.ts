@@ -37,6 +37,10 @@ export type {
   ErrorPayload,
   AbortPayload,
   TotalUsage,
+  NoticeLevel,
+  NoticePhase,
+  NoticePayload,
+  NoticeChunkType,
 } from './types.js';
 export { stampRunId } from './types.js';
 export { createModelStreamTransformer } from './model-stream-transformer.js';

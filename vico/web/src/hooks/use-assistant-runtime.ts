@@ -6,11 +6,17 @@
  * - 消息流 / 历史 / 审批续跑全部交给 `@vico/assistant-ui-runtime`
  * - 新会话创建后经 `onThreadIdChange` 回写路由
  */
-import {useMemo} from 'react';
+import {useCallback, useMemo} from 'react';
 import {useTranslation} from 'react-i18next';
 import {WebSpeechDictationAdapter} from '@assistant-ui/react';
-import {createSseTransport, useVicoRuntime} from '@vico/assistant-ui-runtime';
+import {
+  createSseTransport,
+  useVicoRuntime,
+  type NoticePayload,
+  type VicoDataFrame,
+} from '@vico/assistant-ui-runtime';
 import {createThreadListAdapter} from '@/lib/thread-adapter';
+import {useSystemNoticeStore} from '@/stores/system-notice-store';
 
 /**
  * i18n 语言 → Web Speech API `SpeechRecognition.lang`（BCP-47）映射。
@@ -65,12 +71,27 @@ export function useAssistantRuntime({
     [i18n.language],
   );
 
+  // 系统通知：服务端 `data-notice` 帧（transient）→ 本地瞬时 store，由 SystemNotices 渲染
+  const beginNotices = useSystemNoticeStore((state) => state.begin);
+  const applyNotice = useSystemNoticeStore((state) => state.apply);
+  const onData = useCallback(
+    (frame: VicoDataFrame, id: string) => {
+      if (frame.name !== 'notice') return;
+      applyNotice(id, frame.data as NoticePayload);
+    },
+    [applyNotice],
+  );
+  // 新一轮 run 开始：清掉上一轮遗留通知，避免过期提示残留
+  const onRunStart = useCallback((id: string) => beginNotices(id), [beginNotices]);
+
   const runtime = useVicoRuntime({
     transport,
     threadList,
     ...(agentId !== undefined && {agentId}),
     ...(threadId !== undefined && {threadId}),
     adapters: {dictation},
+    onData,
+    onRunStart,
     // 线程真实 ID 变化（新建会话 initialize 成功 / 切换会话）时回写路由：
     // 受控 threadId 一旦停在旧会话，下一次发送就可能带着旧 ID
     onThreadIdChange: (newThreadId) => {

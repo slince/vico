@@ -51,6 +51,24 @@ export interface VicoRunHandle {
   chunks: AsyncIterable<ChunkType>;
 }
 
+/**
+ * `data-*` 帧的统一视图（`ChunkType` 里的 `DataChunkType` 去掉 type 前缀后的形态）。
+ *
+ * `name` 是帧类型去掉 `data-` 前缀的部分，例如 `data-notice` → `notice`。
+ */
+export interface VicoDataFrame {
+  /** 原始帧类型，如 `data-notice` */
+  type: string;
+  /** 去掉前缀后的名称，如 `notice` */
+  name: string;
+  /** 结构化数据（由协议约定的 schema 描述，如 `NoticePayload`） */
+  data: unknown;
+  /** 帧标识（同一 id 的多帧可被宿主合并） */
+  id?: string;
+  /** true 表示只推流、不落库 */
+  transient?: boolean;
+}
+
 /** 传输层：把「请求 → ChunkType 流」这一层抽象出来，换成 WS/测试桩都不影响上层 */
 export interface VicoTransport {
   /**
@@ -96,6 +114,15 @@ export interface VicoRuntimeOptions {
   /** 活动线程的真实 ID 变化回调（新会话 initialize 完成 / 切换会话）；undefined 表示草稿态 */
   onThreadIdChange?: (threadId: string | undefined) => void;
   onError?: (error: Error) => void;
+  /**
+   * `data-*` 帧回调：服务端在 turn 执行过程中下发的结构化数据（当前用于系统通知）。
+   *
+   * 这些帧不进 assistant 消息 content，由宿主决定如何渲染（如独立于 turn 的提示条）。
+   * 帧带 `transient: true` 时表示「只推流、不落库」，刷新后不会再出现。
+   */
+  onData?: (frame: VicoDataFrame, threadId: string) => void;
+  /** 一次 run 开始回调（用于按 run 重置宿主侧的通知等瞬时状态） */
+  onRunStart?: (threadId: string) => void;
   /** 单次 run 的 step 上限（审批续跑会新增 step，默认 50） */
   maxSteps?: number;
 }

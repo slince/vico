@@ -24,7 +24,7 @@ import type {MemoryStore} from '@vico/memory';
 import type {Thread, ThreadMetadata, ThreadStore, TurnSession, TurnStep} from '@vico/thread';
 import {fromModelMessage} from '@vico/thread';
 import type {EventPayload, EventRecorder, EventType} from '@vico/events';
-import type {ChunkType, UserMessage} from '@vico/stream';
+import type {ChunkType, NoticePayload, UserMessage} from '@vico/stream';
 import {
   addUsage,
   createModelStreamTransformer,
@@ -913,16 +913,61 @@ export class LoopAgent
   }
 
   /**
+   * 推送一条系统通知（`data-notice` 帧）。
+   *
+   * 走 `data-*` 通用通道、`transient` 只推流不落库：通知属于执行过程信息，
+   * 既不该进 assistant 消息内容，也不该落进会话历史（否则会被模型上下文读到）。
+   * 写入失败（controller 已关闭）时静默忽略，不影响 turn。
+   *
+   * @param context - 当前 turn 上下文
+   * @param notice - 通知载荷
+   */
+  private emitNotice(context: TurnContext, notice: NoticePayload): void {
+    try {
+      context.output.write({ type: 'data-notice', data: notice, transient: true });
+    } catch {
+      // 流已关闭（客户端断开 / turn 已收尾）：通知丢弃即可
+    }
+  }
+
+  /**
    * 历史压力压缩，在 loadSessionApprovals 之后、持久化本轮用户消息之前调用。
    * 直接复用 TurnContext（已注入历史 + session.turn），不再自行查询历史。
    * 未配置 compactor 或 contextWindow 缺失时静默跳过（告警），不阻塞 turn。
    */
   private async compactForPressure(context: TurnContext): Promise<void> {
     if (!this.compactor) return;
+    const noticeId = randomUUID();
     try {
+      this.emitNotice(context, {
+        id: noticeId,
+        kind: 'context-compaction',
+        level: 'info',
+        phase: 'start',
+        title: '正在压缩上下文…',
+      });
       const result = await this.compactor.compactIfNeeded(context, 'pressure');
-      if (result) this.applyCompaction(context, result);
+      if (result) {
+        this.emitNotice(context, {
+          id: noticeId,
+          kind: 'context-compaction',
+          level: 'success',
+          phase: 'done',
+          title: '上下文已压缩',
+          detail: `已归档 ${result.archivedTurnIds.length} 轮历史`,
+          metrics: { removedTokens: result.removedTokens },
+        });
+        this.applyCompaction(context, result);
+      }
     } catch (err) {
+      // 压缩失败但未中断 turn：把进行中的提示收尾成失败态，避免前端一直转圈
+      this.emitNotice(context, {
+        id: noticeId,
+        kind: 'context-compaction',
+        level: 'warn',
+        phase: 'error',
+        title: '上下文压缩失败，已跳过',
+      });
       this.log.warn({ threadId: context.session.thread.id, err }, 'pressure compaction skipped');
     }
   }
@@ -1007,13 +1052,37 @@ export class LoopAgent
 
     // context-overflow 恢复：启发式检测超限错误 → 压缩（retainTokens=0）→ 重建历史 → 重试一次
     if (this.compactor && !context.signal.aborted && isContextOverflowError(first.error)) {
+      const noticeId = randomUUID();
       try {
+        this.emitNotice(context, {
+          id: noticeId,
+          kind: 'context-compaction',
+          level: 'warn',
+          phase: 'start',
+          title: '上下文超限，正在压缩…',
+        });
         const result = await this.compactor.compactIfNeeded(context, 'context-overflow');
         if (result) {
+          this.emitNotice(context, {
+            id: noticeId,
+            kind: 'context-compaction',
+            level: 'success',
+            phase: 'done',
+            title: '上下文已压缩，正在重试',
+            detail: `已归档 ${result.archivedTurnIds.length} 轮历史`,
+            metrics: { removedTokens: result.removedTokens },
+          });
           this.applyCompaction(context, result);
           return attempt();
         }
       } catch (err) {
+        this.emitNotice(context, {
+          id: noticeId,
+          kind: 'context-compaction',
+          level: 'warn',
+          phase: 'error',
+          title: '上下文压缩失败',
+        });
         this.log.warn({ threadId: context.session.thread.id, err }, 'context-overflow compaction failed');
       }
     }

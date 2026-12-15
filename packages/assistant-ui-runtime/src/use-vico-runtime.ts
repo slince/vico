@@ -15,7 +15,7 @@ import type {VicoRuntime, VicoRuntimeOptions} from './types.js';
  * @returns AssistantRuntime（可直接交给 `AssistantRuntimeProvider`）
  */
 export function useVicoRuntime(options: VicoRuntimeOptions): VicoRuntime {
-  const {transport, threadList, threadId, agentId, adapters, onThreadIdChange, onError, maxSteps} = options;
+  const {transport, threadList, threadId, agentId, adapters, onThreadIdChange, onError, onData, onRunStart, maxSteps} = options;
 
   const runtime: AssistantRuntime = useRemoteThreadListRuntime({
     adapter: threadList,
@@ -29,6 +29,8 @@ export function useVicoRuntime(options: VicoRuntimeOptions): VicoRuntime {
         adapters,
         onThreadIdChange,
         onError,
+        onData,
+        onRunStart,
         maxSteps,
       }),
   });

@@ -12,9 +12,13 @@ import type {
   ThreadMessage,
 } from '@assistant-ui/react';
 import type {AgentMessage} from '@vico/model';
+import type {ChunkType, DataChunkType} from '@vico/stream';
 import {ChunkAccumulator} from '../accumulator/chunk-accumulator.js';
 import {collectApprovalResumes, markApprovalsSent} from '../approval/resume.js';
-import type {VicoRunConfig, VicoTransport} from '../types.js';
+import type {VicoDataFrame, VicoRunConfig, VicoTransport} from '../types.js';
+
+/** `data-*` 帧前缀（用于从 ChunkType 中识别非消息类帧） */
+const DATA_PREFIX = 'data-';
 
 /** 两次推送快照的最小间隔（毫秒）：更密的帧不会带来额外渲染收益 */
 const THROTTLE_MS = 60;
@@ -36,6 +40,26 @@ export interface VicoChatModelAdapterOptions {
   onThreadId?(threadId: string): void;
   /** 运行失败回调（本地 runtime 不提供 onError 钩子，错误在这里统一上报后再抛出） */
   onError?(error: Error): void;
+  /** `data-*` 帧回调（系统通知等不属于消息内容的数据），同时带上本线程 ID */
+  onData?(frame: VicoDataFrame, threadId: string): void;
+  /** 一次 run 开始回调（宿主可据此重置瞬时状态，如清空上一轮的系统通知） */
+  onRunStart?(threadId: string): void;
+}
+
+/** 判断是否为 `data-*` 数据帧（不含 runId 信封，不参与消息累积） */
+function isDataChunk(chunk: ChunkType): chunk is DataChunkType {
+  return chunk.type.startsWith(DATA_PREFIX);
+}
+
+/** `data-*` chunk → 宿主可消费的帧视图（拆出 `name`，保留 id / transient） */
+function toDataFrame(chunk: DataChunkType): VicoDataFrame {
+  return {
+    type: chunk.type,
+    name: chunk.type.slice(DATA_PREFIX.length),
+    data: chunk.data,
+    ...(chunk.id !== undefined && {id: chunk.id}),
+    ...(chunk.transient !== undefined && {transient: chunk.transient}),
+  };
 }
 
 /**
@@ -132,6 +156,8 @@ export function createVicoChatModelAdapter(options: VicoChatModelAdapterOptions)
         const handle = await options.transport.run(request, {signal: runOptions.abortSignal});
         // 新会话首条消息：真实 threadId 由响应头带回来，需立刻通知宿主（否则后续消息可能继续用草稿 ID）
         if (handle.threadId) options.onThreadId?.(handle.threadId);
+        // run 边界：宿主在这里重置瞬时状态（如上一轮的系统通知）
+        options.onRunStart?.(threadId);
 
         // 本地 abort 只断开连接，服务端不再据此推断「停止」；这里补一次显式取消，
         // 保证用户点「停止生成」时后台 run 真的被终止（切会话/卸载不会触发本分支）。
@@ -161,6 +187,11 @@ export function createVicoChatModelAdapter(options: VicoChatModelAdapterOptions)
 
         let lastYield = 0;
         for await (const chunk of handle.chunks) {
+          // data-* 帧不属于消息内容（系统通知等）：交给宿主渲染，且不触发消息快照推送
+          if (isDataChunk(chunk)) {
+            options.onData?.(toDataFrame(chunk), threadId);
+            continue;
+          }
           accumulator.push(chunk);
           // 节流推送：终态类 chunk 立即推送，其余按时间窗口合并
           const now = Date.now();

@@ -287,6 +287,46 @@ export function stampRunId(runId: string, draft: ChunkDraft): ChunkType {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// 系统通知（data-notice）
+//
+// 走 `data-*` 通用通道：服务端在 turn 执行过程中的「规则性通知」用这一帧下发给前端，
+// 例如上下文压缩开始 / 完成（附带节省的 token）。约定：
+// - 不进 assistant 消息的 content，由前端作为独立于 turn 的系统提示渲染；
+// - 只推流不落库（`transient: true`），刷新后不再出现，避免污染模型上下文与历史；
+// - 同一件事的「开始 → 完成」用同一个 `id` 关联，前端据此合并成一条提示。
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 通知级别（前端据此配色；缺省按 info 处理） */
+export type NoticeLevel = 'info' | 'success' | 'warn' | 'error';
+
+/** 通知所处阶段：start 进行中，done 完成，error 失败 */
+export type NoticePhase = 'start' | 'done' | 'error';
+
+/** 一条系统通知的数据载荷（`data-notice` 帧的 `data`） */
+export interface NoticePayload {
+  /** 同一件事的关联标识（start / done 合并成一条提示）；缺省时前端按每次事件独立展示 */
+  id?: string;
+  /** 通知种类，如 `context-compaction`、`rate-limit`、`connection`，前端可按种类定制文案/图标 */
+  kind: string;
+  level?: NoticeLevel;
+  phase?: NoticePhase;
+  /** 主文案（服务端可直接给中文；为空时前端按 kind 兜底） */
+  title: string;
+  /** 补充说明 */
+  detail?: string;
+  /** 关键指标，如 `{ removedTokens: 1234 }`，前端按 key 渲染成短标签 */
+  metrics?: Record<string, number | string>;
+}
+
+/** 系统通知帧（`data-*` 通道中 name 为 `notice` 的一类） */
+export interface NoticeChunkType {
+  type: 'data-notice';
+  data: NoticePayload;
+  /** 仅流给客户端，不持久化（当前通知一律为 true） */
+  transient?: boolean;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Agent 输入消息类型（保留 ModelMessage，废弃 UIMessage）
 // ─────────────────────────────────────────────────────────────────────────────
 

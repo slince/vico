@@ -87,8 +87,19 @@ export function useVicoThreadRuntime(options: Omit<VicoRuntimeOptions, 'threadLi
         },
         onThreadId: (id) => options.onThreadIdChange?.(id),
         onError: options.onError,
+        onData: options.onData,
+        onRunStart: options.onRunStart,
       }),
-    [aui, options.transport, options.agentId, options.onThreadIdChange, options.onError, resolveThreadId],
+    [
+      aui,
+      options.transport,
+      options.agentId,
+      options.onThreadIdChange,
+      options.onError,
+      options.onData,
+      options.onRunStart,
+      resolveThreadId,
+    ],
   );
 
   const runtime = useLocalRuntime(chatModel, {

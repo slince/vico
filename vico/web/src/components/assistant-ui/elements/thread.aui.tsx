@@ -9,6 +9,7 @@ import {File} from "@/components/assistant-ui/elements/file";
 import {ThreadFollowupSuggestions} from "@/components/assistant-ui/elements/follow-up-suggestions.aui";
 import {Image} from "@/components/assistant-ui/elements/image";
 import {MarkdownText} from "@/components/assistant-ui/elements/markdown-text";
+import {SystemNotices} from "@/components/assistant-ui/elements/system-notice";
 import {MessageTokenUsage} from "@/components/assistant-ui/message-token-usage";
 import {
   Reasoning,
@@ -265,6 +266,9 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
           >
             <ThreadMessageList />
           </div>
+
+          {/* 系统通知（如上下文压缩）：独立于 turn 的提示，位于最新 turn 与 composer 之间 */}
+          <SystemNotices />
 
           <ThreadPrimitive.ViewportFooter
             className={cn(

@@ -12,8 +12,11 @@ export {collectApprovalResumes, markApprovalsSent, type SentApprovalIds} from '.
 export {createVicoChatModelAdapter, type VicoChatModelAdapterOptions} from './runtime/chat-model-adapter.js';
 export {useVicoThreadRuntime} from './runtime/use-vico-thread-runtime.js';
 export {useVicoRuntime} from './use-vico-runtime.js';
+/** 协议层类型转出：宿主只依赖本包，无需再直接依赖 `@vico/stream` */
+export type {ChunkType, DataChunkType, NoticeLevel, NoticePhase, NoticePayload} from '@vico/stream';
 export type {
   VicoApprovalResume,
+  VicoDataFrame,
   VicoRunConfig,
   VicoRunHandle,
   VicoRunRequest,
