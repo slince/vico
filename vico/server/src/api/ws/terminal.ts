@@ -51,6 +51,12 @@ export function terminalRoutes(
         /** 连接建立：解析工作目录并 attach（复用回放或派生 shell）；spawn 失败则关闭 */
         async onOpen(_evt, ws) {
           const cwd = await getThreadWorkspace(threadId);
+          // 会话未绑定工作区时不允许开终端（否则 shell 会落到进程 homedir，语义不明）
+          if (!cwd) {
+            ws.send(JSON.stringify({ type: 'exit', data: 'workspace not bound' }));
+            ws.close();
+            return;
+          }
           const ok = session.attach(ws, { cwd });
           if (!ok) ws.close();
         },

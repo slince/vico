@@ -5,6 +5,9 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef } from 'react';
 
+import { WorkspaceRequired } from '@/components/file-explorer/WorkspaceRequired';
+import { useThreadWorkspace } from '@/hooks/use-thread-workspace';
+
 /** 终端浅色主题 — 白底深字，贴合管理后台的明亮风格 */
 const LIGHT_THEME: ITheme = {
   background: '#ffffff',
@@ -40,6 +43,8 @@ const LIGHT_THEME: ITheme = {
  *
  * 所有终端视图在面板内同时挂载、CSS 切换可见性，因此 xterm 实例只在挂载时创建一次；
  * WebSocket 延迟到首次激活该 tab 时才建立，避免未使用终端也派生 shell 进程。
+ *
+ * 会话未绑定工作区时不建连、不创建 xterm，改为展示「先绑定工作区」的提示与入口。
  */
 export function TerminalView({
   threadId,
@@ -50,15 +55,16 @@ export function TerminalView({
   terminalId: string;
   active: boolean;
 }) {
+  const { workspace, isLoading } = useThreadWorkspace(threadId);
   const containerRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
-  // 创建 xterm 实例（仅一次），并绑定输入/尺寸事件
+  // 创建 xterm 实例（仅一次），并绑定输入/尺寸事件；未绑定工作区时不创建（容器也不渲染）
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || !workspace) return;
 
     const term = new Terminal({
       cursorBlink: true,
@@ -96,11 +102,11 @@ export function TerminalView({
       termRef.current = null;
       fitRef.current = null;
     };
-  }, [threadId, terminalId]);
+  }, [threadId, terminalId, workspace]);
 
   // 激活时：首次建立 WS 连接，或从隐藏恢复时重新 fit
   useEffect(() => {
-    if (!active) return;
+    if (!active || !workspace) return;
     const term = termRef.current;
     const fit = fitRef.current;
     if (!term || !fit) return;
@@ -174,7 +180,19 @@ export function TerminalView({
       } catch { /* ignore */ }
     });
     term.focus();
-  }, [active, threadId, terminalId]);
+  }, [active, threadId, terminalId, workspace]);
+
+  // 会话未绑定工作区：不建连、不渲染 xterm，先让用户绑定工作区
+  if (!workspace) {
+    // 详情加载中先留空，避免「未绑定」提示在已绑定会话上闪一下
+    if (isLoading) return null;
+    return (
+      <WorkspaceRequired
+        threadId={threadId}
+        hint="终端需要在已绑定的工作区中运行，请先绑定工作区。"
+      />
+    );
+  }
 
   return <div ref={containerRef} className="min-h-0 flex-1 pl-1.5 pt-1.5" />;
 }

@@ -1,10 +1,9 @@
 /**
  * Workspace 文件系统 API — 前端文件浏览器后端。
  *
- * 工作目录解析优先级：
- * 1. thread.metadata.workspace（通过 chdir 设置，持久化到 ThreadStore）
- * 2. agent.workspace（从 AgentConfig 取得）
- * 3. 空（返回空列表）
+ * 工作目录解析：
+ * 1. thread.metadata.workspace（创建会话时选择或通过 chdir 绑定，持久化到 ThreadStore）
+ * 2. 空（未绑定：listdir 返回空列表，文件读取返回 404 Workspace not configured）
  */
 import { Hono } from 'hono';
 import { readdirSync, statSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';

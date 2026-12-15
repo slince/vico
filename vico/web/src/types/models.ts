@@ -33,6 +33,13 @@ export interface Thread {
   createdAt: number;
   /** 最后更新时间，Unix 毫秒时间戳 */
   updatedAt: number;
+  /**
+   * 会话元数据（后端原样透传）。
+   *
+   * `metadata.workspace` 表示该会话绑定的工作区；缺省即「未绑定」——
+   * 创建会话时不再兜底默认工作区，因此不能用它为空推断出任何默认目录。
+   */
+  metadata?: { workspace?: string; [key: string]: unknown };
 }
 
 /**

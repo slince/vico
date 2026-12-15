@@ -155,8 +155,11 @@ export class LoopAgent
    */
   async createThread(options: CreateThreadOptions = {}): Promise<Thread> {
     const id = `${this.id}-${randomUUID()}`;
-    const workspace = options.workspace ?? this.workspace;
-    const metadata: ThreadMetadata = { ...options.metadata, workspace };
+    // 不兜底 agent 级 workspace：未显式传入即「未绑定工作区」，由会话自身决定后续是否绑定
+    const workspace = options.workspace;
+    const metadata: ThreadMetadata = { ...options.metadata };
+    if (workspace) metadata.workspace = workspace;
+    else delete metadata.workspace;
     const thread = await this.thread.createThread(this.id, options.title ?? 'New thread', id, {
       userId: options.userId,
       metadata,
@@ -287,7 +290,8 @@ export class LoopAgent
   }): Promise<TurnResult> {
     const { userMessages, signal, output, runId, thread, reasoning, modelClient, approvalMode } = ctx;
 
-    const workspace = thread.metadata?.workspace ?? this.workspace;
+    // 仅使用会话绑定的工作区；未绑定时为空，工具层按「绝对路径优先 / 进程 cwd」降级
+    const workspace = thread.metadata?.workspace as string | undefined;
 
     // 自动恢复所有未完成的 turn（paused/running/failed），前提是存在 checkpoint。
     // 整体包进 per-turn 锁，并在锁内重读最新版本，规避并发恢复 TOCTOU。
