@@ -67,7 +67,6 @@ import {
   type PropsWithChildren,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -147,15 +146,14 @@ const EMPTY_COMPONENTS: ThreadComponents = {};
 const ThreadComponentsContext =
   createContext<ThreadComponents>(EMPTY_COMPONENTS);
 
-/** 一条 assistant 消息在其所属 turn 里的渲染上下文 */
-type TurnMessageContextValue = {
-  /** turn 是否已完成（完成态才做 text / 非 text 拆分与折叠） */
-  isComplete: boolean;
-  /** 当前消息是否是 turn 的最后一条 assistant 消息 */
-  isLast: boolean;
-  /** 是否位于折叠区内（折叠区内隐藏 footer；last 消息据此切换 text / 非 text） */
-  inCollapse: boolean;
-};
+/**
+ * 一条 assistant 消息的分区渲染模式。
+ *
+ * 一个 turn 只有一条 assistant 消息（历史侧按 turn 合并，流式侧一次 run 一条），
+ * 完成后这条消息会被渲染两次：`activity` 进入「已完成」折叠块，`body` 只留最终正文。
+ * 未完成（流式中）时不设模式，消息整体平铺。
+ */
+type TurnMessageMode = "activity" | "body";
 
 /**
  * 渲染「什么都不显示」的占位元素。
@@ -166,11 +164,9 @@ type TurnMessageContextValue = {
  */
 const HiddenPart: FC = () => null;
 
-const TurnMessageContext = createContext<TurnMessageContextValue>({
-  isComplete: false,
-  isLast: false,
-  inCollapse: false,
-});
+const TurnMessageModeContext = createContext<TurnMessageMode | undefined>(
+  undefined,
+);
 
 // Startup exposes a loading placeholder thread; treat it as a new chat so
 // the composer mounts centered. Loads after startup keep the docked layout.
@@ -604,11 +600,13 @@ const AssistantMessage: FC = () => {
   // 推理与工具始终平铺（消息级折叠已移除，折叠只发生在 turn 维度）
   const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
 
-  // turn 渲染上下文：完成态折叠区内隐藏 footer，last 消息据此拆分 text / 非 text
-  const { isComplete, isLast, inCollapse } = useContext(TurnMessageContext);
+  // 分区渲染模式：undefined = 未完成，整体平铺；activity / body = 完成后拆两段
+  const mode = useContext(TurnMessageModeContext);
+  const isComplete = useAuiState(
+    (s) => s.message.status?.type === "complete",
+  );
 
-  // 同一条消息可能包含多个 step 的文本（流式期一轮只有一条 assistant 消息）：
-  // 完成态只把最后一个 text part 当正文，前序 step 的答复并入折叠区，与历史渲染对齐
+  // 正文锚点：消息里最后一个 text part（多 step 时只有它能留在正文）
   const lastTextPartId = useAuiState((s) => {
     const content = s.message.content;
     for (let i = content.length - 1; i >= 0; i -= 1) {
@@ -619,7 +617,7 @@ const AssistantMessage: FC = () => {
   });
 
   // 折叠区内的消息隐藏 footer 与占位
-  const footerHidden = inCollapse || !isComplete;
+  const footerHidden = mode === "activity" || !isComplete;
 
   const ACTION_BAR_PT = "pt-1.5";
   // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
@@ -634,7 +632,7 @@ const AssistantMessage: FC = () => {
         // 折叠区内的消息不启用 content-visibility：面板收起时内容被跳过渲染，
         // Base UI 量到的 --collapsible-panel-height 是 200px 的占位高度而不是真实高度，
         // 展开时就会先撑到占位高度再缩回真实高度（表现为展开闪一下）
-        !inCollapse && "[contain-intrinsic-size:auto_200px] [content-visibility:auto]",
+        mode === "body" && "[contain-intrinsic-size:auto_200px] [content-visibility:auto]",
         !footerHidden && "-mb-7.5 pb-7.5",
       )}
     >
@@ -644,13 +642,11 @@ const AssistantMessage: FC = () => {
       >
         <MessagePrimitive.GroupedParts groupBy={groupBy}>
           {({ part, children }) => {
-            // 完成态最后一条消息拆两段：折叠区内只留活动（非正文），折叠区外只留最后一段正文
-            if (isComplete && isLast) {
-              if (part.type === "text") {
-                // 正文锚点是最后一个 text part：其余文本（前序 step 的答复）归折叠区
-                const isBodyText = part.id === lastTextPartId;
-                if (inCollapse === isBodyText) return <HiddenPart />;
-              } else if (!inCollapse) {
+            // 完成态拆两段：折叠区只留活动，折叠区外只留最后一段正文
+            if (mode !== undefined) {
+              const isBodyText = part.type === "text" && part.id === lastTextPartId;
+              // activity 只藏正文段；body 只留正文段
+              if (mode === "activity" ? isBodyText : !isBodyText) {
                 return <HiddenPart />;
               }
             }
@@ -920,89 +916,49 @@ const BranchPicker: FC<BranchPickerPrimitive.Root.Props> = ({
 };
 
 // ============================================================================
-// Turn 维度渲染
+// turn 维度渲染
 //
-// 一个 turn = 一次「用户 → 助手」往返（含审批/续跑产生的多条 assistant 消息）。
-// 会话完成后，只把最后一条 assistant 消息的正文展示出来；此前所有 assistant
-// 消息（以及最后一条消息自身的推理/工具活动）统一收进 turn 级「已完成」折叠块。
+// 一个 turn = 一条 user 消息 + 一条 assistant 消息。历史侧在 load 时把同一 turn 的多个
+// step 合并成一条消息（见 history/agent-message-to-thread-message），流式侧一次 run 本来
+// 就只有一条消息，所以这里不再需要按角色切分 turn。
+//
+// 完成态把这条消息拆两段渲染：活动（推理/工具）与前面 step 的答复收进 turn 级
+// 「已完成」折叠块，最后一段正文单独平铺；运行中/审批中/异常则整体平铺。
 // ============================================================================
 
 /** `Unstable_MessageById` 的消息渲染配置（按角色/编辑态分派组件） */
 type MessageComponentsConfig =
   ThreadPrimitive.Unstable_MessageById.Props["components"];
 
-/** 一个 turn 的分组结果 */
-type TurnGroup = {
-  /** 稳定 React key（以 turn 首条消息 id 定位） */
-  key: string;
-  /** 开启该 turn 的 user 消息（正常线程必然存在） */
-  userMessage?: ThreadMessage;
-  /** 该 turn 的 assistant 消息（按时间序） */
-  assistantMessages: readonly ThreadMessage[];
-};
-
 /**
- * 把线程消息按 user 消息结构性切分为 turn。
+ * 取消息里最后一个 text part 的 id（正文锚点）。
  *
- * 一条 user 消息开启一个 turn，其后的 assistant 消息都属于该 turn。结构性切分
- * 对乐观 user 消息、无文本的纯工具步骤同样稳健。
- *
- * @param messages - 线程消息（按序）
- * @returns turn 分组列表
+ * @param message - assistant 消息
+ * @returns 正文 part id；没有任何文本时 undefined
  */
-function groupMessagesIntoTurns(
-  messages: readonly ThreadMessage[],
-): readonly TurnGroup[] {
-  const turns: TurnGroup[] = [];
-  let currentUser: ThreadMessage | undefined;
-  let currentAssistants: ThreadMessage[] = [];
-
-  const flush = () => {
-    if (currentUser === undefined && currentAssistants.length === 0) return;
-    const first = currentUser ?? currentAssistants[0];
-    turns.push({
-      key: `turn:${first.id}`,
-      userMessage: currentUser,
-      assistantMessages: currentAssistants,
-    });
-    currentUser = undefined;
-    currentAssistants = [];
-  };
-
-  for (const message of messages) {
-    if (message.role === "user") {
-      flush();
-      currentUser = message;
-      currentAssistants = [];
-    } else if (message.role === "assistant") {
-      currentAssistants.push(message);
-    }
-    // system 消息不参与渲染
+function lastTextPartIdOf(message: ThreadMessage): string | undefined {
+  const content = message.content;
+  for (let i = content.length - 1; i >= 0; i -= 1) {
+    const part = content[i];
+    if (part?.type === "text") return part.id;
   }
-  flush();
-
-  return turns;
+  return undefined;
 }
 
 /**
- * 测量一个 turn 的流式生成时长（毫秒）。
+ * 测量一条 assistant 消息的流式生成时长（毫秒）。
  *
- * 以最后一条 assistant 消息的 running/requires-action → complete 为打点边界；
- * 历史 turn（从未 running）返回 undefined。须在 TurnView（跨 turn 生命周期持久）
- * 内调用。
+ * 以 running/requires-action → complete 为打点边界；历史消息（从未 running）返回 undefined。
  *
- * @param assistantMessages - turn 的 assistant 消息
- * @returns 生成时长（毫秒），历史 turn 为 undefined
+ * @param message - assistant 消息
+ * @returns 生成时长（毫秒），历史消息为 undefined
  */
-function useTurnStreamDuration(
-  assistantMessages: readonly ThreadMessage[],
-): number | undefined {
+function useStreamDuration(message: ThreadMessage): number | undefined {
   const [elapsed, setElapsed] = useState<number | undefined>(undefined);
   const startRef = useRef<number | null>(null);
 
-  const lastStatus =
-    assistantMessages[assistantMessages.length - 1]?.status?.type;
-  const isActive = lastStatus === "running" || lastStatus === "requires-action";
+  const status = message.status?.type;
+  const isActive = status === "running" || status === "requires-action";
 
   // 首次进入运行态打点（起点精确且只记录一次）
   if (isActive && startRef.current === null) {
@@ -1011,11 +967,11 @@ function useTurnStreamDuration(
 
   // 完成时结算一次；历史消息（从未 running）保持 undefined
   useEffect(() => {
-    if (lastStatus === "complete" && startRef.current !== null) {
+    if (status === "complete" && startRef.current !== null) {
       setElapsed(Date.now() - startRef.current);
       startRef.current = null;
     }
-  }, [lastStatus]);
+  }, [status]);
 
   return elapsed;
 }
@@ -1048,99 +1004,79 @@ const MESSAGE_COMPONENTS: MessageComponentsConfig = {
 };
 
 /**
- * 单个 turn 的渲染：user 消息 + 中间 assistant 消息折叠块 + 最后一条消息。
+ * 单条 assistant 消息的 turn 渲染。
  *
- * 完成后把最后一条 assistant 消息拆成两段：推理/工具等非 text 活动收进
- * CompletedActivityGroup 折叠块（与中间消息同区），text 正文在折叠区外单独平铺。
- * 运行中 / 等待审批 / 异常则所有 assistant 消息完整平铺，不做折叠。
+ * 未完成时整体平铺；完成时若除正文外还有活动，则先渲染「已完成」折叠块（activity 模式），
+ * 再渲染只含正文的正文段（body 模式）。
+ *
+ * @param message - 该 turn 的 assistant 消息
  */
-const TurnView: FC<{ turn: TurnGroup }> = ({ turn }) => {
-  const last = turn.assistantMessages[turn.assistantMessages.length - 1];
-  const isComplete = last?.status?.type === "complete";
+const AssistantTurnMessage: FC<{ message: ThreadMessage }> = ({ message }) => {
+  const isComplete = message.status?.type === "complete";
+  // running → complete 结算时长（历史消息为 undefined）
+  const duration = useStreamDuration(message);
 
-  // turn 级流式时长：running → complete 结算（历史 turn 无时长）
-  const duration = useTurnStreamDuration(turn.assistantMessages);
-  const prevMessages = turn.assistantMessages.slice(0, -1);
+  if (!isComplete) {
+    return (
+      <ThreadPrimitive.Unstable_MessageById
+        messageId={message.id}
+        components={MESSAGE_COMPONENTS}
+      />
+    );
+  }
 
-  // 最后一条消息是否含非 text 活动（推理/工具等）：决定是否拆出 activity 段
-  const lastHasActivity =
-    last?.content.some((part) => part.type !== "text") ?? false;
-
-  const showCollapse =
-    isComplete && (prevMessages.length > 0 || lastHasActivity);
-
-  // 折叠区要渲染的消息：最后一条含非 text 活动时连同它一起收进折叠区，否则只收中间消息
-  const collapsedMessages = lastHasActivity ? turn.assistantMessages : prevMessages;
+  // 正文锚点之外的一切都算活动（推理、工具、前面 step 的答复）
+  const bodyPartId = lastTextPartIdOf(message);
+  const hasActivity = message.content.some((part) =>
+    part.type === "text" ? part.id !== bodyPartId : true,
+  );
 
   return (
-    <div data-slot="aui_turn" className="contents">
-      {turn.userMessage && (
+    <>
+      {hasActivity && (
+        <CompletedActivityGroup elapsed={duration}>
+          <TurnMessageModeContext.Provider value="activity">
+            <ThreadPrimitive.Unstable_MessageById
+              messageId={message.id}
+              components={MESSAGE_COMPONENTS}
+            />
+          </TurnMessageModeContext.Provider>
+        </CompletedActivityGroup>
+      )}
+      <TurnMessageModeContext.Provider value="body">
         <ThreadPrimitive.Unstable_MessageById
-          messageId={turn.userMessage.id}
+          messageId={message.id}
           components={MESSAGE_COMPONENTS}
         />
-      )}
+      </TurnMessageModeContext.Provider>
+    </>
+  );
+};
 
-      {!isComplete ? (
-        // 运行中 / 等待审批 / 异常：所有 assistant 消息完整平铺，不折叠
-        <>
-          {turn.assistantMessages.map((message) => (
+/**
+ * 线程消息列表：user 消息直接渲染，assistant 消息交给 turn 渲染（完成后拆折叠块 + 正文）。
+ */
+const ThreadMessageList: FC = () => {
+  const messages = useAuiState((s) => s.thread.messages);
+
+  return (
+    <>
+      {messages.map((message) => {
+        if (message.role === "user") {
+          return (
             <ThreadPrimitive.Unstable_MessageById
               key={message.id}
               messageId={message.id}
               components={MESSAGE_COMPONENTS}
             />
-          ))}
-        </>
-      ) : (
-        <>
-          {/* 折叠区：中间消息完整渲染 + 最后一条消息仅非 text 活动 */}
-          {showCollapse && (
-            <CompletedActivityGroup elapsed={duration}>
-              {collapsedMessages.map((message) => (
-                <TurnMessageContext.Provider
-                  key={message.id}
-                  value={{ isComplete, isLast: message === last, inCollapse: true }}
-                >
-                  <ThreadPrimitive.Unstable_MessageById
-                    messageId={message.id}
-                    components={MESSAGE_COMPONENTS}
-                  />
-                </TurnMessageContext.Provider>
-              ))}
-            </CompletedActivityGroup>
-          )}
-
-          {/* 折叠区外：最后一条消息仅 text 正文（footer 正常显示） */}
-          {last && (
-            <TurnMessageContext.Provider
-              value={{ isComplete, isLast: true, inCollapse: false }}
-            >
-              <ThreadPrimitive.Unstable_MessageById
-                messageId={last.id}
-                components={MESSAGE_COMPONENTS}
-              />
-            </TurnMessageContext.Provider>
-          )}
-        </>
-      )}
-    </div>
-  );
-};
-
-/**
- * 线程消息列表：把消息切分为 turn，逐个渲染 TurnView。
- */
-const ThreadMessageList: FC = () => {
-  const messages = useAuiState((s) => s.thread.messages);
-
-  const turns = useMemo(() => groupMessagesIntoTurns(messages), [messages]);
-
-  return (
-    <>
-      {turns.map((turn) => (
-        <TurnView key={turn.key} turn={turn} />
-      ))}
+          );
+        }
+        if (message.role === "assistant") {
+          return <AssistantTurnMessage key={message.id} message={message} />;
+        }
+        // system 消息不参与渲染（过程通知走瞬时的 data-notice 通道）
+        return null;
+      })}
     </>
   );
 };
