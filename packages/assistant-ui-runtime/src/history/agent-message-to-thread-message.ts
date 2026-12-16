@@ -19,6 +19,8 @@ import type {AgentMessage} from '@vico/model';
 /** 可变的工具部件中间态（映射过程中会被后续 tool 消息补结果） */
 interface ToolPartDraft {
   type: 'tool-call';
+  /** part id（合并后消息内唯一，渲染侧靠它区分正文/活动） */
+  id?: string;
   toolCallId: string;
   toolName: string;
   argsText: string;
@@ -41,10 +43,28 @@ interface TurnDraft {
   sourceMessageIds: string[];
   /** 合并后的 part 列表（按时间序） */
   parts: PartDraft[];
+  /** part id 的序号自增器 */
+  partCounter: number;
   /** 本 turn 收集到的审批请求，等 part 全部成形后统一挂载 */
   approvals: Array<{approvalId: string; toolCallId: string}>;
   /** 最后一个 step 的用量（前面的 step 用量丢弃） */
   lastUsage?: AgentMessage['usage'];
+}
+
+/**
+ * 往 turn 里追加一个 part，并分配消息内唯一的 part id。
+ *
+ * assistant-ui 的 part 需要 id：渲染侧靠 `part.id` 判定「哪一段文本是正文」，
+ * 如果 id 缺失（都是 undefined），所有文本 part 会被当成正文一起平铺出来。
+ *
+ * @param turn - 所属 turn
+ * @param part - 待追加的部件
+ */
+function pushPart(turn: TurnDraft, part: PartDraft): void {
+  const id = `${turn.id}:p${turn.partCounter}`;
+  turn.partCounter += 1;
+  (part as {id?: string}).id = id;
+  turn.parts.push(part);
 }
 
 /** 判断是否为可编辑的工具部件草稿 */
@@ -172,6 +192,7 @@ export function agentMessagesToThreadMessages(messages: readonly AgentMessage[])
         userMessages: [],
         sourceMessageIds: [],
         parts: [],
+        partCounter: 0,
         approvals: [],
       };
       turns.push(turn);
@@ -201,11 +222,11 @@ export function agentMessagesToThreadMessages(messages: readonly AgentMessage[])
       };
 
       if (p.type === 'reasoning') {
-        turn.parts.push({type: 'reasoning', text: p.text ?? '', status: {type: 'complete'}});
+        pushPart(turn, {type: 'reasoning', text: p.text ?? '', status: {type: 'complete'}});
         continue;
       }
       if (p.type === 'text') {
-        turn.parts.push({type: 'text', text: p.text ?? '', status: {type: 'complete'}});
+        pushPart(turn, {type: 'text', text: p.text ?? '', status: {type: 'complete'}});
         continue;
       }
       if (p.type === 'tool-call' && p.toolCallId) {
@@ -216,7 +237,7 @@ export function agentMessagesToThreadMessages(messages: readonly AgentMessage[])
           argsText: JSON.stringify(p.input ?? {}),
           args: (p.input ?? {}) as Record<string, unknown>,
         };
-        turn.parts.push(draft);
+        pushPart(turn, draft);
         toolParts.set(p.toolCallId, draft);
         continue;
       }

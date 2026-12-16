@@ -58,6 +58,31 @@ describe('agentMessagesToThreadMessages', () => {
     });
   });
 
+  it('合并后的每个 part 都有唯一 id（渲染侧靠它区分正文与活动）', () => {
+    const messages = agentMessagesToThreadMessages([
+      msg({id: 'u1', role: 'user', turnId: 'turn-1', content: [{type: 'text', text: '查一下'}]}),
+      msg({
+        id: 'a1',
+        role: 'assistant',
+        turnId: 'turn-1',
+        content: [
+          {type: 'reasoning', text: '想一下'},
+          {type: 'text', text: '1'},
+          {type: 'tool-call', toolCallId: 'c1', toolName: 'agents', input: {}},
+        ],
+      }),
+      msg({id: 'a2', role: 'assistant', turnId: 'turn-1', content: [{type: 'text', text: '共6个 agent'}]}),
+    ]);
+
+    const parts = partsOf(messages[1]);
+    const ids = parts.map((p) => p.id as string | undefined);
+    // 每个 part 都有自己的 id，且互不相同
+    expect(ids.filter((id) => typeof id === 'string')).toHaveLength(parts.length);
+    expect(new Set(ids).size).toBe(parts.length);
+    // 最后一段文本就是正文锚点，前面的文本必须能和它区分开
+    expect(parts[1]?.id).not.toBe(parts[3]?.id);
+  });
+
   it('不同 turn 各自产出一条 assistant 消息', () => {
     const messages = agentMessagesToThreadMessages([
       msg({id: 'u1', role: 'user', turnId: 'turn-1', content: [{type: 'text', text: '第一轮'}]}),
