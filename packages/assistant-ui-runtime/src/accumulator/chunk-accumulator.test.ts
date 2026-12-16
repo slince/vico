@@ -105,6 +105,32 @@ describe('ChunkAccumulator', () => {
     expect(part.isError).toBe(true);
   });
 
+  it('多 step 复用同一 part id 时不粘连，各自成为独立 text part', () => {
+    const acc = new ChunkAccumulator();
+    acc.push(chunk('start', {turnId: 'turn-1'}));
+    // step0：先回一句「1」，随后发起工具调用
+    acc.push(chunk('start-step', {stepIndex: 0}));
+    acc.push(chunk('text-start', {id: 'txt-0'}));
+    acc.push(chunk('text-delta', {id: 'txt-0', text: '1'}));
+    acc.push(chunk('text-end', {id: 'txt-0'}));
+    acc.push(chunk('tool-input-start', {toolCallId: 'c1', toolName: 'list_agents'}));
+    acc.push(chunk('tool-call', {toolCallId: 'c1', toolName: 'list_agents', input: {}}));
+    // step1：上游又给了一个 txt-0
+    acc.push(chunk('start-step', {stepIndex: 1}));
+    acc.push(chunk('text-start', {id: 'txt-0'}));
+    acc.push(chunk('text-delta', {id: 'txt-0', text: '共6个 agent'}));
+
+    const content = acc.snapshot().content;
+    expect(summarize(content).map((part) => part.text ?? part.type)).toEqual([
+      '1',
+      'tool-call',
+      '共6个 agent',
+    ]);
+    // part id 必须互不重复，否则 UI 的 key 会撞
+    const ids = content.flatMap((part) => (part.type === 'text' ? [part.id] : []));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('审批请求挂到 tool-call 上，finish 后停在 requires-action/tool-calls', () => {
     const acc = new ChunkAccumulator();
     acc.push(chunk('start', {turnId: 'turn-1'}));

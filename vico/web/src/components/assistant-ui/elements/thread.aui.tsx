@@ -607,6 +607,17 @@ const AssistantMessage: FC = () => {
   // turn 渲染上下文：完成态折叠区内隐藏 footer，last 消息据此拆分 text / 非 text
   const { isComplete, isLast, inCollapse } = useContext(TurnMessageContext);
 
+  // 同一条消息可能包含多个 step 的文本（流式期一轮只有一条 assistant 消息）：
+  // 完成态只把最后一个 text part 当正文，前序 step 的答复并入折叠区，与历史渲染对齐
+  const lastTextPartId = useAuiState((s) => {
+    const content = s.message.content;
+    for (let i = content.length - 1; i >= 0; i -= 1) {
+      const part = content[i];
+      if (part.type === "text") return part.id;
+    }
+    return undefined;
+  });
+
   // 折叠区内的消息隐藏 footer 与占位
   const footerHidden = inCollapse || !isComplete;
 
@@ -633,10 +644,15 @@ const AssistantMessage: FC = () => {
       >
         <MessagePrimitive.GroupedParts groupBy={groupBy}>
           {({ part, children }) => {
-            // 完成态最后一条消息拆两段：折叠区内只留非 text（活动），折叠区外只留 text（正文）
+            // 完成态最后一条消息拆两段：折叠区内只留活动（非正文），折叠区外只留最后一段正文
             if (isComplete && isLast) {
-              if (inCollapse && part.type === "text") return <HiddenPart />;
-              if (!inCollapse && part.type !== "text") return <HiddenPart />;
+              if (part.type === "text") {
+                // 正文锚点是最后一个 text part：其余文本（前序 step 的答复）归折叠区
+                const isBodyText = part.id === lastTextPartId;
+                if (inCollapse === isBodyText) return <HiddenPart />;
+              } else if (!inCollapse) {
+                return <HiddenPart />;
+              }
             }
 
             switch (part.type) {

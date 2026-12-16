@@ -85,8 +85,9 @@ function pickJsonFields(source: ReadonlyJSONObject): Record<string, unknown> {
 /**
  * 累积器：`push()` 吃 chunk，`snapshot()` 取当前全量视图。
  *
- * 一个 step（一次模型调用）对应一条 assistant 消息；审批续跑会在同一 turn 内产生多个 step，
- * 因此每条消息只累积本 step 的 chunk —— 由 `resolveStepMessageId()` 给出稳定的消息 id。
+ * assistant-ui 的 chatModel adapter 一次 run 只对应一条 assistant 消息，所以同一 turn 的多个 step
+ * 都累积进同一条消息的 content。step 边界要断开 text/reasoning 的 id 归并（上游每个 step 的
+ * part id 会从头编号），否则两段文本会被合并成一个 part，渲染上表现为文字粘连。
  */
 export class ChunkAccumulator {
   private entries: Entry[] = [];
@@ -113,6 +114,12 @@ export class ChunkAccumulator {
 
       case 'start-step':
         this.stepIndex = chunk.payload.stepIndex;
+        // 上游每个 step 的 text/reasoning part id 都从头编号（如恒为 txt-0），
+        // 跨 step 复用同一个 id 会把上一段文本并进同一个 part（表现为两段文本粘连）。
+        // 这里在 step 边界断开 id 归并，让每个 step 的 part 各自成形；
+        // tool 条目按 toolCallId 归并，本身跨 step 唯一，无需清理。
+        this.textEntries.clear();
+        this.reasoningEntries.clear();
         break;
 
       case 'text-start':
@@ -284,10 +291,20 @@ export class ChunkAccumulator {
     return approvals;
   }
 
+  /**
+   * 把上游 part id 加上 step 前缀，保证同一 turn 内多个 step 的 part id 互不重复。
+   *
+   * @param id - 上游给的 part id（每个 step 会重新从 0 编号）
+   * @returns 本 step 内唯一的 part id
+   */
+  private scopedPartId(id: string): string {
+    return this.stepIndex === 0 ? id : `${id}#${this.stepIndex}`;
+  }
+
   private ensureText(id: string): TextEntry {
     const existing = this.textEntries.get(id);
     if (existing) return existing;
-    const entry: TextEntry = {kind: 'text', id, text: '', done: false};
+    const entry: TextEntry = {kind: 'text', id: this.scopedPartId(id), text: '', done: false};
     this.textEntries.set(id, entry);
     this.entries.push(entry);
     return entry;
@@ -296,7 +313,7 @@ export class ChunkAccumulator {
   private ensureReasoning(id: string): ReasoningEntry {
     const existing = this.reasoningEntries.get(id);
     if (existing) return existing;
-    const entry: ReasoningEntry = {kind: 'reasoning', id, text: '', done: false};
+    const entry: ReasoningEntry = {kind: 'reasoning', id: this.scopedPartId(id), text: '', done: false};
     this.reasoningEntries.set(id, entry);
     this.entries.push(entry);
     return entry;
