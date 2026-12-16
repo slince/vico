@@ -51,17 +51,19 @@ export class LibSqlThreadStore implements ThreadStore {
   }
 
   async listThreads(filter?: { agentId?: string; userId?: string }): Promise<Thread[]> {
-    let base = this.db
+    // 条件必须一次性 and 起来：Drizzle 的 where 是覆盖语义，
+    // 连续两次 .where() 会让后一个条件顶掉前一个（曾导致 agent_id 过滤失效、列出全部会话）。
+    const conditions = [];
+    if (filter?.agentId) conditions.push(eq(threads.agent_id, filter.agentId));
+    if (filter?.userId) conditions.push(eq(threads.user_id, filter.userId));
+
+    const base = this.db
       .select()
       .from(threads)
       .orderBy(desc(threads.updated_at));
-    if (filter?.agentId) {
-      base = base.where(eq(threads.agent_id, filter.agentId)) as typeof base;
-    }
-    if (filter?.userId) {
-      base = base.where(eq(threads.user_id, filter.userId)) as typeof base;
-    }
-    const rows = await base;
+    const rows = conditions.length > 0
+      ? await base.where(conditions.length === 1 ? conditions[0] : and(...conditions))
+      : await base;
     return rows.map((r) => this._toThread(r));
   }
 

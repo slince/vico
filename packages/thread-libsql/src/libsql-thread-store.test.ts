@@ -27,3 +27,32 @@ describe('LibSqlThreadStore archiveMessagesByTurns / includeArchived', () => {
     expect(byTurn.map((m) => m.id)).toEqual([m2.id]);
   });
 });
+
+describe('LibSqlThreadStore listThreads 过滤条件', () => {
+  let store: LibSqlThreadStore;
+  beforeAll(async () => {
+    const client = createClient({ url: ':memory:' });
+    const db = drizzle(client, { schema });
+    await ensureThreadTables(db as never);
+    store = new LibSqlThreadStore({ db: db as never });
+
+    await store.createThread('agent-a', 'a1', 't-a1', { userId: 'u1' });
+    await store.createThread('agent-a', 'a2', 't-a2', { userId: 'u1' });
+    await store.createThread('agent-b', 'b1', 't-b1', { userId: 'u1' });
+    await store.createThread('agent-a', 'other', 't-other', { userId: 'u2' });
+  });
+
+  it('agentId + userId 同时生效（后者不得覆盖前者）', async () => {
+    const rows = await store.listThreads({ agentId: 'agent-a', userId: 'u1' });
+    expect(rows.map((r) => r.id).sort()).toEqual(['t-a1', 't-a2']);
+  });
+
+  it('单独按 agentId / userId 过滤', async () => {
+    expect((await store.listThreads({ agentId: 'agent-b' })).map((r) => r.id)).toEqual(['t-b1']);
+    expect((await store.listThreads({ userId: 'u2' })).map((r) => r.id)).toEqual(['t-other']);
+  });
+
+  it('无过滤时返回全部', async () => {
+    expect((await store.listThreads()).length).toBe(4);
+  });
+});
