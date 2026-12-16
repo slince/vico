@@ -5,14 +5,11 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { AssistantRuntimeProvider, Tools, useAui } from '@assistant-ui/react';
 
 // 3. API / Hooks / Store
 import { api } from '@/api/client';
-import { useAssistantRuntime } from '@/hooks/use-assistant-runtime';
 import { ChatScopeProvider } from '@/providers/chat-provider';
 import { useAgentSelection } from '@/stores/agent-selection';
-import { toolkit } from '@/tools/toolkit';
 
 // 4. UI / 子组件
 import { AgentAvatar } from '@/components/agent-avatar';
@@ -127,66 +124,29 @@ export default function AgentChat() {
   );
 
   // 与 /chat 一致：用 -m-6 抵消 Layout main 的 p-6，让顶栏与左侧紧贴内容区边缘
+  //
+  // runtime 由 Layout 层的 ChatProvider 统一持有（不按 Agent / threadId 重建）：
+  // 切会话、切 Agent 都只是切主线程，正在跑的 run 不会被卸载中断。
   return (
     <div className="flex h-[calc(100vh)] -m-6">
-      <AgentRuntime
-        key={activeThreadId}
-        agentId={agent.id}
-        threadId={activeThreadId}
-        activeThreadId={activeThreadId}
-        headerActions={headerActions}
-        headerLeading={
-          <AgentAvatar
-            icon={agent.avatar_icon}
-            color={agent.avatar_color}
-            name={agent.name}
-            className="size-7"
-          />
-        }
-        titleOverride={agent.name}
-      />
-    </div>
-  );
-}
-
-interface AgentRuntimeProps {
-  agentId: string;
-  threadId?: string;
-  /** 当前会话 id（可能还没落到路由上），用于右侧面板高亮 */
-  activeThreadId?: string;
-  headerLeading: React.ReactNode;
-  headerActions: React.ReactNode;
-  titleOverride: string;
-}
-
-/**
- * runtime 必须挂在 key 变化即重建的独立组件里：切会话时整体重建，
- * 避免 assistant-ui 内部状态串会话。
- */
-function AgentRuntime({ agentId, threadId, activeThreadId, headerLeading, headerActions, titleOverride }: AgentRuntimeProps) {
-  const runtime = useAssistantRuntime({ agentId, threadId });
-  const aui = useAui({ tools: Tools({ toolkit }) });
-
-  if (!runtime) {
-    return (
-      <div className="flex h-full flex-col gap-3 p-6">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-full w-full" />
-      </div>
-    );
-  }
-
-  return (
-    <AssistantRuntimeProvider runtime={runtime} aui={aui}>
-      <ChatScopeProvider threadId={threadId}>
+      <ChatScopeProvider threadId={activeThreadId}>
         <ChatPanel
-          threadId={threadId}
-          headerLeading={headerLeading}
+          threadId={activeThreadId}
           headerActions={headerActions}
-          titleOverride={titleOverride}
-          rightPanel={<AgentSidePanel agentId={agentId} activeThreadId={activeThreadId ?? threadId} />}
+          headerLeading={
+            <AgentAvatar
+              icon={agent.avatar_icon}
+              color={agent.avatar_color}
+              name={agent.name}
+              className="size-7"
+            />
+          }
+          titleOverride={agent.name}
+          rightPanel={
+            <AgentSidePanel agentId={agent.id} activeThreadId={activeThreadId} />
+          }
         />
       </ChatScopeProvider>
-    </AssistantRuntimeProvider>
+    </div>
   );
 }

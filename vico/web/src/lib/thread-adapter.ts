@@ -61,7 +61,9 @@ export function createThreadListAdapter(agentId?: string, enabled = true): Remot
           remoteId: t.id,
           title: t.title || 'New Chat',
           lastMessageAt: new Date(t.updatedAt),
-          custom: t.metadata,
+          // agentId 一并带进 custom：一个 runtime 同时管所有 Agent 的会话，
+          // 页面侧需要按归属 Agent 分组/过滤（服务端 list 已按用户维度返回全量）
+          custom: { ...t.metadata, agentId: t.agentId },
         })),
       };
     },
@@ -73,7 +75,7 @@ export function createThreadListAdapter(agentId?: string, enabled = true): Remot
         remoteId: item.id,
         title: item.title || 'New Chat',
         lastMessageAt: new Date(item.updatedAt),
-        custom: item.metadata,
+        custom: { ...item.metadata, agentId: item.agentId },
       };
     },
 
@@ -190,6 +192,8 @@ interface ThreadItem {
   title: string;
   /** 是否已归档（对应 assistant-ui 的 archived status） */
   archived: boolean;
+  /** 会话归属的 Agent —— 一个 runtime 管所有 Agent 的会话时用于分组 */
+  agentId?: string;
   /** 自定义元数据，透传给 assistant-ui 的 RemoteThreadMetadata.custom */
   metadata?: Record<string, unknown>;
   updatedAt: number;

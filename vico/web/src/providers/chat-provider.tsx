@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from 'react';
 
@@ -26,9 +27,9 @@ import { toolkit } from '@/tools/toolkit';
 
 /** Chat 全局状态上下文 — 供全局 Sidebar（会话列表）与 Chat 页面（聊天区）共享 */
 interface ChatContextType {
-  /** 当前 URL 中的 threadId（/chat/:threadId），无则为空串 */
+  /** 当前会话的真实 ID（chat 路由取自路径，Agent 页由页面推入） */
   threadId: string;
-  /** 是否处于 Chat 路由（/chat 或 /chat/:threadId） */
+  /** 是否处于 Chat 路由（/chat 或 /chat/:threadId）—— 侧栏会话列表以此为准 */
   isChatRoute: boolean;
   /**
    * 当前对话作用域：
@@ -39,6 +40,13 @@ interface ChatContextType {
    * composer 中的动作按钮按作用域决定是否展示，避免用 pathname 猜。
    */
   scope: ChatScope;
+  /**
+   * Agent 对话页把「当前会话的真实 ID」推给 runtime。
+   *
+   * `/agents/:id` 的路径里没有 threadId（主对话 ID 由后端返回），runtime 的
+   * 受控 threadId 只能由页面主动推入；chat 路由不使用该入口。
+   */
+  registerAgentThread: (threadId: string) => void;
 }
 
 export type ChatScope = 'chat' | 'agent' | 'none';
@@ -59,6 +67,10 @@ const ChatScopeOverrideContext = createContext<ChatScopeOverride | null>(null);
  * 包在 Agent 对话区的根节点上，让复用的 chat 组件（ChatPanel / composer 动作）
  * 拿到正确的 threadId 与作用域，而不必从 pathname 反推（`/agents/:id` 不匹配
  * `/chat` 规则）。
+ *
+ * 同时把 threadId 推给 ChatProvider —— runtime 由 Layout 层统一持有，Agent 页
+ * 不再自建（自建会让「切会话 / 切 Agent / 离开路由」都销毁 runtime，正在流的
+ * run 随之中断）。
  */
 export function ChatScopeProvider({
   threadId,
@@ -67,12 +79,26 @@ export function ChatScopeProvider({
   threadId?: string;
   children: ReactNode;
 }) {
+  // 用 useContext 而非 useChat：本组件可能被渲染在未激活 runtime 的过渡态里
+  const registerAgentThread = useContext(ChatContext)?.registerAgentThread;
+  const nextThreadId = threadId ?? '';
+
+  useEffect(() => {
+    registerAgentThread?.(nextThreadId);
+  }, [registerAgentThread, nextThreadId]);
+
   const value = useMemo<ChatScopeOverride>(() => ({ threadId, scope: 'agent' }), [threadId]);
   return (
     <ChatScopeOverrideContext.Provider value={value}>
       {children}
     </ChatScopeOverrideContext.Provider>
   );
+}
+
+/** 从 pathname 解析 Agent ID：/agents/:id（可带 /t/:threadId）→ agentId，否则返回空串 */
+function getAgentIdFromPath(pathname: string): string {
+  const match = pathname.match(/^\/agents\/([^/]+)/);
+  return match?.[1] ?? '';
 }
 
 /** 从 pathname 解析 threadId：/chat/:threadId → threadId，否则返回空串 */
@@ -86,9 +112,11 @@ function getThreadIdFromPath(pathname: string): string {
  *
  * 必须在 AssistantRuntimeProvider 内部使用（依赖 useAuiState 上下文）。
  * 仅同步真实后端 ID，跳过本地临时 ID（__LOCALID_ 前缀）。
+ * 只在 `chat` 作用域生效：Agent 页有自己的路由形态（/agents/:id/t/:threadId），
+ * 由页面自己导航，这里越权回跳会把用户从 Agent 页踢回 /chat。
  */
 function ThreadUrlSync() {
-  const { threadId } = useChat();
+  const { threadId, scope } = useChat();
   const navigate = useNavigate();
 
   // threadItems 为数组，需根据 mainThreadId 查找对应项的 remoteId
@@ -106,23 +134,27 @@ function ThreadUrlSync() {
     const prev = prevRemoteIdRef.current;
     prevRemoteIdRef.current = remoteId;
 
+    if (scope !== 'chat') return;
     // 仅同步真实后端 ID，跳过本地临时 ID；仅当 remoteId 变化时才同步，避免瞬时回跳
     if (remoteId === prev) return;
     if (remoteId && !remoteId.startsWith('__LOCALID_') && remoteId !== threadId) {
       navigate(`/chat/${remoteId}`, { replace: true });
     }
-  }, [remoteId, threadId, navigate]);
+  }, [remoteId, threadId, navigate, scope]);
 
   return null;
 }
 
 /**
- * Chat 全局 Provider — 只负责线程路由与 AssistantRuntime 的装配，不再感知 Agent。
+ * Chat 全局 Provider — 负责线程路由与 AssistantRuntime 的装配。
  *
  * Agent 选择已下沉到聊天区 composer（AgentSelectorAction → config.agentId），
- * 因此 runtime 不再按 Agent 重建、线程列表也不再按 Agent 过滤。
+ * 因此 runtime 不按 Agent 重建、线程列表也不按 Agent 过滤：一个 runtime 同时管
+ * `/chat` 与所有 Agent 对话页的会话，靠 assistant-ui 的 backgroundThreads 让
+ * 「切会话 / 切 Agent」都不销毁正在跑的流。
  *
- * 仅在 Chat 路由下创建 runtime，避免其它页面产生多余开销。
+ * 仍然只在对话路由（`/chat/*`、`/agents/*`）创建 runtime，其它页面不产生多余
+ * 的线程列表请求与常驻 store。
  */
 export function ChatProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -131,42 +163,63 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const isChatRoute =
     location.pathname === '/chat' || location.pathname.startsWith('/chat/');
-  const threadId = useMemo(
+  const agentId = getAgentIdFromPath(location.pathname);
+  const isAgentRoute = agentId !== '';
+  const isChatSurface = isChatRoute || isAgentRoute;
+
+  // Agent 页把主对话 ID 推进来（`/agents/:id` 的路径里没有 threadId）
+  const [agentThreadId, setAgentThreadId] = useState('');
+  const registerAgentThread = useCallback((id: string) => setAgentThreadId(id), []);
+
+  const pathThreadId = useMemo(
     () => getThreadIdFromPath(location.pathname),
     [location.pathname],
   );
+  // chat 作用域以路径为准；Agent 作用域以页面推入的 ID 为准（路径里可能没有）
+  const threadId = isAgentRoute ? agentThreadId : pathThreadId;
+  const scope: ChatScope = isAgentRoute ? 'agent' : isChatRoute ? 'chat' : 'none';
 
   // 主线程真实 ID 变化（首次对话创建 thread / 切换会话）后回写 URL，并刷新会话列表与标题
   const handleThreadCreated = useCallback(
     (newThreadId: string) => {
       // 已经是当前路由上的会话就不要重复导航 / 失效查询
-      if (newThreadId === threadId) return;
-      navigate(`/chat/${newThreadId}`, { replace: true });
+      const currentThreadId = isAgentRoute ? agentThreadId : pathThreadId;
+      if (newThreadId === currentThreadId) return;
+
       queryClient.invalidateQueries({ queryKey: ['threads'] });
       // 服务端已在流式响应前补全会话标题，这里失效单会话查询让顶部 nav 拿到标题
       queryClient.invalidateQueries({ queryKey: ['thread', newThreadId] });
+
+      // 不同作用域有不同的 URL 形态，不能一律回 /chat
+      if (isAgentRoute) {
+        navigate(`/agents/${agentId}/t/${newThreadId}`, { replace: true });
+        queryClient.invalidateQueries({ queryKey: ['agent', agentId, 'threads'] });
+      } else {
+        navigate(`/chat/${newThreadId}`, { replace: true });
+      }
     },
-    [navigate, queryClient, threadId],
+    [navigate, queryClient, isAgentRoute, agentId, agentThreadId, pathThreadId],
   );
 
   const runtime = useAssistantRuntime({
     threadId: threadId || undefined,
     onThreadCreated: handleThreadCreated,
-    enabled: isChatRoute,
+    enabled: isChatSurface,
   });
 
   const aui = useAui({ tools: Tools({ toolkit }) });
 
   const value = useMemo<ChatContextType>(
-    () => ({ threadId, isChatRoute, scope: isChatRoute ? 'chat' : 'none' }),
-    [threadId, isChatRoute],
+    () => ({ threadId, isChatRoute, scope, registerAgentThread }),
+    [threadId, isChatRoute, scope, registerAgentThread],
   );
 
   return (
     <ChatContext.Provider value={value}>
       {runtime ? (
         <AssistantRuntimeProvider runtime={runtime} aui={aui} i18nIsDynamicList>
-          <DevToolsModal />
+          {/* 调试面板只在 /chat 出现：Agent 页复用的同一 runtime 不需要额外浮层 */}
+          {isChatRoute && <DevToolsModal />}
           <ThreadUrlSync />
           {children}
         </AssistantRuntimeProvider>
