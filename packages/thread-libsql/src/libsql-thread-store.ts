@@ -1,5 +1,5 @@
 // @vico/thread-libsql — Drizzle-backed ThreadStore implementation
-import { eq, desc, inArray, and } from 'drizzle-orm';
+import { eq, desc, inArray, notInArray, and } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { deserializeContent, serializeContent, type ThreadStore, type Thread, type Turn, type Message } from '@vico/thread';
 import {
@@ -194,12 +194,19 @@ export class LibSqlThreadStore implements ThreadStore {
     return rows.map((r) => this._toMessage(r));
   }
 
-  async archiveMessagesByTurns(threadId: string, turnIds: string[]): Promise<void> {
+  async archiveMessagesByTurns(
+    threadId: string,
+    turnIds: string[],
+    options?: { excludeEntryIds?: string[] },
+  ): Promise<void> {
     if (turnIds.length === 0) return;
+    const conditions = [eq(messages.thread_id, threadId), inArray(messages.turn_id, turnIds)];
+    const excluded = options?.excludeEntryIds ?? [];
+    if (excluded.length > 0) conditions.push(notInArray(messages.id, excluded));
     await this.db
       .update(messages)
       .set({ archived: true })
-      .where(and(eq(messages.thread_id, threadId), inArray(messages.turn_id, turnIds)));
+      .where(and(...conditions));
   }
 
   async getRecentTurns(threadId: string, limit: number, status?: Turn['status']): Promise<Turn[]> {

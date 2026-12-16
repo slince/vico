@@ -225,6 +225,40 @@ describe('ModelContextCompactor 集成', () => {
     expect(await store.getEntries('thread-1', { includeArchived: false })).toHaveLength(3);
   });
 
+  it('连续压缩后活跃摘要恒为 1 条：摘要随被归档区间一起退场', async () => {
+    const store = new InMemoryThreadStore();
+    await seed(store, ['a'.repeat(600), 'b'.repeat(600), 'c'.repeat(600), 'd'.repeat(600)]);
+    const thread = (await store.getThread('thread-1'))!;
+    const c = new ModelContextCompactor({
+      thread: store,
+      modelConfig: { provider: 'openai', model: 'gpt', apiKey: 'k', contextWindow: 100000 },
+      settings: { retainTokens: 1 }, // 每轮只保留最后 1 turn，历史持续进入 head
+    });
+    const client = {
+      stream: vi.fn(async () => ({
+        stream: streamOf([{ type: 'text-delta', delta: 'S'.repeat(300) }]),
+        text: async () => 'S'.repeat(300),
+      })),
+    } as unknown as ModelClient;
+
+    for (let round = 1; round <= 3; round += 1) {
+      const result = await c.compactNow(thread, await getMessages(store, 'thread-1'), client, new AbortController().signal);
+      expect(result).not.toBeNull();
+
+      // 关键断言：每轮压缩后非归档摘要只有最新这一条，不会累积
+      const summaries = await store.getEntries('thread-1', { roles: ['summary'], includeArchived: false });
+      expect(summaries).toHaveLength(1);
+      expect(summaries[0].content).toContain('S'.repeat(300));
+
+      // 追加一条新 turn 构成下一轮保留的 tail
+      const turn = await store.createTurn('thread-1');
+      await store.appendEntries([
+        { id: `m-r${round}`, threadId: 'thread-1', turnId: turn.id, role: 'user', content: 'n'.repeat(600) },
+      ]);
+      await store.updateTurn(turn.id, { status: 'completed', createdAt: 20000 + round });
+    }
+  });
+
   it('旧摘要作为普通 head 消息参与压缩：大旧摘要 + 小 head 时合法压缩不被误拒', async () => {
     const store = new InMemoryThreadStore();
     await seed(store, ['x'.repeat(400), 'y'.repeat(400), 'z'.repeat(400), 'w'.repeat(400), 'v'.repeat(400)]);

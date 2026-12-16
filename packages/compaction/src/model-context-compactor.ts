@@ -69,7 +69,7 @@ export class ModelContextCompactor implements ContextCompactor {
     const thread = context.session.thread;
     return this.locks.run(thread.id, async () => {
       const candidate = await this.buildCandidate(context.messages);
-      return this.compactLocked(thread, context.session.turn.id, context.modelClient, trigger, context.signal, candidate, {
+      return this.compactLocked(thread, context.modelClient, trigger, context.signal, candidate, {
         // onStart 由 compactLocked 在「确认要压缩」之后触发，避免无需压缩时也发开始通知
         onStart: options.onStart,
       });
@@ -82,12 +82,10 @@ export class ModelContextCompactor implements ContextCompactor {
     }
     return this.locks.run(thread.id, async () => {
       const candidate = await this.buildCandidate(messages);
-      // 手动压缩无「当前 turn」：summary 挂到线程最新的完结态 turn（candidate 已按 createdAt 升序）
-      const summaryTurnId = candidate.at(-1)?.turn.id;
-      if (!summaryTurnId) {
+      if (candidate.length === 0) {
         throw new ManualCompactionError('no-final-turn', 'no completed/failed/aborted turn to attach summary');
       }
-      return this.compactLocked(thread, summaryTurnId, modelClient, 'pressure', signal, candidate, { skipThreshold: true });
+      return this.compactLocked(thread, modelClient, 'pressure', signal, candidate, { skipThreshold: true });
     });
   }
 
@@ -126,7 +124,6 @@ export class ModelContextCompactor implements ContextCompactor {
   /** 锁内主流程（自动 / 手动共用），candidate 已由调用方按来源构建 */
   private async compactLocked(
     thread: Thread,
-    summaryTurnId: string,
     modelClient: ModelClient,
     trigger: CompactionTrigger,
     signal: AbortSignal,
@@ -164,6 +161,11 @@ export class ModelContextCompactor implements ContextCompactor {
       if (signal.aborted) return null; // cancelled
       if (summaryText === null) return null; // 摘要不合格：不写、不归档（spec §10），下次 turn 再试
 
+      // 摘要挂在「被归档区间的最后一个 turn」上：它代表的就是 head 这段历史，
+      // 下一次压缩时该 turn 会作为最旧的候选重新进入 head 并被归档，从而让旧摘要随之退场
+      // （库里最多保留一条活跃摘要）。不能挂当前/最新 turn——那永远在保留区，摘要会逐次堆积。
+      const summaryTurnId = headTurnIds.at(-1)!;
+
       // append-only 落库：先写新摘要，再按 turn 归档 head（先写后删，崩溃不丢上下文）
       const summaryEntry = {
         id: randomUUID(),
@@ -174,7 +176,8 @@ export class ModelContextCompactor implements ContextCompactor {
         metadata: { kind: SUMMARY_METADATA_KIND },
       };
       const [created] = await this.thread.appendEntries([summaryEntry]);
-      await this.thread.archiveMessagesByTurns(thread.id, headTurnIds);
+      // 归档 head 时排除刚写入的摘要：它挂在被归档 turn 上，但必须留在活跃集合里
+      await this.thread.archiveMessagesByTurns(thread.id, headTurnIds, { excludeEntryIds: [created.id] });
 
       return {
         summaryMessageId: created.id,

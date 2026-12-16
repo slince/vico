@@ -153,13 +153,18 @@ export class InMemoryThreadStore implements ThreadStore {
     return all;
   }
 
-  async archiveMessagesByTurns(threadId: string, turnIds: string[]): Promise<void> {
+  async archiveMessagesByTurns(
+    threadId: string,
+    turnIds: string[],
+    options?: { excludeEntryIds?: string[] },
+  ): Promise<void> {
     if (turnIds.length === 0) return;
     const list = this.messages.get(threadId);
     if (!list) return;
     const ids = new Set(turnIds);
+    const excluded = new Set(options?.excludeEntryIds ?? []);
     for (const m of list) {
-      if (ids.has(m.turnId)) m.archived = true;
+      if (ids.has(m.turnId) && !excluded.has(m.id)) m.archived = true;
     }
   }
 
