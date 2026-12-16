@@ -1,4 +1,4 @@
-// @vico/compaction — 压缩错误与上下文超限检测
+// @vico/compaction — 压缩错误
 import type {ManualCompactionErrorCode} from './types.js';
 
 export class ManualCompactionError extends Error {
@@ -16,10 +16,5 @@ export class TargetPressureConfigError extends Error {
   }
 }
 
-/** 上下文超限启发式检测（对齐 deepseek CONTEXT_WINDOW_EXCEEDED_CODE 的 Vico 侧适配） */
-export function isContextOverflowError(error: unknown): boolean {
-  const text = (typeof error === 'string' ? error : '') + ' '
-    + ((error as { message?: string } | null)?.message ?? '') + ' '
-    + String((error as { statusCode?: number } | null)?.statusCode ?? '');
-  return /context.?length|context_length_exceeded|maximum context|too many tokens|token limit|context window/i.test(text);
-}
+// 超限识别已拆到 overflow-detection.ts；此处保留 re-export，兼容既有导入路径
+export {isContextOverflowError} from './overflow-detection.js';

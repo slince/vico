@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InMemoryThreadStore, toModelMessages } from '@vico/thread';
 import type { ModelClient } from '@vico/model';
-import { ManualCompactionError, TargetPressureConfigError, isContextOverflowError } from './errors.js';
+import { ManualCompactionError, TargetPressureConfigError } from './errors.js';
 import { ModelContextCompactor } from './model-context-compactor.js';
 import type { CompactionContext } from './types.js';
 
@@ -51,15 +51,6 @@ async function seed(store: InMemoryThreadStore, texts: string[]): Promise<void> 
     await store.updateTurn(turn.id, { status: 'completed', createdAt: createdAt++ });
   }
 }
-
-describe('isContextOverflowError', () => {
-  it('匹配典型超限错误', () => {
-    expect(isContextOverflowError(new Error('maximum context length exceeded'))).toBe(true);
-    expect(isContextOverflowError(new Error('context_length_exceeded'))).toBe(true);
-    expect(isContextOverflowError({ statusCode: 400, message: 'context length' })).toBe(true);
-    expect(isContextOverflowError(new Error('network error'))).toBe(false);
-  });
-});
 
 describe('ModelContextCompactor', () => {
   it('pressure 无 contextWindow 时抛 TargetPressureConfigError', async () => {

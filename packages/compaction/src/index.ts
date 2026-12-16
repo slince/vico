@@ -1,11 +1,8 @@
 // @vico/compaction - 上下文压缩
 
 export {ModelContextCompactor} from './model-context-compactor.js';
-export {
-  ManualCompactionError,
-  TargetPressureConfigError,
-  isContextOverflowError,
-} from './errors.js';
+export {ManualCompactionError, TargetPressureConfigError} from './errors.js';
+export {isContextOverflowError} from './overflow-detection.js';
 export type {
   CompactionContext,
   ContextCompactor,
