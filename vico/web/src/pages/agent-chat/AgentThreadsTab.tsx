@@ -156,6 +156,10 @@ export function AgentThreadsTab({
 
   const renderThread = (thread: ThreadItem) => {
     const isMain = thread.id === mainThreadId;
+    // 绑定外部工作区（项目）的会话属于普通对话，跳 /chat/:threadId；其余留在 Agent 会话路由
+    const target = workspaceOf(thread, agentWorkspace)
+      ? `/chat/${thread.id}`
+      : `/agents/${agentId}/t/${thread.id}`;
     return (
       <div
         key={thread.id}
@@ -166,7 +170,7 @@ export function AgentThreadsTab({
       >
         <button
           type="button"
-          onClick={() => navigate(`/agents/${agentId}/t/${thread.id}`)}
+          onClick={() => navigate(target)}
           className="block w-full text-left"
         >
           <div className="flex items-center gap-1.5">
