@@ -11,6 +11,7 @@ export type {
   ContextCompactor,
   CompactionTrigger,
   CompactionResult,
+  CompactionRunOptions,
   ManualCompactionErrorCode,
   ModelContextCompactorOptions,
 } from './types.js';

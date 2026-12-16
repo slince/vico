@@ -126,6 +126,56 @@ describe('ModelContextCompactor 集成', () => {
     expect(nonSummary.map((m) => m.content)).toEqual(['z'.repeat(1000)]);
   });
 
+  it('onStart 只在确认要压缩时触发：未越阈值 / auto 关闭时不调用', async () => {
+    const store = new InMemoryThreadStore();
+    await seed(store, ['x'.repeat(1000), 'y'.repeat(1000), 'z'.repeat(1000)]);
+    const c = new ModelContextCompactor({
+      thread: store,
+      modelConfig: { provider: 'openai', model: 'gpt', apiKey: 'k', contextWindow: 100000 },
+      settings: { retainTokens: 1 },
+    });
+
+    // 上下文远低于阈值（阈值约 8 万 token）：compactIfNeeded 返回 null 且不触发 onStart
+    const onStart = vi.fn();
+    const skipped = await c.compactIfNeeded(await makeContext(store, 'thread-1', fakeClient()), 'pressure', { onStart });
+    expect(skipped).toBeNull();
+    expect(onStart).not.toHaveBeenCalled();
+
+    // auto 关闭时同样不触发
+    const manualOnly = new ModelContextCompactor({
+      thread: store,
+      modelConfig: { provider: 'openai', model: 'gpt', apiKey: 'k', contextWindow: 100000 },
+      settings: { retainTokens: 1, auto: false },
+    });
+    const autoOff = vi.fn();
+    expect(await manualOnly.compactIfNeeded(await makeContext(store, 'thread-1', fakeClient()), 'pressure', { onStart: autoOff })).toBeNull();
+    expect(autoOff).not.toHaveBeenCalled();
+  });
+
+  it('需压缩时 onStart 触发一次，且早于摘要写入', async () => {
+    const store = new InMemoryThreadStore();
+    await seed(store, ['x'.repeat(1000), 'y'.repeat(1000), 'z'.repeat(1000)]);
+    const c = new ModelContextCompactor({
+      thread: store,
+      modelConfig: { provider: 'openai', model: 'gpt', apiKey: 'k', contextWindow: 100000 },
+      settings: { retainTokens: 1 },
+    });
+
+    const client = fakeClient();
+    // onStart 触发时摘要请求尚未发出（通知先于真正的模型调用）
+    const summarizeCallsAtStart: number[] = [];
+    const onStart = vi.fn(() => {
+      summarizeCallsAtStart.push((client.stream as unknown as { mock: { calls: unknown[] } }).mock.calls.length);
+    });
+    // context-overflow 触发绕过阈值，确保进入压缩分支
+    const result = await c.compactIfNeeded(await makeContext(store, 'thread-1', client), 'context-overflow', { onStart });
+
+    expect(result).not.toBeNull();
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(summarizeCallsAtStart).toEqual([0]);
+    expect((client.stream as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(1);
+  });
+
   it('摘要 LLM 失败时直接抛错：不写摘要、不归档', async () => {
     const store = new InMemoryThreadStore();
     await seed(store, ['x'.repeat(1000), 'y'.repeat(1000), 'z'.repeat(1000)]);

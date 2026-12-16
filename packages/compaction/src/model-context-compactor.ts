@@ -15,6 +15,7 @@ import type {
   CompactionContext,
   CompactionResult,
   CompactionTrigger,
+  CompactionRunOptions,
   ContextCompactor,
   ModelContextCompactorOptions
 } from './types.js';
@@ -59,12 +60,19 @@ export class ModelContextCompactor implements ContextCompactor {
     this.settings = resolveSettings(options.settings);
   }
 
-  async compactIfNeeded(context: CompactionContext, trigger: CompactionTrigger): Promise<CompactionResult | null> {
+  async compactIfNeeded(
+    context: CompactionContext,
+    trigger: CompactionTrigger,
+    options: CompactionRunOptions = {},
+  ): Promise<CompactionResult | null> {
     if (!this.settings.auto) return null;
     const thread = context.session.thread;
     return this.locks.run(thread.id, async () => {
       const candidate = await this.buildCandidate(context.messages);
-      return this.compactLocked(thread, context.session.turn.id, context.modelClient, trigger, context.signal, candidate);
+      return this.compactLocked(thread, context.session.turn.id, context.modelClient, trigger, context.signal, candidate, {
+        // onStart 由 compactLocked 在「确认要压缩」之后触发，避免无需压缩时也发开始通知
+        onStart: options.onStart,
+      });
     });
   }
 
@@ -123,7 +131,7 @@ export class ModelContextCompactor implements ContextCompactor {
     trigger: CompactionTrigger,
     signal: AbortSignal,
     candidate: CandidateTurn[],
-    opts: { skipThreshold?: boolean } = {},
+    opts: { skipThreshold?: boolean; onStart?: () => void } = {},
   ): Promise<CompactionResult | null> {
     this.busyThreads.add(thread.id);
     try {
@@ -143,6 +151,9 @@ export class ModelContextCompactor implements ContextCompactor {
         retainTokens,
       );
       if (!headTurns) return null;
+
+      // 至此确认要压缩：通知调用方（前端提示只在真的开始压缩时出现）
+      opts.onStart?.();
 
       // head 是 candidate 的有序前缀，按长度截取拿消息
       const headMessages = candidate.slice(0, headTurns.length).flatMap((t) => t.messages);

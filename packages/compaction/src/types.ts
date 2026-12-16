@@ -30,9 +30,24 @@ export interface CompactionContext {
   signal: AbortSignal;
 }
 
+/**
+ * 自动压缩的运行选项。
+ */
+export interface CompactionRunOptions {
+  /**
+   * 确定要压缩（自动开关打开、越过阈值、存在可归档区间）时的回调，
+   * 在摘要请求发出之前触发；不需要压缩时不会调用。
+   */
+  onStart?: () => void;
+}
+
 /** 上下文压缩端口（对齐 deepseek CompactionEngine） */
 export interface ContextCompactor {
-  compactIfNeeded(context: CompactionContext, trigger: CompactionTrigger): Promise<CompactionResult | null>;
+  compactIfNeeded(
+    context: CompactionContext,
+    trigger: CompactionTrigger,
+    options?: CompactionRunOptions,
+  ): Promise<CompactionResult | null>;
   /**
    * 主动压缩（手动）：候选消息由调用方传入，summary 挂到线程最新完结态 turn。
    * 无完结态 turn 时抛 ManualCompactionError('no-final-turn')。

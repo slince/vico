@@ -931,22 +931,31 @@ export class LoopAgent
   }
 
   /**
-   * 历史压力压缩，在 loadSessionApprovals 之后、持久化本轮用户消息之前调用。
+   * 历史压力压缩，在持久化本轮用户消息之后、进入 step loop 之前调用。
    * 直接复用 TurnContext（已注入历史 + session.turn），不再自行查询历史。
-   * 未配置 compactor 或 contextWindow 缺失时静默跳过（告警），不阻塞 turn。
+   *
+   * 「正在压缩上下文…」通知由 compactor 的 onStart 回调触发，只在
+   * auto 开启、越过阈值且存在可归档区间时才会真正发出；未配置 compactor 或
+   * contextWindow 缺失时跳过（只记 warn 日志），不阻塞 turn。
    */
   private async compactForPressure(context: TurnContext): Promise<void> {
     if (!this.compactor) return;
     const noticeId = randomUUID();
+    // 仅在确实要压缩时才发开始通知（auto 关闭 / 未越阈值 / 无可归档区间时不打扰用户）
+    let started = false;
     try {
-      this.emitNotice(context, {
-        id: noticeId,
-        kind: 'context-compaction',
-        level: 'info',
-        phase: 'start',
-        title: '正在压缩上下文…',
+      const result = await this.compactor.compactIfNeeded(context, 'pressure', {
+        onStart: () => {
+          started = true;
+          this.emitNotice(context, {
+            id: noticeId,
+            kind: 'context-compaction',
+            level: 'info',
+            phase: 'start',
+            title: '正在压缩上下文…',
+          });
+        },
       });
-      const result = await this.compactor.compactIfNeeded(context, 'pressure');
       if (result) {
         this.emitNotice(context, {
           id: noticeId,
@@ -958,16 +967,27 @@ export class LoopAgent
           metrics: { removedTokens: result.removedTokens },
         });
         this.applyCompaction(context, result);
+      } else if (started) {
+        // 已开始但无产出（摘要不合格 / 被中止）：同样收尾，避免通知一直挂着
+        this.emitNotice(context, {
+          id: noticeId,
+          kind: 'context-compaction',
+          level: 'warn',
+          phase: 'error',
+          title: '上下文压缩未生效，已跳过',
+        });
       }
     } catch (err) {
-      // 压缩失败但未中断 turn：把进行中的提示收尾成失败态，避免前端一直转圈
-      this.emitNotice(context, {
-        id: noticeId,
-        kind: 'context-compaction',
-        level: 'warn',
-        phase: 'error',
-        title: '上下文压缩失败，已跳过',
-      });
+      // 压缩失败但未中断 turn：仅在已发出开始通知时收尾成失败态，避免前端一直转圈
+      if (started) {
+        this.emitNotice(context, {
+          id: noticeId,
+          kind: 'context-compaction',
+          level: 'warn',
+          phase: 'error',
+          title: '上下文压缩失败，已跳过',
+        });
+      }
       this.log.warn({ threadId: context.session.thread.id, err }, 'pressure compaction skipped');
     }
   }
@@ -1053,15 +1073,21 @@ export class LoopAgent
     // context-overflow 恢复：启发式检测超限错误 → 压缩（retainTokens=0）→ 重建历史 → 重试一次
     if (this.compactor && !context.signal.aborted && isContextOverflowError(first.error)) {
       const noticeId = randomUUID();
+      // 与 pressure 相同：只有真的开始压缩才发开始通知
+      let started = false;
       try {
-        this.emitNotice(context, {
-          id: noticeId,
-          kind: 'context-compaction',
-          level: 'warn',
-          phase: 'start',
-          title: '上下文超限，正在压缩…',
+        const result = await this.compactor.compactIfNeeded(context, 'context-overflow', {
+          onStart: () => {
+            started = true;
+            this.emitNotice(context, {
+              id: noticeId,
+              kind: 'context-compaction',
+              level: 'warn',
+              phase: 'start',
+              title: '上下文超限，正在压缩…',
+            });
+          },
         });
-        const result = await this.compactor.compactIfNeeded(context, 'context-overflow');
         if (result) {
           this.emitNotice(context, {
             id: noticeId,
@@ -1075,14 +1101,26 @@ export class LoopAgent
           this.applyCompaction(context, result);
           return attempt();
         }
+        if (started) {
+          // 已开始但无可压缩区间 / 摘要不合格：收尾后按原错误返回
+          this.emitNotice(context, {
+            id: noticeId,
+            kind: 'context-compaction',
+            level: 'warn',
+            phase: 'error',
+            title: '上下文压缩未生效',
+          });
+        }
       } catch (err) {
-        this.emitNotice(context, {
-          id: noticeId,
-          kind: 'context-compaction',
-          level: 'warn',
-          phase: 'error',
-          title: '上下文压缩失败',
-        });
+        if (started) {
+          this.emitNotice(context, {
+            id: noticeId,
+            kind: 'context-compaction',
+            level: 'warn',
+            phase: 'error',
+            title: '上下文压缩失败',
+          });
+        }
         this.log.warn({ threadId: context.session.thread.id, err }, 'context-overflow compaction failed');
       }
     }
