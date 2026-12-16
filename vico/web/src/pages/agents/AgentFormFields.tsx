@@ -141,7 +141,8 @@ export function AgentFormFields({
           rows={8}
           placeholder={t('createDialogPromptPlaceholder')}
           onChange={(e) => onPromptChange(e.target.value)}
-          className="resize-y"
+          // field-sizing-content 会让高度随内容无限增长，这里封顶后内部滚动，避免把弹窗撑高
+          className="max-h-56 resize-y overflow-y-auto"
         />
       </div>
     </div>

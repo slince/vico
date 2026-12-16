@@ -90,7 +90,7 @@ export default function CreateAgentDialog({ open, onOpenChange, onCreated }: Cre
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('createDialogTitle')}</DialogTitle>
           <DialogDescription>{t('createDialogDesc')}</DialogDescription>
