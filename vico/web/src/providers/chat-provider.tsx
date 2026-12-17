@@ -41,6 +41,16 @@ interface ChatContextType {
    */
   scope: ChatScope;
   /**
+   * 当前作用域绑定的 Agent ID。
+   *
+   * - Agent 页：路由上的 Agent（`/agents/:id`），对话归属由路径决定；
+   * - Chat 路由：空串，归属由 composer 的 Agent 选中态决定。
+   *
+   * composer 的 AgentSelectorAction 用它注册 modelContext 的 `config.agentId`，
+   * 这是 Agent 页唯一可靠的 agentId 来源（那里看不到也无需展示选择器）。
+   */
+  agentId: string;
+  /**
    * Agent 对话页把「当前会话的真实 ID」推给 runtime。
    *
    * `/agents/:id` 的路径里没有 threadId（主对话 ID 由后端返回），runtime 的
@@ -56,6 +66,7 @@ const ChatContext = createContext<ChatContextType | null>(null);
 /** Agent 对话页对 chat 上下文的覆盖 —— 只覆盖显式声明的字段 */
 interface ChatScopeOverride {
   threadId?: string;
+  agentId?: string;
   scope: Extract<ChatScope, 'agent'>;
 }
 
@@ -74,9 +85,11 @@ const ChatScopeOverrideContext = createContext<ChatScopeOverride | null>(null);
  */
 export function ChatScopeProvider({
   threadId,
+  agentId,
   children,
 }: {
   threadId?: string;
+  agentId?: string;
   children: ReactNode;
 }) {
   // 用 useContext 而非 useChat：本组件可能被渲染在未激活 runtime 的过渡态里
@@ -87,7 +100,10 @@ export function ChatScopeProvider({
     registerAgentThread?.(nextThreadId);
   }, [registerAgentThread, nextThreadId]);
 
-  const value = useMemo<ChatScopeOverride>(() => ({ threadId, scope: 'agent' }), [threadId]);
+  const value = useMemo<ChatScopeOverride>(
+    () => ({ threadId, agentId, scope: 'agent' }),
+    [threadId, agentId],
+  );
   return (
     <ChatScopeOverrideContext.Provider value={value}>
       {children}
@@ -201,17 +217,24 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [navigate, queryClient, isAgentRoute, agentId, agentThreadId, pathThreadId],
   );
 
+  // 路由上的 Agent ID 用 ref 暴露给 runtime：取值必须在调用当刻（切 Agent 后立刻发送
+  // 也要拿到新 Agent），但又不能进任何 useMemo 依赖，否则重建 runtime 会打断正在跑的流。
+  const agentIdRef = useRef(agentId);
+  agentIdRef.current = agentId;
+  const getScopeAgentId = useCallback(() => agentIdRef.current || undefined, []);
+
   const runtime = useAssistantRuntime({
     threadId: threadId || undefined,
     onThreadCreated: handleThreadCreated,
     enabled: isChatSurface,
+    getScopeAgentId,
   });
 
   const aui = useAui({ tools: Tools({ toolkit }) });
 
   const value = useMemo<ChatContextType>(
-    () => ({ threadId, isChatRoute, scope, registerAgentThread }),
-    [threadId, isChatRoute, scope, registerAgentThread],
+    () => ({ threadId, agentId, isChatRoute, scope, registerAgentThread }),
+    [threadId, agentId, isChatRoute, scope, registerAgentThread],
   );
 
   return (
@@ -246,6 +269,7 @@ export function useChat(): ChatContextType {
   return {
     ...ctx,
     threadId: override.threadId ?? '',
+    agentId: override.agentId ?? ctx.agentId,
     scope: override.scope,
   };
 }

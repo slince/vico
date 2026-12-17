@@ -38,6 +38,14 @@ export interface UseAssistantRuntimeOptions {
   onError?: (error: Error) => void;
   /** 是否启用运行时与线程列表请求，非 Chat 路由关闭 */
   enabled?: boolean;
+  /**
+   * 按当前路由实时解析 Agent ID（Agent 对话页返回路径上的 Agent）。
+   *
+   * 与 `agentId` 的区别：`agentId` 是创建 runtime 时的固定值（会进 useMemo 依赖，
+   * 变化即重建 adapter 链条）；本回调只被线程初始化与发送时读取，不参与依赖，
+   * 因此切 Agent 不会重建 runtime。
+   */
+  getScopeAgentId?: () => string | undefined;
 }
 
 /**
@@ -52,9 +60,13 @@ export function useAssistantRuntime({
   onThreadCreated,
   onError,
   enabled = true,
+  getScopeAgentId,
 }: UseAssistantRuntimeOptions) {
   // 线程列表适配器 — 传入 agentId 时按该 Agent 过滤；否则列出全部线程
-  const threadList = useMemo(() => createThreadListAdapter(agentId, enabled), [agentId, enabled]);
+  const threadList = useMemo(
+    () => createThreadListAdapter(agentId, enabled, getScopeAgentId),
+    [agentId, enabled, getScopeAgentId],
+  );
 
   // 传输层：默认走 /api/v1/chat（vico 协议 SSE）
   const transport = useMemo(() => createSseTransport(), []);

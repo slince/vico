@@ -129,7 +129,7 @@ export default function AgentChat() {
   // 切会话、切 Agent 都只是切主线程，正在跑的 run 不会被卸载中断。
   return (
     <div className="flex h-[calc(100vh)] -m-6">
-      <ChatScopeProvider threadId={activeThreadId}>
+      <ChatScopeProvider threadId={activeThreadId} agentId={agent.id}>
         <ChatPanel
           threadId={activeThreadId}
           headerActions={headerActions}

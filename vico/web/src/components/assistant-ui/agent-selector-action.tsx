@@ -42,15 +42,20 @@ type AgentConfig = LanguageModelConfig & { agentId?: string };
  * 选中值通过 assistant-ui 的 modelContext 机制随请求注入 body.config.agentId，
  * 由服务端解析为本次对话的 Agent（预创建线程时也读同一份选中态）。
  * 不再驱动 runtime 重建：选择后仅更新 composer 选中态与请求 config。
- * 仅在 Chat 路由的新会话（尚无 threadId）下渲染：已有会话的详情页不展示，
- * 由线程绑定的 Agent 决定本次对话（Agent 详情页的测试对话区同样不显示）。
+ *
+ * 这是 `config.agentId` 的唯一注册点（`chat-model-adapter` 除它之外只剩 runtime 级
+ * 固定 Agent，而统一 runtime 后不再传），所以注册本身**不能**按路由关闭：
+ * Agent 页虽不展示选择器（归属由路由决定），也必须注册路由上的 Agent，否则发送
+ * 会抛「未选择 Agent，无法发送消息」。列表请求与选中态同步仍只在 Chat 路由进行。
  */
 export function AgentSelectorAction() {
-  const { isChatRoute, threadId } = useChat();
+  const { isChatRoute, threadId, agentId: scopeAgentId } = useChat();
   const { t } = useTranslation("threads");
   const aui = useAui();
   const selectedAgent = useAgentSelection((s) => s.selectedAgent);
   const setSelectedAgent = useAgentSelection((s) => s.setSelectedAgent);
+  // Agent 页由路由给定归属；Chat 路由没有固定归属，回落到 composer 选中态
+  const agentId = scopeAgentId || selectedAgent?.id;
 
   // Agent 列表仅在 Chat 路由下请求
   const { data: agents } = useQuery<Agent[]>({
@@ -82,16 +87,16 @@ export function AgentSelectorAction() {
     }
   }, [isChatRoute, agentList, threadId, thread?.agentId, selectedAgent, setSelectedAgent]);
 
-  // 将当前选中 Agent 注册进 modelContext，与 ModelSelector 的 config 浅合并后随请求下发
+  // 将当前 Agent 注册进 modelContext，与 ModelSelector 的 config 浅合并后随请求下发。
+  // 不按路由关闭：Agent 页也要靠它注入 config.agentId（详见组件注释）。
   useEffect(() => {
-    if (!isChatRoute) return;
     return aui.modelContext.register({
       getModelContext: () => {
-        const config: AgentConfig = { agentId: selectedAgent?.id };
+        const config: AgentConfig = agentId ? { agentId } : {};
         return { config };
       },
     });
-  }, [aui, isChatRoute, selectedAgent?.id]);
+  }, [aui, agentId]);
 
   // 非 Chat 路由（如 Agent 详情页测试区）或已有会话详情页不展示切换器，
   // 仅在新建会话时允许选择 Agent

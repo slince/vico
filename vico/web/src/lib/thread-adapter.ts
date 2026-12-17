@@ -44,8 +44,14 @@ export function getInitializedThreadId(localId: string): string | undefined {
  * @param agentId - 固定 Agent ID（Agent 详情页测试对话区传入）；Chat 路由不传，
  *                  此时线程列表不按 Agent 过滤，预创建线程的 Agent 取 composer 选中态。
  * @param enabled - 是否启用列表请求（非 Chat 路由关闭，避免全量线程查询）
+ * @param getScopeAgentId - 按当前路由实时取 Agent ID（Agent 页返回路径上的 Agent），
+ *                          预创建线程时优先于 `agentId` 与 composer 选中态
  */
-export function createThreadListAdapter(agentId?: string, enabled = true): RemoteThreadListAdapter {
+export function createThreadListAdapter(
+  agentId?: string,
+  enabled = true,
+  getScopeAgentId?: () => string | undefined,
+): RemoteThreadListAdapter {
   return {
     async list() {
       // 非启用态（如非 Chat 路由）不发起请求
@@ -96,7 +102,10 @@ export function createThreadListAdapter(agentId?: string, enabled = true): Remot
       if (pending) return pending;
 
       const task = (async () => {
-        const id = agentId ?? useAgentSelection.getState().selectedAgent?.id;
+        // 优先级：当前路由的 Agent（Agent 页）> 固定的 Agent > composer 选中态。
+        // 路由值同步可得，不受 React effect / store 写入时序影响，切 Agent 时不会用到上一个 Agent。
+        const id =
+          getScopeAgentId?.() ?? agentId ?? useAgentSelection.getState().selectedAgent?.id;
         if (!id) throw new Error('No agent selected');
 
         const workspace =
