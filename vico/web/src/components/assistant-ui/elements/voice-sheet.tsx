@@ -8,8 +8,8 @@
  * 面板本身不处理音频，全部状态来自 `useVoiceMode`，
  * 这样语音逻辑与展示解耦：以后换 WebRTC 实时通道，这个组件不用改。
  */
-import {useCallback, useEffect, useMemo, useState} from 'react';
-import {useLocation} from 'react-router-dom';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useLocation, useNavigate} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
 import {AudioLines, MicOff} from 'lucide-react';
 
@@ -56,15 +56,33 @@ interface VoiceSheetProps {
  */
 export function VoiceSheet({open, onOpenChange, agentId}: VoiceSheetProps) {
   const {t} = useTranslation('assistant');
+  const navigate = useNavigate();
   const voice = useVoiceMode({agentId, enabled: open});
+  /** 每次打开面板只自动启动一次，避免配置刷新导致重复申请麦克风 */
+  const autoStartedRef = useRef(false);
 
-  // 打开面板就进语音模式；关闭时确保麦克风被释放
+  // ASR / TTS 缺任何一个都进不了语音模式：不申请麦克风，先引导去配模型
+  const needsSetup =
+    voice.config != null && (!voice.config.asrAvailable || !voice.config.ttsAvailable);
+  const protocolLimited = voice.config?.ttsProtocolLimited === true;
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      autoStartedRef.current = false;
+      return;
+    }
+    if (autoStartedRef.current) return;
+    // 等配置回来再决定是"启动"还是"给引导"
+    if (!voice.config) return;
+    if (needsSetup || protocolLimited) return;
+    autoStartedRef.current = true;
     void voice.start();
-    // 只在打开瞬间触发一次，voice 的其余方法内部都是幂等的
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, voice.config, needsSetup, protocolLimited, voice]);
+
+  const goSettings = useCallback(() => {
+    onOpenChange(false);
+    navigate('/settings?section=models');
+  }, [navigate, onOpenChange]);
 
   const handleOpenChange = useCallback(
     (next: boolean) => {
@@ -106,6 +124,24 @@ export function VoiceSheet({open, onOpenChange, agentId}: VoiceSheetProps) {
           />
           <p className="text-sm font-medium">{statusLabel}</p>
 
+          {needsSetup ? (
+            <div className="w-full max-w-sm space-y-2 rounded-lg border bg-muted/40 p-3 text-center">
+              <p className="text-sm font-medium">{t('voice.setupTitle')}</p>
+              <p className="text-xs text-muted-foreground">{t('voice.setupDesc')}</p>
+              <Button size="sm" onClick={goSettings}>
+                {t('voice.setupAction')}
+              </Button>
+            </div>
+          ) : null}
+
+          {protocolLimited && !needsSetup ? (
+            <div className="w-full max-w-sm space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-center">
+              <p className="text-xs text-amber-700 dark:text-amber-500">
+                {t('voice.protocolLimited')}
+              </p>
+            </div>
+          ) : null}
+
           {voice.error ? (
             <div className="w-full max-w-sm space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-center">
               <p className="text-xs text-destructive">{voice.error}</p>
@@ -131,7 +167,7 @@ export function VoiceSheet({open, onOpenChange, agentId}: VoiceSheetProps) {
         </div>
 
         <div className="flex items-center justify-center gap-3 pb-6">
-          {voice.active ? (
+          {needsSetup || protocolLimited ? null : voice.active ? (
             <Button variant="secondary" onClick={() => voice.stop()}>
               <MicOff className="size-4" />
               {t('voice.mute')}
@@ -162,29 +198,6 @@ export function VoiceModeAction() {
   const {t} = useTranslation('assistant');
   const agentId = useRouteAgentId();
   const [open, setOpen] = useState(false);
-  const [available, setAvailable] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch(
-          `/api/v1/voice/config${agentId ? `?agentId=${encodeURIComponent(agentId)}` : ''}`,
-          {credentials: 'include'},
-        );
-        if (!res.ok) return;
-        const body = (await res.json()) as {enabled?: boolean};
-        if (!cancelled) setAvailable(!!body.enabled);
-      } catch {
-        // 配置接口不可用时静默隐藏入口，不影响正常打字
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [agentId]);
-
-  if (!available) return null;
 
   return (
     <>

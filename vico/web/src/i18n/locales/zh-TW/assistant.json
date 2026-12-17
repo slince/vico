@@ -336,7 +336,11 @@
     "statusListening": "正在聽你說",
     "statusThinking": "正在思考",
     "statusSpeaking": "正在回答",
-    "statusError": "語音不可用"
+    "statusError": "語音不可用",
+    "setupTitle": "還差一步：設定語音模型",
+    "setupDesc": "語音對話需要「辨識（ASR）」和「合成（TTS）」各一個模型，去設定裡新增後回來即可使用",
+    "setupAction": "去設定模型",
+    "protocolLimited": "目前合成供應商走私有串流協定，尚未接入；請改用 MiniMax 或 OpenAI 相容的合成模型"
   },
   "approvalMode": {
     "trigger": "審批政策模式",

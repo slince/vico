@@ -336,7 +336,11 @@
     "statusListening": "Listening",
     "statusThinking": "Thinking",
     "statusSpeaking": "Answering",
-    "statusError": "Voice unavailable"
+    "statusError": "Voice unavailable",
+    "setupTitle": "One step left: add voice models",
+    "setupDesc": "Voice chat needs one ASR model and one TTS model. Add them in Settings, then come back.",
+    "setupAction": "Configure models",
+    "protocolLimited": "This TTS provider uses a proprietary streaming protocol that is not wired up yet. Use MiniMax or an OpenAI-compatible model."
   },
   "approvalMode": {
     "trigger": "Approval policy",

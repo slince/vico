@@ -347,7 +347,11 @@
     "statusListening": "正在听你说",
     "statusThinking": "正在思考",
     "statusSpeaking": "正在回答",
-    "statusError": "语音不可用"
+    "statusError": "语音不可用",
+    "setupTitle": "还差一步：配置语音模型",
+    "setupDesc": "语音对话需要「识别（ASR）」和「合成（TTS）」各一个模型，去设置里添加后回来即可使用",
+    "setupAction": "去配置模型",
+    "protocolLimited": "当前合成供应商走私有流式协议，暂未接入；请改用 MiniMax 或 OpenAI 兼容的合成模型"
   },
   "feedback": {
     "helpful": "有帮助",
