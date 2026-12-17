@@ -43,6 +43,8 @@ catalog:
   "@ai-sdk/provider-utils": ^5.0.67
   "@vscode/ripgrep": ^1.18.0
   diff: ^9.0.0
+  # ws：server 与 @vico/voice-volcengine 共用同一份实现
+  ws: ^8.21.3
   # db
   drizzle-orm: ^0.45.2
   "@libsql/client": ^0.17.0

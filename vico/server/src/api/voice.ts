@@ -7,16 +7,15 @@
  *   - POST /api/v1/voice/transcribe 一段音频 → 文字（ASR）
  *   - POST /api/v1/voice/speech     一段文字 → 音频（TTS）
  *
- * 为什么不做 WebSocket：vico 的会话痕迹由服务端 run 落库，语音层不需要自己维护消息；
- * 一句话识别 + 分句合成已经能覆盖「说完就答、边说边念」，等真需要边说边识别再升级成 WS 流式，
- * 届时只需替换本文件与 `voice/asr.ts` 的实现，前端契约不变。
+ * 厂商实现全部下沉到 `@vico/voice-*`，本文件只做三件事：
+ * 鉴权、把 ModelConfigRow 翻成 VoiceModelSpec、把 VoiceCapabilityError 翻成状态码。
  */
 import {Hono} from 'hono';
+import {audioFilename, isVoiceCapabilityError, type VoiceCapabilityError} from '@vico/voice';
 import type {Variables} from '../index.js';
 import {getAuthContext} from './helpers.js';
-import {resolveVoiceModel, isVoiceEnabledForAgent} from '../voice/model-resolver.js';
-import {audioFilename, transcribe, VoiceCapabilityError} from '../voice/asr.js';
-import {synthesize} from '../voice/tts.js';
+import {isVoiceEnabledForAgent, resolveVoiceModel} from '../voice/model-resolver.js';
+import {getVoiceRegistry} from '../voice/registry.js';
 
 /** 单次上传音频的上限（base64 前），约 8MB，足够 60 秒 opus/webm */
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
@@ -26,7 +25,7 @@ const MAX_TTS_CHARS = 600;
 
 /** 把能力错误翻译成 HTTP 状态码：不支持 → 501，参数问题 → 400，其它 → 502 */
 function statusFor(err: VoiceCapabilityError): 400 | 501 | 502 {
-  if (err.code === 'unsupported_provider') return 501;
+  if (err.code === 'unsupported_provider' || err.code === 'unsupported_mode') return 501;
   if (err.code === 'bad_request') return 400;
   return 502;
 }
@@ -53,6 +52,12 @@ export function voiceRoutes(app: Hono<{ Variables: Variables }>) {
       ? await isVoiceEnabledForAgent(agentId)
       : asr != null && tts != null;
 
+    const registry = getVoiceRegistry();
+    const ttsCapable =
+      tts != null &&
+      registry.has(tts.spec.provider) &&
+      typeof registry.get(tts.spec.provider).synthesize === 'function';
+
     return c.json({
       /** Agent 是否开启了语音对话（且 ASR/TTS 都解析到模型） */
       enabled,
@@ -66,8 +71,11 @@ export function voiceRoutes(app: Hono<{ Variables: Variables }>) {
       locale: asr?.params.locale ?? tts?.params.locale ?? 'zh-CN',
       /** 当前生效音色（Agent 覆盖后的结果），仅用于界面显示 */
       voiceId: tts?.params.voice_id ?? null,
-      /** 语音合成是否被供应商协议限制（火山等），前端据此直接用浏览器 TTS 兜底 */
-      ttsProtocolLimited: tts?.model.provider === 'volcengine' || asr?.model.provider === 'volcengine',
+      /**
+       * 合成能力是否缺失：厂商没装对应实现（或该厂商还不支持合成）时为 true，
+       * 前端据此直接用浏览器 speechSynthesis 兜底。
+       */
+      ttsProtocolLimited: !ttsCapable,
     });
   });
 
@@ -102,14 +110,21 @@ export function voiceRoutes(app: Hono<{ Variables: Variables }>) {
     }
 
     try {
-      const result = await transcribe(resolved.model, resolved.params, {
-        buffer,
-        mime,
-        filename: audioFilename(mime),
+      const provider = getVoiceRegistry().get(resolved.spec.provider);
+      if (!provider.transcribe) {
+        return c.json(
+          {error: `语音厂商「${provider.id}」未实现识别能力`, code: 'unsupported_mode'},
+          501,
+        );
+      }
+      const result = await provider.transcribe({
+        model: resolved.spec,
+        params: resolved.params,
+        audio: {buffer, mime, filename: audioFilename(mime)},
       });
       return c.json(result);
     } catch (err) {
-      if (err instanceof VoiceCapabilityError) {
+      if (isVoiceCapabilityError(err)) {
         return c.json({error: err.message, code: err.code}, statusFor(err));
       }
       throw err;
@@ -140,7 +155,18 @@ export function voiceRoutes(app: Hono<{ Variables: Variables }>) {
     }
 
     try {
-      const result = await synthesize(resolved.model, resolved.params, text);
+      const provider = getVoiceRegistry().get(resolved.spec.provider);
+      if (!provider.synthesize) {
+        return c.json(
+          {error: `语音厂商「${provider.id}」未实现合成能力`, code: 'unsupported_mode'},
+          501,
+        );
+      }
+      const result = await provider.synthesize({
+        model: resolved.spec,
+        params: resolved.params,
+        text,
+      });
       return new Response(new Uint8Array(result.buffer), {
         headers: {
           'Content-Type': result.mime,
@@ -151,7 +177,7 @@ export function voiceRoutes(app: Hono<{ Variables: Variables }>) {
         },
       });
     } catch (err) {
-      if (err instanceof VoiceCapabilityError) {
+      if (isVoiceCapabilityError(err)) {
         return c.json({error: err.message, code: err.code}, statusFor(err));
       }
       throw err;
