@@ -90,7 +90,8 @@
       "embedding": "Embedding",
       "rerank": "Rerank",
       "vllm": "Vision",
-      "asr": "Speech"
+      "asr": "Speech",
+      "tts": "Speech Synthesis"
     },
     "typeEmptyTitle": "No {{type}} models",
     "typeEmptyDescription": "Add the first model of this type for its corresponding capability",
@@ -100,6 +101,14 @@
     "contextWindowLabel": "Context window",
     "contextWindowPlaceholder": "Leave empty for default",
     "maxOutputTokensLabel": "Max output tokens",
-    "maxOutputTokensPlaceholder": "Leave empty for default"
+    "maxOutputTokensPlaceholder": "Leave empty for default",
+    "voiceParamsTitle": "Speech Parameters",
+    "voiceParamsHint": "Saved with this model. Each agent can override the voice in its own settings.",
+    "voiceIdLabel": "Default Voice ID",
+    "voiceIdPlaceholder": "e.g. zh_female_xiaoyi",
+    "sampleRateLabel": "Sample Rate (Hz)",
+    "speedLabel": "Speed",
+    "localeLabel": "Language",
+    "voiceParamsLabel": "Speech params"
   }
 }

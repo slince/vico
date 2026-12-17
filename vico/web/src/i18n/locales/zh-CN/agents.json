@@ -169,6 +169,15 @@
     "memoryChars": "{{n}} 字符",
     "memoryEmptyHint": "这个 Agent 还没有关于你的记忆，可在编辑里手动补充，运行时也会自动累积。",
     "memoryEditPlaceholder": "写入这个 Agent 的长期记忆（Markdown），保存后会被注入系统提示词",
-    "lineCount": "{{lines}} 行 · {{chars}} 字符"
+    "lineCount": "{{lines}} 行 · {{chars}} 字符",
+    "sectionVoice": "语音对话",
+    "voiceEnabled": "启用语音对话",
+    "voiceIncomplete": "先在设置 → 模型中添加 ASR 与 TTS 模型，语音入口才会生效",
+    "voiceAsr": "识别模型",
+    "voiceTts": "合成模型",
+    "voiceInherit": "跟随默认",
+    "voiceTimbre": "音色",
+    "voiceTimbrePlaceholder": "留空跟随模型默认音色",
+    "voiceTimbreHint": "填写供应商的音色 ID，覆盖模型里的默认音色"
   }
 }

@@ -23,6 +23,9 @@ function makeAgent(id: string, name: string): AgentDetail {
     enabled: 1,
     kb_id: null,
     is_default: 0,
+    voice_asr_model_id: null,
+    voice_tts_model_id: null,
+    voice_config: null,
     created_at: 0,
     updated_at: 0,
   };

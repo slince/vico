@@ -11,7 +11,9 @@
     "embedding": "https://ark.cn-beijing.volces.com/api/v3/embeddings/multimodal",
     "rerank": "https://api-knowledgebase.mlp.cn-beijing.volces.com",
     "vllm": "https://ark.cn-beijing.volces.com/api/v3",
-    "anthropic": "https://ark.cn-beijing.volces.com/api/compatible/v1"
+    "anthropic": "https://ark.cn-beijing.volces.com/api/compatible/v1",
+    "asr": "https://openspeech.bytedance.com/api/v3/sauc/bigmodel",
+    "tts": "https://openspeech.bytedance.com/api/v3/tts/bidirection"
   },
   "website": "https://www.volcengine.com/product/ark",
   "thinking": "thinking.type (enabled/disabled/auto) + reasoning_effort 7 档; max_completion_tokens",
@@ -20,15 +22,19 @@
     "chat",
     "embedding",
     "rerank",
-    "vllm"
+    "vllm",
+    "asr",
+    "tts"
   ],
   "model_type_labels": [
     "对话",
     "向量",
     "重排",
-    "VLM"
+    "VLM",
+    "语音识别",
+    "语音合成"
   ],
-  "model_count": 20,
+  "model_count": 22,
   "pattern_count": 2,
   "models": [
     {
@@ -376,6 +382,43 @@
       "reasoning": false,
       "input": [],
       "model_type": "Rerank"
+    },
+    {
+      "kind": "model",
+      "id": "seed-asr-realtime-2.0",
+      "name": "Seed-ASR 实时流式 2.0",
+      "reasoning": false,
+      "input": [],
+      "model_type": "ASR",
+      "params": {
+        "endpoint": "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel",
+        "resource_id": "volc.bigasr.sauc.duration",
+        "audio": {
+          "format": "pcm",
+          "rate": 16000
+        },
+        "locale": "zh-CN",
+        "auth": "appid+access_token"
+      }
+    },
+    {
+      "kind": "model",
+      "id": "seed-tts-2.0",
+      "name": "豆包语音合成 2.0",
+      "reasoning": false,
+      "input": [],
+      "model_type": "TTS",
+      "params": {
+        "endpoint": "wss://openspeech.bytedance.com/api/v3/tts/bidirection",
+        "resource_id": "seed-tts-2.0",
+        "voice_id": "zh_female_xiaoyi",
+        "sample_rate": 24000,
+        "speed": 1.0,
+        "audio": {
+          "format": "pcm",
+          "rate": 24000
+        }
+      }
     }
   ]
 }

@@ -9,20 +9,23 @@
   "base_urls": {
     "chat": "https://api.minimaxi.com/v1",
     "chat_global": "https://api.minimax.io/v1",
-    "anthropic": "https://api.minimaxi.com/anthropic"
+    "anthropic": "https://api.minimaxi.com/anthropic",
+    "tts": "https://api.minimaxi.com/v1"
   },
   "website": "https://platform.minimaxi.com",
   "thinking": "thinking.type adaptive/disabled; max_completion_tokens",
   "note": "国内端点 minimaxi.com / 国际端点 minimax.io，密钥按地区绑定",
   "model_types": [
     "chat",
-    "asr"
+    "asr",
+    "tts"
   ],
   "model_type_labels": [
     "对话",
-    "语音"
+    "语音",
+    "语音合成"
   ],
-  "model_count": 9,
+  "model_count": 11,
   "pattern_count": 0,
   "models": [
     {
@@ -182,6 +185,36 @@
       "reasoning": false,
       "input": [],
       "model_type": "ASR"
+    },
+    {
+      "kind": "model",
+      "id": "speech-2.5-hd",
+      "name": "MiniMax Speech 2.5 HD",
+      "reasoning": false,
+      "input": [],
+      "model_type": "TTS",
+      "params": {
+        "endpoint": "https://api.minimaxi.com/v1/t2a_v2",
+        "voice_id": "female-shaonv",
+        "sample_rate": 32000,
+        "speed": 1.0,
+        "locale": "zh-CN"
+      }
+    },
+    {
+      "kind": "model",
+      "id": "speech-2.5-turbo",
+      "name": "MiniMax Speech 2.5 Turbo",
+      "reasoning": false,
+      "input": [],
+      "model_type": "TTS",
+      "params": {
+        "endpoint": "https://api.minimaxi.com/v1/t2a_v2",
+        "voice_id": "female-shaonv",
+        "sample_rate": 32000,
+        "speed": 1.0,
+        "locale": "zh-CN"
+      }
     }
   ]
 }

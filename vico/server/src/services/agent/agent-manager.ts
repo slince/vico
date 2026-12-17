@@ -9,6 +9,8 @@ import {
   type AgentRuntimeConfig,
   type CreateAgentInput,
   createAgentSchema,
+  normalizeVoiceConfigValue,
+  parseAgentVoiceConfig,
   replaceKnowledgeSchema,
   type UpdateAgentInput,
   updateAgentSchema,
@@ -57,7 +59,12 @@ export class AgentManager {
    */
   private async withLlm(detail: AgentDetail): Promise<AgentDetail> {
     // 工作区不依赖模型，先填再走模型分支，避免无模型的 Agent 拿不到
-    const withWorkspace: AgentDetail = { ...detail, workspace: this.resolveWorkspace(detail.id) };
+    const withWorkspace: AgentDetail = {
+      ...detail,
+      workspace: this.resolveWorkspace(detail.id),
+      // 语音参数以解析后的对象下发，前端不必再处理 JSON 字符串
+      voice: parseAgentVoiceConfig(detail.voice_config),
+    };
 
     if (!withWorkspace.model_id) return withWorkspace;
 
@@ -159,6 +166,9 @@ export class AgentManager {
           temperature: data.temperature,
           max_steps: data.max_steps,
           rag_mode: data.rag_mode,
+          voice_asr_model_id: data.voice_asr_model_id ?? null,
+          voice_tts_model_id: data.voice_tts_model_id ?? null,
+          voice_config: normalizeVoiceConfigValue(data.voice_config),
           enabled: 1,
           created_at: now,
           updated_at: now,
@@ -190,6 +200,11 @@ export class AgentManager {
 
     if (existing.is_default === 1 && updateData.enabled === 0) {
       throw new Error('Cannot disable the default agent');
+    }
+
+    // voice_config 允许前端直接传对象，落库前统一序列化为字符串（null 表示清空）
+    if ('voice_config' in updateData) {
+      updateData.voice_config = normalizeVoiceConfigValue(updateData.voice_config);
     }
 
     if (Object.keys(updateData).length === 0) return;

@@ -90,7 +90,8 @@
       "embedding": "向量",
       "rerank": "重排",
       "vllm": "視覺",
-      "asr": "語音"
+      "asr": "語音",
+      "tts": "語音合成"
     },
     "typeEmptyTitle": "尚無{{type}}模型",
     "typeEmptyDescription": "新增該類型的第一個模型，供對應能力使用",
@@ -100,6 +101,14 @@
     "contextWindowLabel": "上下文視窗",
     "contextWindowPlaceholder": "留空使用預設值",
     "maxOutputTokensLabel": "最大輸出 tokens",
-    "maxOutputTokensPlaceholder": "留空使用預設值"
+    "maxOutputTokensPlaceholder": "留空使用預設值",
+    "voiceParamsTitle": "語音參數",
+    "voiceParamsHint": "這些參數隨模型一起儲存，Agent 可在自己的設定裡覆寫音色。",
+    "voiceIdLabel": "預設音色 ID",
+    "voiceIdPlaceholder": "如 zh_female_xiaoyi",
+    "sampleRateLabel": "取樣率 (Hz)",
+    "speedLabel": "語速",
+    "localeLabel": "辨識語言",
+    "voiceParamsLabel": "語音參數"
   }
 }

@@ -13,6 +13,8 @@ export const model_configs = sqliteTable('model_configs', {
   is_default: integer('is_default').notNull().default(0),
   context_window: integer('context_window'),
   max_output_tokens: integer('max_output_tokens'),
+  /** 类型专属参数（JSON 字符串）：ASR 的语言、TTS 的音色/采样率/语速等；对话类模型恒为空 */
+  params: text('params'),
   created_at: integer('created_at').notNull(),
 });
 
@@ -32,6 +34,12 @@ export const agents = sqliteTable('agents', {
   kb_id: text('kb_id'),
   is_default: integer('is_default').notNull().default(0),
   enabled: integer('enabled').notNull().default(1),
+  /** 语音识别模型（model_configs.id，model_type=asr）；空 = 跟随该类型的全局默认 */
+  voice_asr_model_id: text('voice_asr_model_id'),
+  /** 语音合成模型（model_configs.id，model_type=tts）；空 = 跟随该类型的全局默认 */
+  voice_tts_model_id: text('voice_tts_model_id'),
+  /** 语音行为参数（JSON 字符串）：{ enabled, voice_id, speed, locale, style } */
+  voice_config: text('voice_config'),
   created_at: integer('created_at').notNull(),
   updated_at: integer('updated_at').notNull(),
 });

@@ -47,6 +47,8 @@ interface ModelEntry {
   is_default: number;
   context_window: number | null;
   max_output_tokens: number | null;
+  /** 类型专属参数（asr 的 locale、tts 的 voice_id/sample_rate/speed 等） */
+  params: Record<string, unknown> | null;
 }
 
 /**
@@ -71,6 +73,11 @@ export default function ModelManagement({ isAdmin }: { isAdmin: boolean }) {
   const [baseURL, setBaseURL] = useState('');
   const [contextWindow, setContextWindow] = useState('');
   const [maxOutputTokens, setMaxOutputTokens] = useState('');
+  // 语音类型专属参数（仅 asr / tts 使用，提交时打包进 params）
+  const [voiceId, setVoiceId] = useState('');
+  const [sampleRate, setSampleRate] = useState('');
+  const [speed, setSpeed] = useState('');
+  const [locale, setLocale] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isDefault, setIsDefault] = useState(false);
 
@@ -139,6 +146,10 @@ export default function ModelManagement({ isAdmin }: { isAdmin: boolean }) {
     setModelName('');
     setContextWindow('');
     setMaxOutputTokens('');
+    setVoiceId('');
+    setSampleRate('');
+    setSpeed('');
+    setLocale('');
   }, [providers]);
 
   const resetFormDialog = useCallback(() => {
@@ -150,6 +161,10 @@ export default function ModelManagement({ isAdmin }: { isAdmin: boolean }) {
     setBaseURL('');
     setContextWindow('');
     setMaxOutputTokens('');
+    setVoiceId('');
+    setSampleRate('');
+    setSpeed('');
+    setLocale('');
     setIsDefault(false);
   }, []);
 
@@ -175,6 +190,12 @@ export default function ModelManagement({ isAdmin }: { isAdmin: boolean }) {
     setIsDefault(model.is_default === 1);
     setContextWindow(model.context_window != null ? String(model.context_window) : '');
     setMaxOutputTokens(model.max_output_tokens != null ? String(model.max_output_tokens) : '');
+    // 语音参数从 params 回填（asr 只有 locale，tts 有音色/采样率/语速）
+    const params = model.params ?? {};
+    setVoiceId(typeof params.voice_id === 'string' ? params.voice_id : '');
+    setSampleRate(typeof params.sample_rate === 'number' ? String(params.sample_rate) : '');
+    setSpeed(typeof params.speed === 'number' ? String(params.speed) : '');
+    setLocale(typeof params.locale === 'string' ? params.locale : '');
     setAddDialogOpen(true);
   }, [providers]);
 
@@ -187,12 +208,18 @@ export default function ModelManagement({ isAdmin }: { isAdmin: boolean }) {
     setMaxOutputTokens('');
   }, [availableProviders, formType]);
 
-  /** 命中目录模型时用其能力参数预填上下文窗口 / 最大输出 tokens；未命中保持用户已填内容 */
+  /** 命中目录模型时用其能力参数预填表单；未命中保持用户已填内容 */
   const applyCapabilities = useCallback((name: string) => {
     const caps = getModelCapabilities(selectedProviderEntry, name, formType);
     if (!caps) return;
     setContextWindow(caps.context_window != null ? String(caps.context_window) : '');
     setMaxOutputTokens(caps.max_output_tokens != null ? String(caps.max_output_tokens) : '');
+    // 语音参数（音色/采样率/语速/语言）由目录预填，用户可再改
+    const params = caps.params ?? {};
+    if (typeof params.voice_id === 'string') setVoiceId(params.voice_id);
+    if (typeof params.sample_rate === 'number') setSampleRate(String(params.sample_rate));
+    if (typeof params.speed === 'number') setSpeed(String(params.speed));
+    if (typeof params.locale === 'string') setLocale(params.locale);
   }, [selectedProviderEntry, formType]);
 
   const handleModelNameChange = useCallback((name: string) => {
@@ -210,6 +237,22 @@ export default function ModelManagement({ isAdmin }: { isAdmin: boolean }) {
     setBaseURL(defaultBaseUrl);
   }, [defaultBaseUrl]);
 
+  /** 按当前类型收集语音参数；非语音类型返回 null */
+  const buildVoiceParams = useCallback((): Record<string, unknown> | null => {
+    if (formType === 'asr') {
+      return locale.trim() ? { locale: locale.trim() } : null;
+    }
+    if (formType === 'tts') {
+      const params: Record<string, unknown> = {};
+      if (voiceId.trim()) params.voice_id = voiceId.trim();
+      if (sampleRate.trim()) params.sample_rate = Number(sampleRate);
+      if (speed.trim()) params.speed = Number(speed);
+      if (locale.trim()) params.locale = locale.trim();
+      return Object.keys(params).length > 0 ? params : null;
+    }
+    return null;
+  }, [formType, voiceId, sampleRate, speed, locale]);
+
   const handleSubmit = useCallback(() => {
     if (!modelName.trim()) return;
     if (!editingModelId && !apiKey.trim()) return;
@@ -222,6 +265,8 @@ export default function ModelManagement({ isAdmin }: { isAdmin: boolean }) {
       is_default: isDefault ? 1 : 0,
       context_window: contextWindow.trim() ? Number(contextWindow) : null,
       max_output_tokens: maxOutputTokens.trim() ? Number(maxOutputTokens) : null,
+      // 语音类型把专属字段打包成 params；其余类型显式写 null，避免编辑时残留旧参数
+      params: buildVoiceParams(),
     };
 
     if (editingModelId) {
@@ -231,7 +276,7 @@ export default function ModelManagement({ isAdmin }: { isAdmin: boolean }) {
     } else {
       addMutation.mutate({ ...payload, api_key: apiKey.trim() });
     }
-  }, [editingModelId, modelName, apiKey, provider, formType, baseURL, isDefault, contextWindow, maxOutputTokens, addMutation, editMutation]);
+  }, [editingModelId, modelName, apiKey, provider, formType, baseURL, isDefault, contextWindow, maxOutputTokens, buildVoiceParams, addMutation, editMutation]);
 
   const handleDeleteConfirm = useCallback(() => {
     if (deleteTargetId) deleteMutation.mutate(deleteTargetId);
@@ -266,6 +311,13 @@ export default function ModelManagement({ isAdmin }: { isAdmin: boolean }) {
                       API Key: {m.api_key.slice(0, 8)}...
                       {m.base_url ? ` \u00b7 ${m.base_url}` : ''}
                     </p>
+                    {m.params && Object.keys(m.params).length > 0 && (
+                      <p className="text-xs text-muted-foreground truncate">
+                        {t('llm.voiceParamsLabel')}: {Object.entries(m.params)
+                          .map(([k, v]) => `${k}=${String(v)}`)
+                          .join(' \u00b7 ')}
+                      </p>
+                    )}
                     {(m.context_window != null || m.max_output_tokens != null) && (
                       <p className="text-xs text-muted-foreground truncate">
                         {t('llm.contextWindowLabel')}: {m.context_window ?? '\u2014'}
@@ -395,6 +447,14 @@ export default function ModelManagement({ isAdmin }: { isAdmin: boolean }) {
               isBaseURLModified={isBaseURLModified}
               onResetBaseURL={handleResetBaseURL}
               onModelSuggestionPick={handleModelSuggestionPick}
+              voiceId={voiceId}
+              onVoiceIdChange={setVoiceId}
+              sampleRate={sampleRate}
+              onSampleRateChange={setSampleRate}
+              speed={speed}
+              onSpeedChange={setSpeed}
+              locale={locale}
+              onLocaleChange={setLocale}
               isDefault={isDefault}
               onIsDefaultChange={setIsDefault}
               onSubmit={handleSubmit}

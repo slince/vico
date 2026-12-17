@@ -19,6 +19,7 @@ function makeModel(id: string, isDefault = 0, modelType = 'chat'): ModelConfigRo
     is_default: isDefault,
     context_window: null,
     max_output_tokens: null,
+    params: null,
     created_at: 0,
   };
 }
@@ -38,6 +39,9 @@ function makeAgent(overrides: Partial<AgentDetail> = {}): AgentDetail {
     enabled: 1,
     kb_id: null,
     is_default: 0,
+    voice_asr_model_id: null,
+    voice_tts_model_id: null,
+    voice_config: null,
     created_at: 0,
     updated_at: 0,
     ...overrides,

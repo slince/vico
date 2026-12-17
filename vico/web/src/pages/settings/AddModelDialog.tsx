@@ -21,7 +21,7 @@ import {
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible';
 import { RotateCcw, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { MODEL_TYPES, type ModelType, type ProviderEntry } from './providers';
+import { MODEL_TYPES, isVoiceModelType, type ModelType, type ProviderEntry } from './providers';
 import { ProviderCombobox } from './ProviderCombobox';
 
 /** AddModelDialog 组件属性 */
@@ -70,6 +70,22 @@ interface AddModelDialogProps {
   onResetBaseURL: () => void;
   /** 选择模型名称建议回调 */
   onModelSuggestionPick: (name: string) => void;
+  /** 语音参数：音色 ID（TTS） */
+  voiceId: string;
+  /** 语音参数：音色 ID 变更回调 */
+  onVoiceIdChange: (value: string) => void;
+  /** 语音参数：采样率（TTS），空串表示用供应商默认 */
+  sampleRate: string;
+  /** 语音参数：采样率变更回调 */
+  onSampleRateChange: (value: string) => void;
+  /** 语音参数：语速（TTS），1 为原速 */
+  speed: string;
+  /** 语音参数：语速变更回调 */
+  onSpeedChange: (value: string) => void;
+  /** 语音参数：识别语言（ASR），如 zh-CN */
+  locale: string;
+  /** 语音参数：语言变更回调 */
+  onLocaleChange: (value: string) => void;
   /** 是否设为默认模型 */
   isDefault: boolean;
   /** 默认模型状态变更回调 */
@@ -113,6 +129,14 @@ export default function AddModelDialog(props: AddModelDialogProps) {
     isBaseURLModified,
     onResetBaseURL,
     onModelSuggestionPick,
+    voiceId,
+    onVoiceIdChange,
+    sampleRate,
+    onSampleRateChange,
+    speed,
+    onSpeedChange,
+    locale,
+    onLocaleChange,
     isDefault,
     onIsDefaultChange,
     onSubmit,
@@ -227,6 +251,66 @@ export default function AddModelDialog(props: AddModelDialogProps) {
             )}
           </div>
         </div>
+
+        {/* 语音参数：ASR 语言；TTS 音色 / 采样率 / 语速（存入 model_configs.params） */}
+        {isVoiceModelType(modelType) && (
+          <div className="space-y-4 rounded-lg border p-3">
+            <p className="text-sm font-medium">{t('llm.voiceParamsTitle')}</p>
+            <p className="text-xs text-muted-foreground">{t('llm.voiceParamsHint')}</p>
+
+            {modelType === 'asr' && (
+              <div className="space-y-2">
+                <Label htmlFor="model-locale">{t('llm.localeLabel')}</Label>
+                <Input
+                  id="model-locale"
+                  value={locale}
+                  onChange={(e) => onLocaleChange(e.target.value)}
+                  placeholder="zh-CN"
+                />
+              </div>
+            )}
+
+            {modelType === 'tts' && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="model-voice-id">{t('llm.voiceIdLabel')}</Label>
+                  <Input
+                    id="model-voice-id"
+                    value={voiceId}
+                    onChange={(e) => onVoiceIdChange(e.target.value)}
+                    placeholder={t('llm.voiceIdPlaceholder')}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="model-sample-rate">{t('llm.sampleRateLabel')}</Label>
+                    <Input
+                      id="model-sample-rate"
+                      type="number"
+                      min={8000}
+                      value={sampleRate}
+                      onChange={(e) => onSampleRateChange(e.target.value)}
+                      placeholder="24000"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="model-speed">{t('llm.speedLabel')}</Label>
+                    <Input
+                      id="model-speed"
+                      type="number"
+                      min={0.5}
+                      max={2}
+                      step={0.1}
+                      value={speed}
+                      onChange={(e) => onSpeedChange(e.target.value)}
+                      placeholder="1.0"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         {/* 高级选项：仅对话/视觉模型，含上下文窗口与最大输出 tokens */}
         {(modelType === 'chat' || modelType === 'vllm') && (

@@ -24,6 +24,24 @@ import {Slider} from '@/components/ui/slider';
 import {Switch} from '@/components/ui/switch';
 import {cn} from '@/lib/utils';
 
+/**
+ * Agent 级语音配置（对应 agents.voice_config 列）。
+ *
+ * 只放"行为与音色偏好"，不包含任何密钥；密钥与端点仍归属模型配置页的 model_configs。
+ */
+export interface PanelVoiceConfig {
+  /** 是否开启语音对话 */
+  enabled?: boolean;
+  /** 音色 ID，覆盖模型配置里的默认音色 */
+  voice_id?: string | null;
+  /** 语速倍率，1 为原速 */
+  speed?: number | null;
+  /** 识别语言，如 zh-CN */
+  locale?: string | null;
+  /** 风格指令（部分 TTS 支持） */
+  style?: string | null;
+}
+
 /** 侧边栏编辑区读到的 Agent 形状（字段与 PATCH /agents/:id 对齐） */
 export interface PanelAgent {
   id: string;
@@ -40,6 +58,14 @@ export interface PanelAgent {
   kb_id?: string | null;
   enabled?: boolean;
   is_default?: number;
+  /** 语音识别（ASR）模型，null 表示继承全局默认 */
+  voice_asr_model_id?: string | null;
+  /** 语音合成（TTS）模型，null 表示继承全局默认 */
+  voice_tts_model_id?: string | null;
+  /** Agent 级语音配置（服务端同时给了解析后的 `voice` 和原始 `voice_config`，两者都兼容） */
+  voice_config?: PanelVoiceConfig | string | null;
+  /** `voice_config` 解析后的对象（服务端 withLlm 填充），优先使用 */
+  voice?: PanelVoiceConfig | null;
 }
 
 interface ModelItem {
@@ -54,7 +80,35 @@ interface KbItem {
   name: string;
 }
 
-type RowKey = 'name' | 'model' | 'temperature' | 'maxSteps' | 'ragMode' | 'kb';
+/**
+ * 解析 `agent.voice_config`。
+ *
+ * 服务端列是字符串（历史数据），也可能已是对象；脏数据一律退化为空配置，
+ * 语音只是增强能力，配置坏了不应该影响其他设置项。
+ */
+function parsePanelVoiceConfig(raw: PanelVoiceConfig | string | null | undefined): PanelVoiceConfig {
+  if (!raw) return {};
+  if (typeof raw === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? (parsed as PanelVoiceConfig) : {};
+    } catch {
+      return {};
+    }
+  }
+  return raw;
+}
+
+type RowKey =
+  | 'name'
+  | 'model'
+  | 'temperature'
+  | 'maxSteps'
+  | 'ragMode'
+  | 'kb'
+  | 'voiceAsr'
+  | 'voiceTts'
+  | 'voiceTimbre';
 
 interface AgentSettingsPanelProps {
   agent: PanelAgent;
@@ -121,6 +175,27 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
     () => (models ?? []).filter((m) => m.model_type === 'chat'),
     [models],
   );
+  const asrModels = useMemo(
+    () => (models ?? []).filter((m) => m.model_type === 'asr'),
+    [models],
+  );
+  const ttsModels = useMemo(
+    () => (models ?? []).filter((m) => m.model_type === 'tts'),
+    [models],
+  );
+  // 语音配置整体落库（PATCH 覆盖整列），因此每次提交都要带上当前完整对象
+  const voiceConfig = agent.voice ?? parsePanelVoiceConfig(agent.voice_config);
+  const saveVoice = (next: PanelVoiceConfig) =>
+    patch.mutate({voice_config: {...voiceConfig, ...next}});
+  const voiceModelName = (id: string | null | undefined, list: ModelItem[]) => {
+    if (!id) return t('panel.voiceInherit');
+    const hit = list.find((m) => m.id === id);
+    return hit ? `${hit.provider} / ${hit.model_name}` : t('panel.voiceInherit');
+  };
+  // 开关打开但没有可用的语音模型时给出明确提示，避免用户以为功能坏了
+  const voiceIncomplete =
+    !!voiceConfig.enabled && (asrModels.length === 0 || ttsModels.length === 0);
+
   const modelLabel =
     chatModels.find((m) => m.id === agent.model_id)?.model_name ??
     (chatModels.length ? t('modelSelectPlaceholder') : t('noModelAvailable'));
@@ -428,6 +503,101 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
                   {t('panel.none')}
                 </p>
               )}
+            </div>,
+          )}
+        </section>
+
+        <section className="space-y-0.5">
+          <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">
+            {t('panel.sectionVoice')}
+          </p>
+
+          {/* 语音对话总开关 — 直接操作，不展开 */}
+          <div className="flex items-center px-2 py-2 text-[13px]">
+            <span>{t('panel.voiceEnabled')}</span>
+            <Switch
+              className="ml-auto"
+              size="sm"
+              checked={!!voiceConfig.enabled}
+              onCheckedChange={(checked) => saveVoice({enabled: checked})}
+            />
+          </div>
+
+          {voiceIncomplete && (
+            <p className="px-2 pb-1 text-[11px] text-amber-600 dark:text-amber-500">
+              {t('panel.voiceIncomplete')}
+            </p>
+          )}
+
+          {/* ASR 模型 — 留空则继承全局默认 */}
+          {row(
+            'voiceAsr',
+            t('panel.voiceAsr'),
+            voiceModelName(agent.voice_asr_model_id, asrModels),
+            <Select
+              value={agent.voice_asr_model_id || 'inherit'}
+              onValueChange={(value) =>
+                patch.mutate({voice_asr_model_id: value === 'inherit' ? null : value})
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="inherit">{t('panel.voiceInherit')}</SelectItem>
+                {asrModels.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.provider} / {m.model_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>,
+          )}
+
+          {/* TTS 模型 — 留空则继承全局默认 */}
+          {row(
+            'voiceTts',
+            t('panel.voiceTts'),
+            voiceModelName(agent.voice_tts_model_id, ttsModels),
+            <Select
+              value={agent.voice_tts_model_id || 'inherit'}
+              onValueChange={(value) =>
+                patch.mutate({voice_tts_model_id: value === 'inherit' ? null : value})
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="inherit">{t('panel.voiceInherit')}</SelectItem>
+                {ttsModels.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.provider} / {m.model_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>,
+          )}
+
+          {/* 音色 — 覆盖 TTS 模型的默认音色，失焦即保存 */}
+          {row(
+            'voiceTimbre',
+            t('panel.voiceTimbre'),
+            voiceConfig.voice_id || t('panel.voiceInherit'),
+            <div className="space-y-1.5">
+              <Input
+                defaultValue={voiceConfig.voice_id ?? ''}
+                placeholder={t('panel.voiceTimbrePlaceholder')}
+                onBlur={(e) => {
+                  const next = e.target.value.trim();
+                  if (next !== (voiceConfig.voice_id ?? '')) {
+                    saveVoice({voice_id: next || null});
+                  }
+                }}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                {t('panel.voiceTimbreHint')}
+              </p>
             </div>,
           )}
         </section>

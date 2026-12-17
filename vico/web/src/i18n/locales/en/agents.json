@@ -169,6 +169,15 @@
     "memoryChars": "{{n}} chars",
     "memoryEmptyHint": "This agent has no memory about you yet. Add it in Edit mode — the runtime also appends facts automatically.",
     "memoryEditPlaceholder": "Write this agent’s long-term memory (Markdown); it is injected into the system prompt",
-    "lineCount": "{{lines}} lines · {{chars}} chars"
+    "lineCount": "{{lines}} lines · {{chars}} chars",
+    "sectionVoice": "Voice",
+    "voiceEnabled": "Enable voice chat",
+    "voiceIncomplete": "Add an ASR and a TTS model in Settings → Models first",
+    "voiceAsr": "Recognition model",
+    "voiceTts": "Synthesis model",
+    "voiceInherit": "Use default",
+    "voiceTimbre": "Voice",
+    "voiceTimbrePlaceholder": "Leave empty to use the model default voice",
+    "voiceTimbreHint": "Provider voice ID; overrides the model default"
   }
 }

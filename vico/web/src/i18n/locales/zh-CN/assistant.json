@@ -335,7 +335,19 @@
     "assistantSpeaking": "助手正在说话",
     "mute": "静音",
     "unmute": "取消静音",
-    "disconnect": "断开连接"
+    "disconnect": "断开连接",
+    "title": "语音对话",
+    "start": "开始说话",
+    "startConversation": "语音对话",
+    "close": "退出语音",
+    "retry": "重试",
+    "modelHint": "识别 {{asr}} · 合成 {{tts}}",
+    "modelFallbackHint": "使用全局默认语音模型",
+    "statusIdle": "点一下开始说话",
+    "statusListening": "正在听你说",
+    "statusThinking": "正在思考",
+    "statusSpeaking": "正在回答",
+    "statusError": "语音不可用"
   },
   "feedback": {
     "helpful": "有帮助",

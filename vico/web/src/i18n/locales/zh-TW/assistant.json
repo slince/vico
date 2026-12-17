@@ -324,7 +324,19 @@
   "voice": {
     "mute": "靜音",
     "unmute": "取消靜音",
-    "disconnect": "斷開連接"
+    "disconnect": "斷開連接",
+    "title": "語音對話",
+    "start": "開始說話",
+    "startConversation": "語音對話",
+    "close": "退出語音",
+    "retry": "重試",
+    "modelHint": "辨識 {{asr}} · 合成 {{tts}}",
+    "modelFallbackHint": "使用全域預設語音模型",
+    "statusIdle": "點一下開始說話",
+    "statusListening": "正在聽你說",
+    "statusThinking": "正在思考",
+    "statusSpeaking": "正在回答",
+    "statusError": "語音不可用"
   },
   "approvalMode": {
     "trigger": "審批政策模式",

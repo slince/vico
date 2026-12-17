@@ -20,6 +20,7 @@ import {
 } from "@/components/assistant-ui/elements/reasoning.aui";
 import {ToolFallback} from "@/components/assistant-ui/elements/tool-fallback.aui";
 import {TooltipIconButton} from "@/components/assistant-ui/elements/tooltip-icon-button";
+import {VoiceModeAction} from "@/components/assistant-ui/elements/voice-sheet";
 import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
 import {cn} from "@/lib/utils";
@@ -502,6 +503,8 @@ const ComposerAction: FC = () => {
         <ComposerAddAttachment />
       </div>
       <div className="flex items-center gap-1.5">
+        {/* 语音对话：Agent 开启语音后出现，点开进入持续对话模式 */}
+        <VoiceModeAction />
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>
           <AuiIf condition={(s) => s.composer.dictation == null}>
             <ComposerPrimitive.Dictate asChild>

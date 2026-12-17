@@ -169,6 +169,15 @@
     "memoryChars": "{{n}} 字元",
     "memoryEmptyHint": "這個 Agent 還沒有關於你的記憶，可在編輯裡手動補充，執行時也會自動累積。",
     "memoryEditPlaceholder": "寫入這個 Agent 的長期記憶（Markdown），儲存後會被注入系統提示詞",
-    "lineCount": "{{lines}} 行 · {{chars}} 字元"
+    "lineCount": "{{lines}} 行 · {{chars}} 字元",
+    "sectionVoice": "語音對話",
+    "voiceEnabled": "啟用語音對話",
+    "voiceIncomplete": "請先在設定 → 模型中新增 ASR 與 TTS 模型，語音入口才會生效",
+    "voiceAsr": "辨識模型",
+    "voiceTts": "合成模型",
+    "voiceInherit": "跟隨預設",
+    "voiceTimbre": "音色",
+    "voiceTimbrePlaceholder": "留空跟隨模型預設音色",
+    "voiceTimbreHint": "填寫供應商的音色 ID，覆寫模型裡的預設音色"
   }
 }

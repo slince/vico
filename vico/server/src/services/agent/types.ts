@@ -19,14 +19,61 @@ export interface AgentRow {
   enabled: number;
   kb_id: string | null;
   is_default: number;
+  /** 语音识别模型 id（`model_configs.id`，type=asr）；空 = 跟随该类型全局默认 */
+  voice_asr_model_id: string | null;
+  /** 语音合成模型 id（`model_configs.id`，type=tts）；空 = 跟随该类型全局默认 */
+  voice_tts_model_id: string | null;
+  /** 语音行为参数（JSON 字符串）：`{ enabled, voice_id, speed, locale, style }` */
+  voice_config: string | null;
   created_at: number;
   updated_at: number;
+}
+
+/**
+ * Agent 语音行为参数（`agents.voice_config` 解析后的形态）。
+ *
+ * 与模型配置的关系：模型绑定 provider / endpoint / key，
+ * 这里的 `voice_id` / `speed` 表达「这个 Agent 的人格声线」，优先级高于模型参数里的默认音色。
+ */
+export interface AgentVoiceConfig {
+  /** 是否在聊天页展示语音入口 */
+  enabled?: boolean;
+  /** 音色 id（TTS 供应商的音色标识）；空则用模型 `params.voice_id` */
+  voice_id?: string;
+  /** 语速倍率，1 为原速 */
+  speed?: number;
+  /** 识别语言（BCP-47），如 zh-CN */
+  locale?: string;
+  /** 情绪 / 风格等供应商扩展参数 */
+  style?: string;
+}
+
+/**
+ * 解析 `agents.voice_config` 字符串。
+ *
+ * 脏数据 / 空串 / 非对象一律返回 null —— 语音是增强能力，配置坏了只降级不阻断。
+ *
+ * @param raw - DB 中的 JSON 字符串
+ * @returns 解析后的语音参数；无配置或非法时为 null
+ */
+export function parseAgentVoiceConfig(raw: string | null | undefined): AgentVoiceConfig | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as AgentVoiceConfig)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Agent 详情/列表类型 */
 export interface AgentDetail extends AgentRow {
   /** 默认工作区绝对路径（`~/vico/agents/{id}` 展开后），由 list()/getById() 填充 */
   workspace?: string;
+  /** 解析后的语音行为参数（由 `voice_config` 解析而来），由 list()/getById() 填充 */
+  voice?: AgentVoiceConfig | null;
   /** 解析后的 LLM 模型信息（provider + model + 上下文窗口/输出上限），由 list() 填充；详情等其它场景可能为空 */
   llm?: {
     provider: string;
@@ -60,6 +107,36 @@ export interface AgentRuntimeConfig {
 
 // ── Zod 输入校验 schema ──
 
+/**
+ * `voice_config` 的入参形状：对象（推荐）或 JSON 字符串。
+ *
+ * 落库统一走 {@link normalizeVoiceConfigValue}，DB 列始终是字符串。
+ */
+export const voiceConfigInputSchema = z.union([
+  z.string(),
+  z.record(z.string(), z.unknown()),
+]);
+
+/**
+ * 把 `voice_config` 入参归一化成可以落库的字符串。
+ *
+ * 空串 / 空对象 / 非法值一律返回 null —— 语音是增强能力，脏数据只降级不阻断。
+ */
+export function normalizeVoiceConfigValue(raw: unknown): string | null {
+  if (raw == null) return null;
+  if (typeof raw === 'string') return raw.trim() === '' ? null : raw;
+  if (typeof raw === 'object') {
+    const keys = Object.keys(raw as Record<string, unknown>);
+    if (keys.length === 0) return null;
+    try {
+      return JSON.stringify(raw);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 /** 创建 Agent 的输入校验 */
 export const createAgentSchema = z.object({
   name: z.string().min(1, 'Agent 名称不能为空'),
@@ -70,6 +147,10 @@ export const createAgentSchema = z.object({
   temperature: z.number().min(0).max(2).optional().default(0.7),
   max_steps: z.number().int().positive().optional().default(10),
   rag_mode: z.string().optional().default('auto'),
+  voice_asr_model_id: z.string().nullable().optional().default(null),
+  voice_tts_model_id: z.string().nullable().optional().default(null),
+  // 既接受已序列化的 JSON 字符串，也接受前端直接传的对象
+  voice_config: voiceConfigInputSchema.nullable().optional().default(null),
 });
 
 export type CreateAgentInput = z.infer<typeof createAgentSchema>;
@@ -86,6 +167,11 @@ export const updateAgentSchema = z.object({
   rag_mode: z.string().optional(),
   kb_id: z.string().nullable().optional(),
   enabled: z.number().min(0).max(1).optional(),
+  // 语音：模型 id 传 null 表示「清除覆盖、跟随全局默认」
+  voice_asr_model_id: z.string().nullable().optional(),
+  voice_tts_model_id: z.string().nullable().optional(),
+  // 传对象（推荐）或已序列化的 JSON 字符串；null 表示清空
+  voice_config: voiceConfigInputSchema.nullable().optional(),
 });
 
 export type UpdateAgentInput = z.infer<typeof updateAgentSchema>;
