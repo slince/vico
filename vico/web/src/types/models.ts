@@ -26,6 +26,12 @@ export interface Agent {
     context_window: number | null;
     max_output_tokens: number | null;
   };
+  /** 首页自定义卡片实例（服务端由 `card_config` 解析而来），顺序即展示顺序 */
+  cards?: {
+    id: string;
+    type: string;
+    config: Record<string, unknown>;
+  }[];
 }
 
 /** 会话 — 对应 `/api/v1/threads/:id` 返回 */

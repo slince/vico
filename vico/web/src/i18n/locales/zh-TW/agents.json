@@ -179,5 +179,23 @@
     "voiceTimbre": "音色",
     "voiceTimbrePlaceholder": "留空跟隨模型預設音色",
     "voiceTimbreHint": "填寫供應商的音色 ID，覆寫模型裡的預設音色"
+  },
+  "cards": {
+    "add": "新增卡片",
+    "addTitle": "新增卡片",
+    "addDesc": "已新增 {{n}} / {{max}} 張，選一種卡片放到首頁",
+    "limit": "最多 {{n}} 張卡片，先移除一些再新增",
+    "addedCount": "已新增 {{n}}",
+    "reorder": "拖曳排序",
+    "more": "更多",
+    "configure": "設定",
+    "remove": "移除",
+    "removed": "已移除卡片",
+    "undo": "復原",
+    "saveFailed": "卡片儲存失敗",
+    "renderFailed": "卡片渲染失敗",
+    "noWeb": "這張卡片缺少前端入口",
+    "noConfig": "這張卡片沒有可設定的項目",
+    "empty": "還沒有可用的卡片，放到 vico/cards 目錄即可出現"
   }
 }

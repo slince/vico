@@ -6,6 +6,7 @@ import {ChevronRight, Puzzle} from 'lucide-react';
 import {api} from '@/api/client';
 import {AgentPromptPanel} from './AgentPromptPanel';
 import {AgentMemoryPanel} from './AgentMemoryPanel';
+import type {AgentCardInstance} from './cards/types';
 import {
   AGENT_AVATAR_COLORS,
   AGENT_AVATAR_ICONS,
@@ -66,6 +67,8 @@ export interface PanelAgent {
   voice_config?: PanelVoiceConfig | string | null;
   /** `voice_config` 解析后的对象（服务端 withLlm 填充），优先使用 */
   voice?: PanelVoiceConfig | null;
+  /** 首页自定义卡片实例（服务端由 `card_config` 解析而来），顺序即展示顺序 */
+  cards?: AgentCardInstance[];
 }
 
 interface ModelItem {

@@ -1,8 +1,8 @@
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useNavigate} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
-import {CalendarClock, ListChecks, MoreHorizontal, Settings, Trash2} from 'lucide-react';
+import {CalendarClock, MoreHorizontal, Settings, Trash2} from 'lucide-react';
 
 import {api} from '@/api/client';
 import {AgentAvatar} from '@/components/agent-avatar';
@@ -25,6 +25,7 @@ import {formatRelative} from '@/lib/date-format';
 import type {ScheduledTask} from '@/pages/scheduled-tasks/types';
 
 import type {PanelAgent} from './AgentSettingsPanel';
+import {AgentCardsSection} from './cards/AgentCardsSection';
 
 interface AgentHomeTabProps {
   agent: PanelAgent;
@@ -50,6 +51,8 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
     staleTime: 30_000,
   });
   const agentTasks = (tasks ?? []).filter((task) => task.agentId === agent.id);
+  // 稳定引用：避免每次渲染都给卡片区传新数组
+  const cards = useMemo(() => agent.cards ?? [], [agent.cards]);
 
   const removeAgent = async () => {
     await api(`/agents/${agent.id}`, {method: 'DELETE'});
@@ -102,15 +105,9 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
-        {/* 事项空态 */}
-        <div className="flex flex-col items-center px-3 py-8 text-center">
-          <ListChecks className="size-6 text-muted-foreground/60" />
-          <p className="mt-3 text-sm font-medium">{t('panel.emptyItemsTitle')}</p>
-          <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-            {t('panel.emptyItemsDesc', {name: agent.name})}
-          </p>
-        </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        {/* 自定义卡片区 — 按注册表渲染，可增删与拖拽排序 */}
+        <AgentCardsSection agentId={agent.id} initialCards={cards} />
 
         {/* 自动化 — 该 Agent 关联的定时任务 */}
         {agentTasks.length > 0 && (

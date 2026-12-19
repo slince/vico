@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "tw-shimmer";
 
+/* 卡片目录在 web 源码树之外，显式纳入 Tailwind 扫描，卡片里写的类名才会产出 */
+@source "../../cards";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

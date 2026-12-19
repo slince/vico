@@ -179,5 +179,23 @@
     "voiceTimbre": "Voice",
     "voiceTimbrePlaceholder": "Leave empty to use the model default voice",
     "voiceTimbreHint": "Provider voice ID; overrides the model default"
+  },
+  "cards": {
+    "add": "Add card",
+    "addTitle": "Add a card",
+    "addDesc": "{{n}} / {{max}} added — pick a card for the home panel",
+    "limit": "Up to {{n}} cards. Remove one before adding another",
+    "addedCount": "{{n}} added",
+    "reorder": "Drag to reorder",
+    "more": "More",
+    "configure": "Configure",
+    "remove": "Remove",
+    "removed": "Card removed",
+    "undo": "Undo",
+    "saveFailed": "Failed to save cards",
+    "renderFailed": "Card failed to render",
+    "noWeb": "This card has no web entry",
+    "noConfig": "This card has nothing to configure",
+    "empty": "No cards yet — drop one into vico/cards"
   }
 }
