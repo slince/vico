@@ -1,0 +1,82 @@
+import {z} from 'zod';
+
+/**
+ * Agent 首页自定义卡片（`agents.card_config`）。
+ *
+ * 与前端注册表 `web/src/pages/agent-chat/cards/registry.ts` 的 `AgentCardDef.id` 手工同步：
+ * 这里只做「允许落库的类型」白名单，渲染逻辑全在前端。
+ */
+export const AGENT_CARD_TYPES = ['weather', 'stocks'] as const;
+
+export type AgentCardType = (typeof AGENT_CARD_TYPES)[number];
+
+/** 单张卡片实例：同一 type 可存在多份（如北京天气 + 南京天气） */
+export interface AgentCardInstance {
+  /** 实例 id（前端生成，nanoid/uuid），用于拖拽排序与定位 */
+  id: string;
+  type: AgentCardType;
+  /** 卡片私有配置，结构由各卡片自己定义（天气: { location }；股票: { symbols }） */
+  config: Record<string, unknown>;
+}
+
+/** 单个 Agent 最多卡片数 */
+export const MAX_AGENT_CARDS = 12;
+/** 单张卡片配置序列化后的字节上限 */
+export const MAX_CARD_CONFIG_BYTES = 4096;
+
+const cardInstanceSchema = z.object({
+  id: z.string().min(1).max(64),
+  type: z.enum(AGENT_CARD_TYPES),
+  config: z.record(z.string(), z.unknown()).optional().default({}),
+});
+
+/** 写入校验：整体替换该 Agent 的卡片列表 */
+export const cardsInputSchema = z.object({
+  cards: z.array(cardInstanceSchema).max(MAX_AGENT_CARDS),
+});
+
+export type CardsInput = z.infer<typeof cardsInputSchema>;
+
+/**
+ * 解析 `agents.card_config` 字符串。
+ *
+ * 脏数据 / 空串 / 非数组一律返回空数组 —— 卡片是展示增强，配置坏了只降级不阻断；
+ * 未知 type（前端已下线某卡片）在读取侧丢弃，避免渲染空壳。
+ */
+export function parseAgentCards(raw: string | null | undefined): AgentCardInstance[] {
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+
+  const cards: AgentCardInstance[] = [];
+  for (const item of parsed.slice(0, MAX_AGENT_CARDS)) {
+    const result = cardInstanceSchema.safeParse(item);
+    if (!result.success) continue;
+    cards.push({
+      id: result.data.id,
+      type: result.data.type,
+      config: result.data.config ?? {},
+    });
+  }
+  return cards;
+}
+
+/**
+ * 把卡片列表序列化成可落库的字符串。
+ *
+ * 空列表返回 null（清空列），与 voice_config 的处理保持一致。
+ */
+export function serializeAgentCards(cards: AgentCardInstance[]): string | null {
+  if (cards.length === 0) return null;
+  return JSON.stringify(cards);
+}
+
+/** 校验单张卡片 config 体积，超限返回 true */
+export function isCardConfigTooLarge(config: Record<string, unknown>): boolean {
+  return Buffer.byteLength(JSON.stringify(config), 'utf8') > MAX_CARD_CONFIG_BYTES;
+}

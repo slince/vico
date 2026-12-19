@@ -8,6 +8,8 @@ data/
 .playwright-mcp
 .superpowers
 tsconfig.tsbuildinfo
+.cache/
+
 .pnpm-store/*
 vico/**/*.js
 

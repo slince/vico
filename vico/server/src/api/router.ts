@@ -18,6 +18,7 @@ import { terminalRoutes } from './terminal.js';
 import { appRoutes } from './apps.js';
 import { scheduledTaskRoutes } from './scheduled-tasks.js';
 import { voiceRoutes } from './voice.js';
+import { cardRoutes } from './cards.js';
 export function registerRoutes(app: Hono<{ Variables: Variables }>) {
   authRoutes(app);
   agentRoutes(app);
@@ -37,4 +38,5 @@ export function registerRoutes(app: Hono<{ Variables: Variables }>) {
   appRoutes(app);
   scheduledTaskRoutes(app);
   voiceRoutes(app);
+  cardRoutes(app);
 }

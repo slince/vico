@@ -56,6 +56,18 @@ export const appsSchema = z.object({
   data_dir: z.string().default('~/vico/app-data'),
 });
 
+/**
+ * 卡片（Agent Home 自定义卡片）配置。
+ *
+ * 一个卡片 = 一个目录（`card.json` + `web.tsx` + `server.ts`），server 与 web 都按目录热发现：
+ * - `scan_paths`：扫描根目录，先到先得（同名卡片以靠前路径为准）；相对路径以 server 包根为准；
+ * - `cache_dir`：编译产物落盘目录（web 的 ESM bundle / server 的 ESM 模块）。
+ */
+export const cardsSchema = z.object({
+  scan_paths: z.array(z.string()).default(['../cards', '~/vico/cards']),
+  cache_dir: z.string().default('.cache/cards'),
+});
+
 /** 对话流配置 */
 export const chatSchema = z.object({
   /**
@@ -74,6 +86,7 @@ export interface ServerConfigKeys extends VicoConfigKeys {
   file_storage: typeof fileStorageSchema;
   upload: typeof uploadSchema;
   apps: typeof appsSchema;
+  cards: typeof cardsSchema;
   chat: typeof chatSchema;
 }
 
@@ -88,3 +101,6 @@ export type UploadConfig = z.infer<typeof uploadSchema>;
 
 /** 轻应用托管配置切片（供 AppManager 构造注入） */
 export type AppsConfig = z.infer<typeof appsSchema>;
+
+/** 卡片配置切片（供 CardRegistry / CardCompiler 构造注入） */
+export type CardsConfig = z.infer<typeof cardsSchema>;

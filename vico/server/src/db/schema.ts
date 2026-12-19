@@ -40,6 +40,8 @@ export const agents = sqliteTable('agents', {
   voice_tts_model_id: text('voice_tts_model_id'),
   /** 语音行为参数（JSON 字符串）：{ enabled, voice_id, speed, locale, style } */
   voice_config: text('voice_config'),
+  /** 首页自定义卡片实例（JSON 字符串）：[{ id, type, config }]，顺序即展示顺序 */
+  card_config: text('card_config'),
   created_at: integer('created_at').notNull(),
   updated_at: integer('updated_at').notNull(),
 });

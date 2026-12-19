@@ -3,6 +3,13 @@ import {schema} from '../../db/db.js';
 import type {AppDb} from '../../db/db.js';
 import type {ModelManager} from '../model/model-manager.js';
 import {allocateAgentId, isUniqueViolation} from './agent-id.js';
+import {
+  type AgentCardInstance,
+  cardsInputSchema,
+  isCardConfigTooLarge,
+  parseAgentCards,
+  serializeAgentCards,
+} from './cards.js';
 import {ensureAgentHome, isValidAgentId} from '../../agent/agent-home.js';
 import {
   type AgentDetail,
@@ -64,6 +71,8 @@ export class AgentManager {
       workspace: this.resolveWorkspace(detail.id),
       // 语音参数以解析后的对象下发，前端不必再处理 JSON 字符串
       voice: parseAgentVoiceConfig(detail.voice_config),
+      // 首页卡片同理：解析成实例数组，顺序即展示顺序
+      cards: parseAgentCards(detail.card_config),
     };
 
     if (!withWorkspace.model_id) return withWorkspace;
@@ -234,6 +243,46 @@ export class AgentManager {
       .get();
     if (!agent) return null;
     return this.getById(agent.id);
+  }
+
+  /** 读取 Agent 首页卡片列表（已解析；脏数据降级为空数组） */
+  async getCards(id: string): Promise<AgentCardInstance[]> {
+    const db = this.db;
+    const row = await db.select({ card_config: agents.card_config }).from(agents)
+      .where(eq(agents.id, id))
+      .get();
+    if (!row) throw new Error('Agent not found');
+    return parseAgentCards(row.card_config);
+  }
+
+  /**
+   * 整体替换 Agent 首页卡片列表（顺序即展示顺序）。
+   *
+   * 单卡 config 超限抛 `Card config is too large`，由路由转 413。
+   */
+  async replaceCards(id: string, input: unknown): Promise<AgentCardInstance[]> {
+    const { cards } = cardsInputSchema.parse(input);
+    for (const card of cards) {
+      if (isCardConfigTooLarge(card.config)) throw new Error('Card config is too large');
+    }
+
+    const db = this.db;
+    const existing = await db.select({ id: agents.id }).from(agents)
+      .where(eq(agents.id, id))
+      .get();
+    if (!existing) throw new Error('Agent not found');
+
+    const next = cards.map((card) => ({
+      id: card.id,
+      type: card.type,
+      config: card.config ?? {},
+    })) as AgentCardInstance[];
+
+    await db.update(agents)
+      .set({ card_config: serializeAgentCards(next), updated_at: Date.now() })
+      .where(eq(agents.id, id))
+      .run();
+    return next;
   }
 
   async replaceKnowledge(id: string, input: unknown): Promise<void> {

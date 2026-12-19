@@ -22,6 +22,13 @@ apps:
     - "../../apps"          # 项目根目录 apps/（相对 vico/server 包根目录）
   data_dir: "~/vico/app-data"
 
+# Agent Home 自定义卡片：一个目录一张卡（card.json + web.tsx + server.ts），热扫描
+cards:
+  scan_paths:
+    - "../cards"            # 仓库内置卡片（vico/cards，相对 vico/server 包根目录）
+    - "~/vico/cards"        # 用户自定义卡片
+  cache_dir: ".cache/cards"
+
 memory:
   ltm_auto_extract: true
   ltm_max_entries: 10000

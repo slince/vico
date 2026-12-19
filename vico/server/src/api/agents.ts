@@ -1,5 +1,6 @@
 import {Hono} from 'hono';
 import {and, eq} from 'drizzle-orm';
+import {ZodError} from 'zod';
 import type {Variables} from '../index.js';
 import {getAuthContext} from './helpers.js';
 import {getContainer} from '../container.js';
@@ -159,6 +160,36 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
       throw e;
     }
     return c.json({ message: 'updated' });
+  });
+
+  // ── 首页自定义卡片 ──
+  app.get('/api/v1/agents/:id/cards', async (c) => {
+    const auth = await getAuthContext(c);
+    if (auth instanceof Response) return auth;
+    const agentManager = getContainer().get('agentManager');
+    try {
+      return c.json({ cards: await agentManager.getCards(c.req.param('id')) });
+    } catch (e: any) {
+      if (e?.message === 'Agent not found') return c.json({ error: 'Agent not found' }, 404);
+      throw e;
+    }
+  });
+
+  app.put('/api/v1/agents/:id/cards', async (c) => {
+    const auth = await getAuthContext(c);
+    if (auth instanceof Response) return auth;
+    const agentManager = getContainer().get('agentManager');
+    try {
+      const cards = await agentManager.replaceCards(c.req.param('id'), await c.req.json());
+      return c.json({ cards, message: 'updated' });
+    } catch (e: any) {
+      if (e?.message === 'Agent not found') return c.json({ error: 'Agent not found' }, 404);
+      if (e?.message === 'Card config is too large') return c.json({ error: e.message }, 413);
+      if (e instanceof ZodError) {
+        return c.json({ error: 'Invalid cards payload', issues: e.issues }, 400);
+      }
+      throw e;
+    }
   });
 
   // ── 替换知识库 ──

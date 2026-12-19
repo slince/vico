@@ -31,6 +31,7 @@ function makeAgent(id: string, name: string): AgentDetail {
     voice_asr_model_id: null,
     voice_tts_model_id: null,
     voice_config: null,
+    card_config: null,
     created_at: 0,
     updated_at: 0,
   };

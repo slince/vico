@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ModelConfigRow } from '../model/types.js';
+import type { AgentCardInstance } from './cards.js';
 
 // ── DB 行类型 ──
 
@@ -25,6 +26,8 @@ export interface AgentRow {
   voice_tts_model_id: string | null;
   /** 语音行为参数（JSON 字符串）：`{ enabled, voice_id, speed, locale, style }` */
   voice_config: string | null;
+  /** 首页自定义卡片实例（JSON 字符串）：`[{ id, type, config }]`，顺序即展示顺序 */
+  card_config: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -74,6 +77,8 @@ export interface AgentDetail extends AgentRow {
   workspace?: string;
   /** 解析后的语音行为参数（由 `voice_config` 解析而来），由 list()/getById() 填充 */
   voice?: AgentVoiceConfig | null;
+  /** 解析后的首页卡片列表（由 `card_config` 解析而来），由 list()/getById() 填充 */
+  cards?: AgentCardInstance[];
   /** 解析后的 LLM 模型信息（provider + model + 上下文窗口/输出上限），由 list() 填充；详情等其它场景可能为空 */
   llm?: {
     provider: string;

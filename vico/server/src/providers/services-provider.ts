@@ -29,6 +29,8 @@ import { createListScheduledTasksTool } from '../agent/tools/list-scheduled-task
 import { meta, providers } from '../llm/providers/index.js';
 import type { ServerServiceProvider } from '../tokens.js';
 import { AppManager } from '../apps/app-manager.js';
+import {  CardCompiler } from '../cards/compiler.js';
+import { CardRegistry } from '../cards/registry.js';
 import { appsSchema } from '../config/schemas.js';
 
 export const servicesProvider: ServerServiceProvider = {
@@ -103,6 +105,12 @@ export const servicesProvider: ServerServiceProvider = {
     // 轻应用管理器：配置（apps 段）、数据库与日志全部由容器注入
     c.register('appManager', ({ get, getConfig }) =>
       new AppManager(get('db'), getConfig('apps'), get('logger')));
+
+    // 卡片注册表 + 编译器：扫描 `vico/cards` 与 `~/vico/cards`，按需把卡片目录编译成 ESM
+    c.register('cardRegistry', ({ get, getConfig }) =>
+      new CardRegistry(getConfig('cards'), get('logger')));
+    c.register('cardCompiler', ({ get, getConfig }) =>
+      new CardCompiler(getConfig('cards'), get('logger')));
 
     // 打 agent.tool 标签：由 boot 的 tool-provider 收集进容器 tools 的 extraTools
     c.register('weatherTool', () => weatherTool, { tags: [AGENT_TOOL_TAG] });

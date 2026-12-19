@@ -26,6 +26,8 @@ import type { DocumentManager } from './services/knowledge/document-manager.js';
 import type { RAGManager } from './lib/rag-manager.js';
 import type { TerminalSessionManager } from '@vico/terminal';
 import type { AppManager } from './apps/app-manager.js';
+import type { CardCompiler } from './cards/compiler.js';
+import type { CardRegistry } from './cards/registry.js';
 import type { weatherTool } from './agent/tools/weather-tool.js';
 import type { AgentPersonalProcessor } from './agent/agent-personal-processor.js';
 import type { meta, providers } from './llm/providers/index.js';
@@ -53,6 +55,10 @@ export interface ServerTokens extends VicoTokens {
   terminalSessionManager: TerminalSessionManager;
   /** 轻应用管理器（扫描 apps、安装状态、后端路由分发与静态托管） */
   appManager: AppManager;
+  /** 卡片注册表（扫描卡片目录，产出前端注册表） */
+  cardRegistry: CardRegistry;
+  /** 卡片编译器（web → ESM bundle，server → ESM 模块） */
+  cardCompiler: CardCompiler;
   weatherTool: typeof weatherTool;
   /** create_agent 工具（policy=always，创建/更新 Agent 必须审批） */
   createAgentTool: Tool;

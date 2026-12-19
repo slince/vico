@@ -49,6 +49,7 @@
     "@vico/voice-volcengine": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
+    "esbuild": "^0.28.2",
     "files-sdk": "^1.9.0",
     "hono": "^4.12.25",
     "mammoth": "^1.12.0",
