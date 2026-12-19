@@ -1,0 +1,36 @@
+{
+  "id": "weather",
+  "version": "1.0.0",
+  "title": {
+    "zh-CN": "天气",
+    "zh-TW": "天氣",
+    "en": "Weather"
+  },
+  "description": {
+    "zh-CN": "当前天气与未来几天预报",
+    "zh-TW": "目前天氣與未來幾天預報",
+    "en": "Current conditions and a short forecast"
+  },
+  "icon": "cloud-sun",
+  "size": "half",
+  "defaultConfig": {},
+  "config": [
+    {
+      "key": "location",
+      "type": "string",
+      "label": {
+        "zh-CN": "城市",
+        "zh-TW": "城市",
+        "en": "City"
+      },
+      "placeholder": "南京",
+      "required": true,
+      "hint": {
+        "zh-CN": "支持中文地名，也可以用拼音",
+        "zh-TW": "支援中文地名，也可以用拼音",
+        "en": "Chinese names work; pinyin is fine too"
+      }
+    }
+  ],
+  "cache": 600
+}
