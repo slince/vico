@@ -3,12 +3,11 @@ import {z} from 'zod';
 /**
  * Agent 首页自定义卡片（`agents.card_config`）。
  *
- * 与前端注册表 `web/src/pages/agent-chat/cards/registry.ts` 的 `AgentCardDef.id` 手工同步：
- * 这里只做「允许落库的类型」白名单，渲染逻辑全在前端。
+ * 卡片是可插拔的文件系统插件（仓库根 `cards/` 与 `~/vico/cards`），服务端不为类型维护白名单：
+ * 类型是否还存在由前端注册表决定，缺失时前端跳过渲染，但不删除实例数据
+ * （卡片目录临时移除再放回来，配置和位置都还在）。
  */
-export const AGENT_CARD_TYPES = ['weather', 'stocks'] as const;
-
-export type AgentCardType = (typeof AGENT_CARD_TYPES)[number];
+export type AgentCardType = string;
 
 /** 单张卡片实例：同一 type 可存在多份（如北京天气 + 南京天气） */
 export interface AgentCardInstance {
@@ -17,6 +16,8 @@ export interface AgentCardInstance {
   type: AgentCardType;
   /** 卡片私有配置，结构由各卡片自己定义（天气: { location }；股票: { symbols }） */
   config: Record<string, unknown>;
+  /** 宽度覆盖：不填则用 `card.json` 的 `size` */
+  size?: 'half' | 'full';
 }
 
 /** 单个 Agent 最多卡片数 */
@@ -26,8 +27,10 @@ export const MAX_CARD_CONFIG_BYTES = 4096;
 
 const cardInstanceSchema = z.object({
   id: z.string().min(1).max(64),
-  type: z.enum(AGENT_CARD_TYPES),
+  type: z.string().min(1).max(64),
   config: z.record(z.string(), z.unknown()).optional().default({}),
+  // 非法宽度不连累整条实例：catch 成 undefined，宽度回落到清单默认值
+  size: z.enum(['half', 'full']).optional().catch(undefined),
 });
 
 /** 写入校验：整体替换该 Agent 的卡片列表 */
@@ -61,6 +64,8 @@ export function parseAgentCards(raw: string | null | undefined): AgentCardInstan
       id: result.data.id,
       type: result.data.type,
       config: result.data.config ?? {},
+      // 只在实例真的覆盖过宽度时才落这个字段，保持存量数据结构不变
+      ...(result.data.size ? { size: result.data.size } : {}),
     });
   }
   return cards;

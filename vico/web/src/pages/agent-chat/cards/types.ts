@@ -6,6 +6,9 @@
  * 前端只负责「把它渲染出来 + 存实例配置」。
  */
 
+/** 卡片宽度：半宽（两列中的一格）或全宽（独占一行） */
+export type CardSize = 'half' | 'full';
+
 /** 卡片实例 —— 同一 type 可存在多份（如北京天气 + 南京天气） */
 export interface AgentCardInstance {
   /** 实例 id，前端生成，用于拖拽排序与定位 */
@@ -14,6 +17,8 @@ export interface AgentCardInstance {
   type: string;
   /** 卡片私有配置，结构由 `card.json` 的 `config` 声明 */
   config: Record<string, unknown>;
+  /** 宽度覆盖：不填则用 `card.json` 的 `size`（`half` | `full`） */
+  size?: CardSize;
 }
 
 /** 单个 Agent 最多卡片数（与服务端 MAX_AGENT_CARDS 对齐） */
@@ -43,7 +48,7 @@ export interface CardRegistryEntry {
   title: LocalizedText;
   description?: LocalizedText;
   icon: string;
-  size: 'half' | 'full';
+  size: CardSize;
   defaultConfig: Record<string, unknown>;
   config: CardConfigField[];
   /** `/data` 结果缓存秒数，用作轮询间隔 */

@@ -91,6 +91,11 @@ export default function WeatherCard() {
 
 组件**不接收 props**：配置与回调都从 context 取，这样一个卡片可以被同一 Agent 添加多份（如北京天气 + 南京天气）。
 
+## 显示宽度
+
+`card.json` 的 `size`（`half` / `full`）只是**默认宽度**。用户可以在卡片右上角菜单里逐张切换「半宽 / 全宽」，
+覆盖值存在实例上（`agents.card_config` 的 `size` 字段），同一张卡片可以一张全宽、一张半宽。
+
 ## 约定与限制
 
 - 卡片样式用 Tailwind 类名即可，`vico/web/src/index.css` 已用 `@source "../../../cards"` 把这里纳入扫描。

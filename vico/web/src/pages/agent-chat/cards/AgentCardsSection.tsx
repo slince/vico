@@ -26,7 +26,15 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import {CSS} from '@dnd-kit/utilities';
-import {GripVertical, MoreHorizontal, Plus, Settings2, Trash2} from 'lucide-react';
+import {
+  GripVertical,
+  Maximize2,
+  MoreHorizontal,
+  Plus,
+  RectangleHorizontal,
+  Settings2,
+  Trash2,
+} from 'lucide-react';
 import {toast} from 'sonner';
 
 import {api} from '@/api/client';
@@ -39,6 +47,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {cn} from '@/lib/utils';
@@ -49,6 +61,7 @@ import {
   resolveLocalizedText,
   type AgentCardInstance,
   type CardRegistryEntry,
+  type CardSize,
 } from './types';
 
 /** 两张卡列表内容是否等价（顺序 + id + 配置） */
@@ -75,16 +88,19 @@ interface SortableCardProps {
   card: AgentCardInstance;
   entry: CardRegistryEntry;
   onConfigure: () => void;
+  onSizeChange: (size: CardSize) => void;
   onRemove: () => void;
 }
 
-function SortableCard({card, entry, onConfigure, onRemove}: SortableCardProps) {
+function SortableCard({card, entry, onConfigure, onSizeChange, onRemove}: SortableCardProps) {
   const {t} = useTranslation('agents');
   const locale = useCardLocale();
   const {attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging} =
     useSortable({id: card.id});
   const Icon = cardIcon(entry.icon);
   const title = resolveLocalizedText(entry.title, locale, entry.id);
+  // 实例上的 size 优先，未覆盖则用卡片清单声明的默认宽度
+  const size: CardSize = card.size ?? entry.size;
 
   // 组件按「卡片 id + 内容指纹」缓存，卡片代码更新后自动换新组件
   const CardBody = entry.hasWeb ? getCardComponent(entry.id, entry.version) : null;
@@ -102,7 +118,7 @@ function SortableCard({card, entry, onConfigure, onRemove}: SortableCardProps) {
       style={{transform: CSS.Transform.toString(transform), transition}}
       className={cn(
         'group relative flex min-h-[92px] flex-col rounded-xl border bg-card p-2.5 transition-shadow',
-        entry.size === 'half' ? 'col-span-2 @min-[22rem]:col-span-1' : 'col-span-2',
+        size === 'half' ? 'col-span-2 @min-[22rem]:col-span-1' : 'col-span-2',
         isDragging && 'z-10 opacity-70 shadow-lg',
       )}
     >
@@ -124,7 +140,13 @@ function SortableCard({card, entry, onConfigure, onRemove}: SortableCardProps) {
           >
             <GripVertical className="size-3.5" />
           </button>
-          <CardMenu hasConfig={entry.config.length > 0} onConfigure={onConfigure} onRemove={onRemove} />
+          <CardMenu
+            size={size}
+            hasConfig={entry.config.length > 0}
+            onSizeChange={onSizeChange}
+            onConfigure={onConfigure}
+            onRemove={onRemove}
+          />
         </div>
       </div>
 
@@ -151,11 +173,15 @@ function SortableCard({card, entry, onConfigure, onRemove}: SortableCardProps) {
 }
 
 function CardMenu({
+  size,
   hasConfig,
+  onSizeChange,
   onConfigure,
   onRemove,
 }: {
+  size: CardSize;
   hasConfig: boolean;
+  onSizeChange: (size: CardSize) => void;
   onConfigure: () => void;
   onRemove: () => void;
 }) {
@@ -172,13 +198,32 @@ function CardMenu({
           <MoreHorizontal className="size-3.5" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
+      <DropdownMenuContent align="end" className="w-44">
         {hasConfig && (
           <DropdownMenuItem onSelect={onConfigure}>
             <Settings2 className="size-4" />
             {t('cards.configure')}
           </DropdownMenuItem>
         )}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">
+          {t('cards.size')}
+        </DropdownMenuLabel>
+        {/* 宽度按实例存：同一种卡片可以一张全宽、一张半宽 */}
+        <DropdownMenuRadioGroup
+          value={size}
+          onValueChange={(next) => onSizeChange(next as CardSize)}
+        >
+          <DropdownMenuRadioItem value="half">
+            <RectangleHorizontal className="size-4" />
+            {t('cards.sizeHalf')}
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="full">
+            <Maximize2 className="size-4" />
+            {t('cards.sizeFull')}
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={onRemove}>
           <Trash2 className="size-4" />
           {t('cards.remove')}
@@ -306,6 +351,9 @@ export function AgentCardsSection({agentId, initialCards}: AgentCardsSectionProp
                   card={card}
                   entry={entry}
                   onConfigure={() => setConfiguringId(card.id)}
+                  onSizeChange={(size) =>
+                    persist(cards.map((item) => (item.id === card.id ? {...item, size} : item)))
+                  }
                   onRemove={() => removeCard(card.id)}
                 />
               );

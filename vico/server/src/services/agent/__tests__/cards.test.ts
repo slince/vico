@@ -26,17 +26,31 @@ describe('parseAgentCards', () => {
     expect(parseAgentCards('{"id":"c1"}')).toEqual([]);
   });
 
-  it('丢弃未知 type 与结构不完整的项，保留合法项', () => {
+  it('保留任意 type（卡片插件化后类型不限），只丢弃结构不完整的项', () => {
     const cards = parseAgentCards(
       JSON.stringify([
         { id: 'ok', type: 'weather', config: {} },
-        { id: 'unknown', type: 'calendar', config: {} },
+        { id: 'plugin', type: 'calendar', config: {} },
         { id: '', type: 'weather', config: {} },
         { type: 'weather', config: {} },
         'garbage',
       ]),
     );
-    expect(cards.map((c) => c.id)).toEqual(['ok']);
+    expect(cards.map((c) => c.id)).toEqual(['ok', 'plugin']);
+  });
+
+  it('宽度覆盖随实例保存，非法宽度丢弃该字段', () => {
+    const cards = parseAgentCards(
+      JSON.stringify([
+        { id: 'full', type: 'weather', config: {}, size: 'full' },
+        { id: 'none', type: 'weather', config: {} },
+        { id: 'bad', type: 'weather', config: {}, size: 'wide' },
+      ]),
+    );
+    expect(cards[0].size).toBe('full');
+    expect(cards[1]).not.toHaveProperty('size');
+    // 非法宽度只丢字段，实例本身保留（宽度回落到清单默认值）
+    expect(cards[2]).toEqual({ id: 'bad', type: 'weather', config: {} });
   });
 
   it('缺省 config 补成空对象', () => {

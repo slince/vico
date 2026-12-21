@@ -196,6 +196,9 @@
     "renderFailed": "卡片渲染失敗",
     "noWeb": "這張卡片缺少前端入口",
     "noConfig": "這張卡片沒有可設定的項目",
-    "empty": "還沒有可用的卡片，放一張到 cards 目錄即可出現"
+    "empty": "還沒有可用的卡片，放一張到 cards 目錄即可出現",
+    "size": "寬度",
+    "sizeFull": "全寬",
+    "sizeHalf": "半寬"
   }
 }
