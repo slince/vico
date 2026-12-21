@@ -51,6 +51,14 @@ interface ChatContextType {
    */
   agentId: string;
   /**
+   * 当前是否挂载了 runtime。
+   *
+   * 只有对话路由（`/chat/*`、`/agents/*`）才有；其它页面 ChatProvider 直接透传
+   * children，`useAuiState` 之类的 runtime 态 hook 会抛错。侧栏据此决定是否渲染
+   * 依赖 runtime 的 UI（如 Agent 运行指示灯）。
+   */
+  hasRuntime: boolean;
+  /**
    * Agent 对话页把「当前会话的真实 ID」推给 runtime。
    *
    * `/agents/:id` 的路径里没有 threadId（主对话 ID 由后端返回），runtime 的
@@ -233,8 +241,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const aui = useAui({ tools: Tools({ toolkit }) });
 
   const value = useMemo<ChatContextType>(
-    () => ({ threadId, agentId, isChatRoute, scope, registerAgentThread }),
-    [threadId, agentId, isChatRoute, scope, registerAgentThread],
+    () => ({
+      threadId,
+      agentId,
+      isChatRoute,
+      scope,
+      hasRuntime: runtime !== null,
+      registerAgentThread,
+    }),
+    [threadId, agentId, isChatRoute, scope, runtime, registerAgentThread],
   );
 
   return (

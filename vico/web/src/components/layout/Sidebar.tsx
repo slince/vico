@@ -10,6 +10,7 @@ import {AgentAvatar} from '@/components/agent-avatar';
 import AgentEditDialog, {type EditableAgent} from '@/pages/agents/AgentEditDialog';
 import CreateAgentDialog from '@/pages/agents/CreateAgentDialog';
 import {AgentIconStrip} from '@/components/layout/agent-icon-strip';
+import {AgentRunningMark} from '@/components/layout/agent-running-mark';
 import {usePersistedState} from '@/hooks/use-persisted-state';
 import {useChat} from '@/providers/chat-provider';
 import {cn} from '@/lib/utils';
@@ -27,6 +28,7 @@ import {
   Settings as SettingsIcon,
   CalendarClock,
   ChevronDown,
+  Loader2,
   Pencil,
   Plus,
   Users,
@@ -53,8 +55,8 @@ export function Sidebar() {
   const { t: tSettings } = useTranslation('settings');
   const navigate = useNavigate();
 
-  // Chat 全局状态 — 用于在 Chat 路由下渲染会话列表
-  const { isChatRoute } = useChat();
+  // Chat 全局状态 — 用于在 Chat 路由下渲染会话列表；hasRuntime 决定运行指示灯能否挂载
+  const { isChatRoute, hasRuntime } = useChat();
 
   // 侧边栏折叠态持久化，下次进入沿用
   const [collapsed, setCollapsed] = usePersistedState<boolean>('sidebar_collapsed', false);
@@ -251,6 +253,7 @@ export function Sidebar() {
                   <AgentIconStrip
                     agents={agentList ?? []}
                     activeId={currentAgentId}
+                    showRunning={hasRuntime}
                     className="ml-0.5 min-w-0 flex-1 pr-2"
                   />
                 )}
@@ -280,6 +283,8 @@ export function Sidebar() {
                         to={`/agents/${agent.id}`}
                         className={cn(
                           'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
+                          // hover 时给右侧编辑按钮让位，避免盖住名字末尾 / 运行转圈
+                          isAdmin && 'group-hover/agent:pe-7',
                           agent.id === currentAgentId
                             ? 'bg-black/5 dark:bg-white/5 text-sidebar-accent-foreground font-medium'
                             : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-sidebar-foreground',
@@ -292,6 +297,8 @@ export function Sidebar() {
                           className="size-6"
                         />
                         <span className="truncate">{agent.name}</span>
+                        {/* 有会话正在跑：与线程列表一致的转圈（需 runtime 上下文） */}
+                        {hasRuntime && <AgentRunningMark agentId={agent.id} />}
                       </NavLink>
                       {isAdmin && (
                         <button

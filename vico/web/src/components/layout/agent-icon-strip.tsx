@@ -6,6 +6,7 @@ import {ChevronLeft, ChevronRight, MessagesSquare} from 'lucide-react';
 
 import {api} from '@/api/client';
 import {AgentAvatar} from '@/components/agent-avatar';
+import {AgentRunningBadge} from '@/components/layout/agent-running-mark';
 import {HoverCard, HoverCardContent, HoverCardTrigger} from '@/components/ui/hover-card';
 import {formatRelative} from '@/lib/date-format';
 import {cn} from '@/lib/utils';
@@ -21,6 +22,8 @@ interface AgentIconStripProps {
   agents: StripAgent[];
   /** 当前所在 Agent，用于高亮 */
   activeId?: string;
+  /** 是否显示「有会话正在跑」角标（需 runtime 上下文，非对话路由传 false） */
+  showRunning?: boolean;
   className?: string;
 }
 
@@ -42,7 +45,7 @@ const HOVER_CLOSE_DELAY = 150;
  * 一行铺开全部 Agent 头像，超出部分可左右切换：按住拖拽、滚轮横向滚动、hover 两端箭头翻页。
  * 拖拽后不会误触发跳转（位移超过阈值时拦截 click）；拖拽过程中不弹信息卡。
  */
-export function AgentIconStrip({agents, activeId, className}: AgentIconStripProps) {
+export function AgentIconStrip({agents, activeId, showRunning = false, className}: AgentIconStripProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({down: false, startX: 0, startLeft: 0, moved: 0});
   const [canLeft, setCanLeft] = useState(false);
@@ -125,6 +128,7 @@ export function AgentIconStrip({agents, activeId, className}: AgentIconStripProp
             key={agent.id}
             agent={agent}
             active={agent.id === activeId}
+            showRunning={showRunning}
             isDragging={() => dragRef.current.down}
             shouldBlockClick={() => dragRef.current.moved > 4}
           />
@@ -159,6 +163,8 @@ export function AgentIconStrip({agents, activeId, className}: AgentIconStripProp
 interface AgentStripItemProps {
   agent: StripAgent;
   active: boolean;
+  /** 是否显示运行角标（透传自 AgentIconStrip） */
+  showRunning: boolean;
   /** 拖拽中不弹信息卡 */
   isDragging: () => boolean;
   /** 刚发生过拖拽时拦截跳转 */
@@ -166,7 +172,7 @@ interface AgentStripItemProps {
 }
 
 /** 单个头像 — 悬浮 1s 弹出信息卡（头像、名称、会话数、最近活动） */
-function AgentStripItem({agent, active, isDragging, shouldBlockClick}: AgentStripItemProps) {
+function AgentStripItem({agent, active, showRunning, isDragging, shouldBlockClick}: AgentStripItemProps) {
   const {t} = useTranslation('agents');
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -201,8 +207,9 @@ function AgentStripItem({agent, active, isDragging, shouldBlockClick}: AgentStri
             // 拖拽位移超过阈值视为滑动，不触发跳转
             if (shouldBlockClick()) event.preventDefault();
           }}
-          className="shrink-0 rounded-full"
+          className="relative shrink-0 rounded-full"
         >
+          {showRunning && <AgentRunningBadge agentId={agent.id} />}
           <AgentAvatar
             icon={agent.avatar_icon ?? undefined}
             color={agent.avatar_color ?? undefined}

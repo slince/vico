@@ -39,6 +39,28 @@ export function getInitializedThreadId(localId: string): string | undefined {
 }
 
 /**
+ * 后端 thread ID → 归属 Agent ID。
+ *
+ * 为什么需要：assistant-ui 的线程列表项只有 `custom` 里带得住的元数据，而草稿线程的
+ * custom 只有 workspace —— `initialize` 建出真实会话后，列表项直到下一次 `list()` 才会
+ * 带上 `agentId`。侧栏「Agent 运行中」指示灯要在线程刚创建、正在跑第一条消息时就亮，
+ * 因此这里把已知归属记下来，作为 `custom.agentId` 缺失时的兜底。
+ *
+ * 只增不减：一个会话的归属不会变，进程内有界（线程数量级），随刷新自然重置。
+ */
+const threadAgentIds = new Map<string, string>();
+
+/**
+ * 读取某个后端 thread 的归属 Agent。
+ *
+ * @param remoteId - 后端 thread ID
+ * @returns Agent ID；未知时 undefined，调用方应回落到线程项自己的 `custom.agentId`
+ */
+export function getThreadAgentId(remoteId: string | undefined): string | undefined {
+  return remoteId ? threadAgentIds.get(remoteId) : undefined;
+}
+
+/**
  * 创建适配器，连接后端线程列表。
  *
  * @param agentId - 固定 Agent ID（Agent 详情页测试对话区传入）；Chat 路由不传，
@@ -61,6 +83,10 @@ export function createThreadListAdapter(
       const query = params.toString();
       const data = await api<ThreadItem[]>(`/threads${query ? `?${query}` : ''}`);
       const threads = Array.isArray(data) ? data : [];
+      // 顺带把归属登记到 map：侧栏运行指示灯用（详见 getThreadAgentId）
+      for (const t of threads) {
+        if (t.id && t.agentId) threadAgentIds.set(t.id, t.agentId);
+      }
       return {
         threads: threads.map((t) => ({
           status: t.archived ? ('archived' as const) : ('regular' as const),
@@ -76,6 +102,7 @@ export function createThreadListAdapter(
 
     async fetch(threadId: string) {
       const item = await api<ThreadItem>(`/threads/${threadId}`);
+      if (item.id && item.agentId) threadAgentIds.set(item.id, item.agentId);
       return {
         status: item.archived ? ('archived' as const) : ('regular' as const),
         remoteId: item.id,
@@ -122,6 +149,9 @@ export function createThreadListAdapter(
         });
         // 请求发出时同步读取（详见 getInitializedThreadId）
         initializedThreadIds.set(threadId, thread.id);
+        // 草稿列表项的 custom 里没有 agentId，这里先记下归属：
+        // 首条消息就在跑时，侧栏的 Agent 运行指示灯不必等下一次 list() 刷新
+        threadAgentIds.set(thread.id, id);
         return { remoteId: thread.id, externalId: undefined };
       })();
 
