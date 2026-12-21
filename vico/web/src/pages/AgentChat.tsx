@@ -8,6 +8,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 // 3. API / Hooks / Store
 import { api } from '@/api/client';
+import { usePersistedState } from '@/hooks/use-persisted-state';
 import { ChatScopeProvider } from '@/providers/chat-provider';
 import { useAgentSelection } from '@/stores/agent-selection';
 
@@ -49,6 +50,9 @@ export default function AgentChat() {
   const queryClient = useQueryClient();
   const { id: agentId, threadId: routeThreadId } = useParams<{ id: string; threadId?: string }>();
   const setSelectedAgent = useAgentSelection((s) => s.setSelectedAgent);
+
+  // 右侧面板展开态 — 与 /chat 一样持久化，刷新后保持用户的取舍
+  const [panelOpen, setPanelOpen] = usePersistedState<boolean>('agent_side_panel_open', true);
 
   const { data: agent, isLoading: agentLoading } = useQuery({
     queryKey: ['agent', agentId],
@@ -143,8 +147,14 @@ export default function AgentChat() {
           }
           titleOverride={agent.name}
           rightPanel={
-            <AgentSidePanel agentId={agent.id} activeThreadId={activeThreadId} />
+            <AgentSidePanel
+              agentId={agent.id}
+              activeThreadId={activeThreadId}
+              onClose={() => setPanelOpen(false)}
+            />
           }
+          rightPanelOpen={panelOpen}
+          onToggleRightPanel={() => setPanelOpen((open) => !open)}
         />
       </ChatScopeProvider>
     </div>

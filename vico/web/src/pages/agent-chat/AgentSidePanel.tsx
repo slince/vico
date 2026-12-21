@@ -1,9 +1,10 @@
 import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useQuery} from '@tanstack/react-query';
-import {FolderTree, Home, MessagesSquare} from 'lucide-react';
+import {FolderTree, Home, MessagesSquare, PanelRight} from 'lucide-react';
 
 import {api} from '@/api/client';
+import {Button} from '@/components/ui/button';
 import {useResizableWidth} from '@/hooks/use-resizable-width';
 import {cn} from '@/lib/utils';
 
@@ -23,6 +24,8 @@ type PanelTab = 'home' | 'threads' | 'files';
 interface AgentSidePanelProps {
   agentId: string;
   activeThreadId?: string;
+  /** 收起面板 —— 与 `/chat` 面板头部的同一个开关语义，由页面持久化展开态 */
+  onClose?: () => void;
 }
 
 /**
@@ -33,7 +36,7 @@ interface AgentSidePanelProps {
  * - 会话记录：该 Agent 参与的全部会话
  * - 文件：浏览该 Agent 的个人主页 `~/vico/agents/{id}`（固定根，不受会话 workspace 影响）
  */
-export function AgentSidePanel({agentId, activeThreadId}: AgentSidePanelProps) {
+export function AgentSidePanel({agentId, activeThreadId, onClose}: AgentSidePanelProps) {
   const {t} = useTranslation('agents');
   const [tab, setTab] = useState<PanelTab>('home');
   const [editing, setEditing] = useState(false);
@@ -106,6 +109,18 @@ export function AgentSidePanel({agentId, activeThreadId}: AgentSidePanelProps) {
               {label}
             </button>
           ))}
+          {/* 收起面板 — 与 /chat 的 ChatSidebar 头部同一位置、同一图标 */}
+          {onClose && (
+            <Button
+              size="icon"
+              variant="ghost"
+              title="收起右侧面板"
+              onClick={onClose}
+              className="ml-auto size-7"
+            >
+              <PanelRight className="size-4" />
+            </Button>
+          )}
         </div>
 
         <div className="min-h-0 flex-1">

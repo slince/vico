@@ -42,6 +42,15 @@ interface ChatPanelProps {
    * AgentSidePanel；不传则保持 `/chat` 原有的多视图面板行为。
    */
   rightPanel?: ReactNode;
+  /**
+   * 自定义右侧面板的展开态。
+   *
+   * 不传时沿用 `/chat` 的行为（展开态存在 fileExplorerStore 里）；Agent 页由
+   * 调用方自己持久化，并通过 `onToggleRightPanel` 与之联动。
+   */
+  rightPanelOpen?: boolean;
+  /** 切换自定义右侧面板的展开态；不传则 Agent 页不展示展开按钮 */
+  onToggleRightPanel?: () => void;
 }
 
 /** 自定义欢迎组件 — 空会话时展示当前 Agent 名称与开始对话提示 */
@@ -120,11 +129,20 @@ export function ChatPanel({
   headerLeading,
   headerActions,
   rightPanel,
+  rightPanelOpen,
+  onToggleRightPanel,
 }: ChatPanelProps) {
   const toggleFileExplorer = useFileExplorerStore((s) => s.toggleFileExplorer);
   const fileExplorerOpen = useFileExplorerStore((s) => s.fileExplorerOpen);
   const { fontSize } = useFontSize();
   const { t } = useTranslation("threads");
+
+  // 面板展开态：自定义面板（Agent 页）由调用方提供，默认面板仍是 /chat 的 store
+  const isCustomPanel = rightPanel !== undefined;
+  const panelOpen = isCustomPanel ? (rightPanelOpen ?? true) : fileExplorerOpen;
+  const togglePanel = isCustomPanel ? onToggleRightPanel : toggleFileExplorer;
+  // 只有「当前页面有面板、可切换、且已收起」时才在顶栏给出展开入口
+  const showExpandButton = !panelOpen && (isCustomPanel ? !!onToggleRightPanel : !!threadId);
 
   // 会话标题 — 以服务端数据为准；新会话/未生成标题时回退「新建对话」。
   // 首次对话后由 ChatProvider 的 handleThreadCreated 失效 ['thread', id] 触发刷新。
@@ -144,11 +162,11 @@ export function ChatPanel({
           </span>
           {headerActions}
           <ContextDisplayUsage />
-          {!rightPanel && threadId && !fileExplorerOpen && (
+          {showExpandButton && (
             <Button
               size="icon"
               variant="ghost"
-              onClick={toggleFileExplorer}
+              onClick={togglePanel}
               title="展开右侧面板"
               className="ml-auto"
             >
@@ -166,7 +184,13 @@ export function ChatPanel({
       </div>
 
       {/* 右侧面板 — Agent 页用传入的专属面板，其它页面仍是多视图面板（文件树 / 预览 / 终端） */}
-      {rightPanel ?? (threadId && <ChatSidebar threadId={threadId} />)}
+      {isCustomPanel ? (
+        // 自定义面板保持挂载、用 display 隐藏：与 /chat 的 ChatSidebar 一致，
+        // 收起再展开时不丢页签 / 滚动 / 展开态
+        <div className={panelOpen ? 'contents' : 'hidden'}>{rightPanel}</div>
+      ) : (
+        threadId && <ChatSidebar threadId={threadId} />
+      )}
     </div>
   );
 }
