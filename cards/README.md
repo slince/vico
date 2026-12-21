@@ -96,6 +96,21 @@ export default function WeatherCard() {
 `card.json` 的 `size`（`half` / `full`）只是**默认宽度**。用户可以在卡片右上角菜单里逐张切换「半宽 / 全宽」，
 覆盖值存在实例上（`agents.card_config` 的 `size` 字段），同一张卡片可以一张全宽、一张半宽。
 
+## 用 Agent 一句话生成卡片
+
+不想手写的话，直接跟 Agent 说「做一个查比特币价格的卡片」，它会按本目录的规范在
+`~/vico/cards/<id>/` 下生成三件套，并跑自检脚本验证：
+
+```bash
+# 在仓库根目录执行；<id> 换成卡片目录名
+npx tsx vico/skills/card-creator/scripts/verify-card.ts ~/vico/cards/<id>
+```
+
+技能说明见 `vico/skills/card-creator/SKILL.md`，契约细节见其 `references/card-contract.md`。
+自检做的事：清单校验 → web 编译 → server 载入 + 用 `defaultConfig` 试跑 `load()` → 类型检查。
+
+注意：Agent 只写 `~/vico/cards/`，仓库里的内置卡片视为源码、不通过对话修改。
+
 ## 约定与限制
 
 - 卡片样式用 Tailwind 类名即可，`vico/web/src/index.css` 已用 `@source "../../../cards"` 把这里纳入扫描。
