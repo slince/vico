@@ -31,12 +31,13 @@ import type { ServerServiceProvider } from '../tokens.js';
 import { AppManager } from '../apps/app-manager.js';
 import {  CardCompiler } from '../cards/compiler.js';
 import { CardRegistry } from '../cards/registry.js';
-import { appsSchema } from '../config/schemas.js';
+import { appsSchema, cardsSchema } from '../config/schemas.js';
 
 export const servicesProvider: ServerServiceProvider = {
   register(c) {
-    // 轻应用配置段由本域 provider 声明，供 appManager 工厂通过 getConfig 读取
+    // 轻应用 / 卡片配置段由本域 provider 声明，供 appManager、cardRegistry 工厂通过 getConfig 读取
     c.registerConfig('apps', appsSchema);
+    c.registerConfig('cards', cardsSchema);
 
     // 认证实例（懒加载 betterAuth，首次 get 时才初始化连接）
     c.register('auth', () => getAuth());
@@ -106,7 +107,7 @@ export const servicesProvider: ServerServiceProvider = {
     c.register('appManager', ({ get, getConfig }) =>
       new AppManager(get('db'), getConfig('apps'), get('logger')));
 
-    // 卡片注册表 + 编译器：扫描 `vico/cards` 与 `~/vico/cards`，按需把卡片目录编译成 ESM
+    // 卡片注册表 + 编译器：扫描仓库根 `cards/` 与 `~/vico/cards`，按需把卡片目录编译成 ESM
     c.register('cardRegistry', ({ get, getConfig }) =>
       new CardRegistry(getConfig('cards'), get('logger')));
     c.register('cardCompiler', ({ get, getConfig }) =>
