@@ -1,6 +1,7 @@
 {
   "composer": {
     "placeholder": "输入消息...",
+    "compacting": "正在压缩上下文…",
     "send": "发送",
     "inputLabel": "消息输入",
     "cancelSending": "取消发送"

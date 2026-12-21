@@ -179,6 +179,11 @@ export class ModelContextCompactor implements ContextCompactor {
       // 归档 head 时排除刚写入的摘要：它挂在被归档 turn 上，但必须留在活跃集合里
       await this.thread.archiveMessagesByTurns(thread.id, headTurnIds, { excludeEntryIds: [created.id] });
 
+      // 压缩后的上下文 = 新摘要（system 语义，含 CHECKPOINT_PREAMBLE）+ 保留的尾部 turn
+      const tailMessages = candidate.slice(headTurns.length).flatMap((t) => t.messages);
+      const remainingTokens =
+        estimateMessage({ role: 'system', content: summaryText }) + estimateMessages(tailMessages);
+
       return {
         summaryMessageId: created.id,
         // 内存消息链中的摘要按 user 角色注入（与 toModelMessages 的 summary→user 映射一致）；
@@ -186,6 +191,8 @@ export class ModelContextCompactor implements ContextCompactor {
         summary: { id: created.id, role: 'user', content: summaryText, turnId: summaryTurnId },
         archivedTurnIds: headTurnIds,
         removedTokens: estimateMessages(headMessages),
+        remainingTokens,
+        limitTokens: this.modelConfig?.contextWindow,
       };
     } finally {
       this.busyThreads.delete(thread.id);

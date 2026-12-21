@@ -15,7 +15,12 @@ export interface CompactionResult {
   /** 新摘要消息（模型格式 role='user'、turnId=summary 挂载 turn），供调用方重建内存消息链 */
   summary: AgentMessage;
   archivedTurnIds: string[];
+  /** 本次压缩移除的 token 数（被归档 head 的估算量） */
   removedTokens: number;
+  /** 压缩后的上下文 token 估算（新摘要 + 保留尾部），供前端展示「剩多少」 */
+  remainingTokens: number;
+  /** 模型上下文窗口上限（未配置 modelConfig.contextWindow 时缺省） */
+  limitTokens?: number;
 }
 
 /**

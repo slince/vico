@@ -106,6 +106,11 @@ describe('ModelContextCompactor 集成', () => {
     expect(result).not.toBeNull();
     expect(result!.archivedTurnIds).toHaveLength(2); // 前两个 turn 被归档
 
+    // 前后对比字段：剩余 = 新摘要 + 保留尾部，必须小于移除量；上限取自 modelConfig.contextWindow
+    expect(result!.remainingTokens).toBeGreaterThan(0);
+    expect(result!.remainingTokens).toBeLessThan(result!.removedTokens);
+    expect(result!.limitTokens).toBe(100000);
+
     // 摘要消息已写入，role='summary'
     const summaries = await store.getEntries('thread-1', { roles: ['summary'], includeArchived: false });
     expect(summaries).toHaveLength(1);

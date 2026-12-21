@@ -81,6 +81,8 @@ import {ComposerSlashCommands} from "@/components/assistant-ui/composer-slash-co
 import {ContextDisplayAction} from "@/components/assistant-ui/context-display-action";
 import {ModelSelectorAction} from "@/components/assistant-ui/model-selector-action";
 import {WorkspaceSelectorAction} from "@/components/assistant-ui/workspace-selector-action";
+import {useChat} from "@/providers/chat-provider";
+import {useSystemNoticeStore} from "@/stores/system-notice-store";
 
 export type ThreadGroupPart = MessagePrimitive.GroupedParts.GroupPart;
 
@@ -453,8 +455,17 @@ const ThreadSuggestionItem: FC = () => {
   );
 };
 
+/** 当前会话是否有「手动压缩」在途中（期间锁 composer，避免用户发出排队的消息） */
+function useManualCompacting(): boolean {
+  const { threadId } = useChat();
+  return useSystemNoticeStore((state) =>
+    threadId ? state.manualCompacting[threadId] === true : false,
+  );
+}
+
 const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
   const {t} = useTranslation('assistant');
+  const compacting = useManualCompacting();
 
   return (
     <ComposerPrimitive.TriggerPopoverRoot>
@@ -467,8 +478,13 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
           >
             <ComposerAttachments />
             <ComposerPrimitive.Input
-              placeholder={t('composer.placeholder')}
-              className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
+              // 手动压缩期间禁用输入：会话锁已被压缩占用，此时发送只会排队
+              disabled={compacting}
+              placeholder={compacting ? t('composer.compacting') : t('composer.placeholder')}
+              className={cn(
+                'aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none',
+                compacting && 'cursor-not-allowed opacity-60',
+              )}
               rows={1}
               autoFocus={autoFocus}
               enterKeyHint="send"
@@ -484,6 +500,7 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
 
 const ComposerAction: FC = () => {
   const {t} = useTranslation('assistant');
+  const compacting = useManualCompacting();
 
   // The stop control only cancels the send while no run it could stop is going.
   const isSending = useAuiState(
@@ -552,6 +569,7 @@ const ComposerAction: FC = () => {
               variant="default"
               size="icon"
               className="aui-composer-send size-7 rounded-full"
+              disabled={compacting}
               aria-label={t('thread.sendMessage')}
             >
               <ArrowUpIcon className="aui-composer-send-icon size-4" />

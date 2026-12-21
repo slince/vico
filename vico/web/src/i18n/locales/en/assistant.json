@@ -1,6 +1,7 @@
 {
   "composer": {
     "placeholder": "Type a message...",
+    "compacting": "Compacting context…",
     "send": "Send"
   },
   "message": {

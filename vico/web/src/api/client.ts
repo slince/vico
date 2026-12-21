@@ -1,5 +1,16 @@
 const BASE_URL = '/api/v1';
 
+/** 带 HTTP 状态码的请求错误，供调用方按 4xx 语义分支（如 409 压缩进行中、501 未配置） */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 /** 带认证的 API 请求 — 通过 session cookie 自动携带凭据 */
 export async function api<T = any>(
   path: string,
@@ -25,7 +36,7 @@ export async function api<T = any>(
       throw new Error('Unauthorized');
     }
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `API error: ${res.status}`);
+    throw new ApiError(body.error || `API error: ${res.status}`, res.status);
   }
 
   return res.json();

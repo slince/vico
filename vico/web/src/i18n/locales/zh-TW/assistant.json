@@ -1,6 +1,7 @@
 {
   "composer": {
     "placeholder": "輸入訊息...",
+    "compacting": "正在壓縮上下文…",
     "send": "發送"
   },
   "message": {

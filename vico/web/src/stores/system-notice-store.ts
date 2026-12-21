@@ -22,16 +22,26 @@ const MAX_NOTICES_PER_THREAD = 5;
 interface SystemNoticeState {
   /** threadId → 该会话当前的通知列表 */
   byThread: Record<string, SystemNotice[]>;
+  /**
+   * threadId → 是否有「手动压缩」在途中。
+   *
+   * 与 turn 内的自动压缩不同，手动压缩是一次独立的 HTTP 请求，期间会话锁被占用，
+   * 用户此时发送消息只会排队等待。因此用这个标记锁住 composer，让「不能发」这件事可见。
+   */
+  manualCompacting: Record<string, boolean>;
   /** 新一轮 run 开始：清空该会话上一轮遗留的通知 */
   begin: (threadId: string) => void;
   /** 写入/合并一条通知 */
   apply: (threadId: string, payload: NoticePayload) => void;
   /** 清空该会话的通知（会话切换、主动关闭时使用） */
   clear: (threadId: string) => void;
+  /** 标记/解除该会话的手动压缩中状态 */
+  setManualCompacting: (threadId: string, compacting: boolean) => void;
 }
 
 export const useSystemNoticeStore = create<SystemNoticeState>((set) => ({
   byThread: {},
+  manualCompacting: {},
 
   begin: (threadId) =>
     set((state) => {
@@ -60,5 +70,15 @@ export const useSystemNoticeStore = create<SystemNoticeState>((set) => ({
       if (!state.byThread[threadId]) return state;
       const { [threadId]: _removed, ...rest } = state.byThread;
       return { byThread: rest };
+    }),
+
+  setManualCompacting: (threadId, compacting) =>
+    set((state) => {
+      const current = state.manualCompacting[threadId] === true;
+      if (current === compacting) return state;
+      const next = { ...state.manualCompacting };
+      if (compacting) next[threadId] = true;
+      else delete next[threadId];
+      return { manualCompacting: next };
     }),
 }));
