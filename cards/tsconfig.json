@@ -19,19 +19,19 @@
     "baseUrl": ".",
     "paths": {
       "react": [
-        "../web/node_modules/@types/react"
+        "../vico/web/node_modules/@types/react"
       ],
       "react/*": [
-        "../web/node_modules/@types/react/*"
+        "../vico/web/node_modules/@types/react/*"
       ],
       "react-dom/*": [
-        "../web/node_modules/@types/react-dom/*"
+        "../vico/web/node_modules/@types/react-dom/*"
       ],
       "vico:server": [
-        "../server/src/cards/sdk-server.ts"
+        "../vico/server/src/cards/sdk-server.ts"
       ],
       "@/*": [
-        "../web/src/*"
+        "../vico/web/src/*"
       ],
       "vico:cards-runtime": [
         "./card-runtime-module.d.ts"

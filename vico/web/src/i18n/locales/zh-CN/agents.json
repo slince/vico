@@ -196,6 +196,6 @@
     "renderFailed": "卡片渲染失败",
     "noWeb": "这张卡片缺少前端入口",
     "noConfig": "这张卡片没有可配置项",
-    "empty": "还没有可用的卡片，放到 vico/cards 目录即可出现"
+    "empty": "还没有可用的卡片，放一张到 cards 目录即可出现"
   }
 }

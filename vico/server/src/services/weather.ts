@@ -3,7 +3,7 @@
  *
  * 同时服务两处：
  * - Agent 工具 `get-weather`（只要当前实况，见 `agent/tools/weather-tool.ts`）
- * - 卡片 `vico/cards/weather`（经 `GET /api/v1/cards/weather/data` → 卡片 server.ts → 本模块）
+ * - 卡片 `cards/weather`（经 `GET /api/v1/cards/weather/data` → 卡片 server.ts → 本模块）
  *
  * 结果做短 TTL 内存缓存：卡片可能被多个 Agent / 多个面板同时轮询，
  * 没必要每次都打第三方。

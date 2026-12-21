@@ -15,7 +15,7 @@ import {getContainer} from '../container.js';
  * - `GET /cards/:id/bundle.js` 卡片前端 ESM 产物（浏览器 `import()` 直接加载）
  * - `GET /cards/:id/data`      调用卡片 `server.ts` 的 `load()` 取数（带 TTL 缓存）
  *
- * 卡片目录由 `vico/cards` 与 `~/vico/cards` 热扫描，新增卡片无需改这里。
+ * 卡片目录由仓库根 `cards/` 与 `~/vico/cards` 热扫描，新增卡片无需改这里。
  */
 export function cardRoutes(app: Hono<{ Variables: Variables }>) {
 

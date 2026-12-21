@@ -8,7 +8,7 @@ import type {CardRegistryEntry, CardRegistryResponse} from '@/pages/agent-chat/c
 /**
  * 卡片注册表查询。
  *
- * 服务端每次请求都重新扫 `vico/cards` 与 `~/vico/cards`，所以新增卡片后
+ * 服务端每次请求都重新扫 `cards/` 与 `~/vico/cards`，所以新增卡片后
  * 刷新页面即可；这里只需一个短 staleTime 的缓存避免同一屏多次请求。
  */
 export function useCardRegistry() {

@@ -1,7 +1,7 @@
 /**
  * Agent 首页自定义卡片的类型定义。
  *
- * 卡片的「定义」不再写在前端代码里：每个卡片是 `vico/cards/<id>/` 目录，
+ * 卡片的「定义」不再写在前端代码里：每个卡片是仓库根 `cards/<id>/` 目录，
  * 清单由服务端 `GET /api/v1/cards/registry` 下发（见 server `src/cards/manifest.ts`），
  * 前端只负责「把它渲染出来 + 存实例配置」。
  */

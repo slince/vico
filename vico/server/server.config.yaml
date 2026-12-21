@@ -25,7 +25,7 @@ apps:
 # Agent Home 自定义卡片：一个目录一张卡（card.json + web.tsx + server.ts），热扫描
 cards:
   scan_paths:
-    - "../cards"            # 仓库内置卡片（vico/cards，相对 vico/server 包根目录）
+    - "../../cards"         # 仓库内置卡片（仓库根 cards/，与 apps 平级；相对 vico/server 包根目录）
     - "~/vico/cards"        # 用户自定义卡片
   cache_dir: ".cache/cards"
 

@@ -196,6 +196,6 @@
     "renderFailed": "Card failed to render",
     "noWeb": "This card has no web entry",
     "noConfig": "This card has nothing to configure",
-    "empty": "No cards yet — drop one into vico/cards"
+    "empty": "No cards yet — drop one into the cards directory"
   }
 }

@@ -60,11 +60,12 @@ export const appsSchema = z.object({
  * 卡片（Agent Home 自定义卡片）配置。
  *
  * 一个卡片 = 一个目录（`card.json` + `web.tsx` + `server.ts`），server 与 web 都按目录热发现：
+ * 仓库内置卡片放在仓库根 `cards/`（与 `apps/` 平级）。
  * - `scan_paths`：扫描根目录，先到先得（同名卡片以靠前路径为准）；相对路径以 server 包根为准；
  * - `cache_dir`：编译产物落盘目录（web 的 ESM bundle / server 的 ESM 模块）。
  */
 export const cardsSchema = z.object({
-  scan_paths: z.array(z.string()).default(['../cards', '~/vico/cards']),
+  scan_paths: z.array(z.string()).default(['../../cards', '~/vico/cards']),
   cache_dir: z.string().default('.cache/cards'),
 });
 

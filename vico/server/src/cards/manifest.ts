@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * 卡片清单（`vico/cards/<id>/card.json`）。
+ * 卡片清单（仓库根 `cards/<id>/card.json`，或用户目录 `~/vico/cards/<id>/card.json`）。
  *
  * 与轻应用 `app.json` 同构：一个目录 = 一张卡片，目录名必须与 `id` 一致。
  * 扫描与校验在 `registry.ts`，编译与运行在 `compiler.ts`。

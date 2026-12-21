@@ -3,7 +3,7 @@
 一个子目录 = 一张卡片。服务端每次请求都会重新扫描这些目录，**往这里放一张卡片，刷新页面就能用**，不用改任何前后端代码。
 
 ```text
-vico/cards/
+cards/
 └── weather/
     ├── card.json    # 元数据 + 配置字段声明 + 缓存时长
     ├── server.ts    # 取数：export async function load({config, userId})
@@ -15,7 +15,7 @@ vico/cards/
 ```yaml
 cards:
   scan_paths:
-    - "../cards"      # 仓库内置卡片
+    - "../../cards"   # 仓库内置卡片（仓库根 cards/，与 apps/ 平级）
     - "~/vico/cards"  # 用户自定义卡片（同名卡片以靠前路径为准）
   cache_dir: ".cache/cards"
 ```
@@ -93,8 +93,8 @@ export default function WeatherCard() {
 
 ## 约定与限制
 
-- 卡片样式用 Tailwind 类名即可，`vico/web/src/index.css` 已用 `@source "../../cards"` 把这里纳入扫描。
+- 卡片样式用 Tailwind 类名即可，`vico/web/src/index.css` 已用 `@source "../../../cards"` 把这里纳入扫描。
 - 前端产物由服务端用 esbuild 现场编译（`web.tsx` → ESM bundle，`server.ts` → ESM 模块），缓存在 `vico/server/.cache/cards/`。
 - **没有 HMR**：改卡片代码需要刷新页面；卡片版本用内容指纹做缓存键，改了就是新 URL。
 - 卡片目录等同本地代码执行，只给自己信任的来源放卡片；`server.ts` 目前只允许 `import 'vico:server'` 与本机依赖。
-- 类型检查：`cd vico/cards && node ../web/node_modules/typescript/bin/tsc -p tsconfig.json`（`vico:*` 两个虚拟模块的类型分别映射到 web 运行时与 server SDK）。
+- 类型检查：`cd cards && node ../vico/web/node_modules/typescript/bin/tsc -p tsconfig.json`（`vico:*` 两个虚拟模块的类型分别映射到 web 运行时与 server SDK）。
