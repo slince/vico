@@ -72,7 +72,10 @@
     },
     "export": "匯出為 Markdown",
     "archive": "歸檔",
-    "delete": "刪除"
+    "delete": "刪除",
+    "loadEarlier": "載入更早的訊息",
+    "loadingEarlier": "正在載入更早的訊息…",
+    "atEarliest": "已到最早的訊息"
   },
   "attachment": {
     "image": "圖片",

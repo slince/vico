@@ -106,16 +106,27 @@ export function createSseTransport(options: SseTransportOptions = {}): VicoTrans
       }
     },
 
-    async loadMessages(threadId) {
-      const response = await fetchImpl(threadUrl(threadId), {
+    async loadMessages(threadId, options) {
+      const url = new URL(threadUrl(threadId), 'http://localhost');
+      if (options?.turns != null) url.searchParams.set('turns', String(options.turns));
+      if (options?.beforeTurnId) url.searchParams.set('beforeTurnId', options.beforeTurnId);
+      const response = await fetchImpl(`${url.pathname}${url.search}`, {
         headers: {accept: 'application/json'},
       });
       if (!response.ok) {
         const detail = await readErrorBody(response);
         throw new Error(`load thread failed (${response.status})${detail ? `: ${detail}` : ''}`);
       }
-      const data = (await response.json()) as {messages?: AgentMessage[]};
-      return data.messages ?? [];
+      const data = (await response.json()) as {
+        messages?: AgentMessage[];
+        hasMore?: boolean;
+        nextCursor?: string;
+      };
+      return {
+        messages: data.messages ?? [],
+        hasMore: data.hasMore ?? false,
+        ...(data.nextCursor !== undefined && {nextCursor: data.nextCursor}),
+      };
     },
   };
 }

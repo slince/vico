@@ -68,9 +68,11 @@ import {
   type PropsWithChildren,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import {useEarlierPages} from "@vico/assistant-ui-runtime";
 import {useTranslation} from "react-i18next";
 import {AssistantThinking} from "@/components/assistant-ui/assistant-thinking";
 import {CompletedActivityGroup} from "@/components/assistant-ui/elements/message-run-activity";
@@ -259,6 +261,8 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
             <ThreadHistorySkeleton />
           </AuiIf>
 
+          <EarlierMessagesLoader />
+
           <div
             data-slot="aui_message-group"
             className="mb-14 flex flex-col gap-y-6 empty:hidden"
@@ -286,6 +290,69 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
         </div>
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>
+  );
+};
+
+/**
+ * 历史翻页入口：向上加载更早的轮次。
+ *
+ * local runtime 的 `history.load()` 只拉首屏一页，更早的消息由 `useEarlierPages()` 拉取后
+ * 重新导入消息仓库；导入会整体替换仓库，所以只在空闲时可用。
+ * 插入前记录滚动高度、插入后按差值补偿 scrollTop，避免视野跳走。
+ */
+const EarlierMessagesLoader: FC = () => {
+  const {t} = useTranslation("assistant");
+  const {ready, hasMore, loading, loadEarlier} = useEarlierPages();
+  const isRunning = useAuiState((s) => s.thread.isRunning);
+  const messageCount = useAuiState((s) => s.thread.messages.length);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const pendingScrollRef = useRef<{height: number; top: number} | null>(null);
+  const [hasPaged, setHasPaged] = useState(false);
+
+  useLayoutEffect(() => {
+    const pending = pendingScrollRef.current;
+    const viewport = anchorRef.current?.closest<HTMLElement>(
+      '[data-slot="aui_thread-viewport"]',
+    );
+    if (!pending || !viewport) return;
+    // 内容还没变高说明这一页还没渲染进来，等下一次消息数量变化
+    if (viewport.scrollHeight === pending.height) return;
+    viewport.scrollTop = pending.top + (viewport.scrollHeight - pending.height);
+    pendingScrollRef.current = null;
+  }, [messageCount]);
+
+  if (!ready || messageCount === 0) return null;
+  if (!hasMore && !hasPaged) return null;
+
+  const handleClick = async () => {
+    const viewport = anchorRef.current?.closest<HTMLElement>(
+      '[data-slot="aui_thread-viewport"]',
+    );
+    pendingScrollRef.current = viewport
+      ? {height: viewport.scrollHeight, top: viewport.scrollTop}
+      : null;
+    setHasPaged(true);
+    await loadEarlier();
+  };
+
+  return (
+    <div ref={anchorRef} className="flex justify-center py-2">
+      {hasMore ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground hover:text-foreground rounded-full text-xs"
+          disabled={loading || isRunning}
+          onClick={handleClick}
+        >
+          {loading ? t("thread.loadingEarlier") : t("thread.loadEarlier")}
+        </Button>
+      ) : (
+        <span className="text-muted-foreground/60 text-xs">
+          {t("thread.atEarliest")}
+        </span>
+      )}
+    </div>
   );
 };
 

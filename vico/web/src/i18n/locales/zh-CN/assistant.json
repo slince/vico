@@ -76,7 +76,10 @@
     },
     "export": "导出为 Markdown",
     "archive": "归档",
-    "delete": "删除"
+    "delete": "删除",
+    "loadEarlier": "加载更早的消息",
+    "loadingEarlier": "正在加载更早的消息…",
+    "atEarliest": "已到最早的消息"
   },
   "attachment": {
     "image": "图片",

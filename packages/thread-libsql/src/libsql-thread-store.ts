@@ -1,7 +1,7 @@
 // @vico/thread-libsql — Drizzle-backed ThreadStore implementation
-import { eq, desc, inArray, notInArray, and } from 'drizzle-orm';
+import { eq, desc, inArray, notInArray, and, or, lt } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
-import { deserializeContent, serializeContent, type ThreadStore, type Thread, type Turn, type Message } from '@vico/thread';
+import { deserializeContent, serializeContent, type ThreadStore, type Thread, type Turn, type TurnCursor, type Message } from '@vico/thread';
 import {
   threads,
   turns,
@@ -209,16 +209,30 @@ export class LibSqlThreadStore implements ThreadStore {
       .where(and(...conditions));
   }
 
-  async getRecentTurns(threadId: string, limit: number, status?: Turn['status']): Promise<Turn[]> {
+  async getRecentTurns(
+    threadId: string,
+    limit: number,
+    options?: {status?: Turn['status']; before?: TurnCursor},
+  ): Promise<Turn[]> {
     const conditions = [eq(turns.thread_id, threadId)];
-    if (status) {
-      conditions.push(eq(turns.status, status));
+    if (options?.status) {
+      conditions.push(eq(turns.status, options.status));
+    }
+    // 游标只取更早的轮次：created_at < cursor，或同毫秒时 id 更小
+    if (options?.before) {
+      const {createdAt, id} = options.before;
+      conditions.push(
+        or(
+          lt(turns.created_at, createdAt),
+          and(eq(turns.created_at, createdAt), lt(turns.id, id)),
+        )!,
+      );
     }
     const rows = await this.db
       .select()
       .from(turns)
       .where(and(...conditions))
-      .orderBy(desc(turns.created_at))
+      .orderBy(desc(turns.created_at), desc(turns.id))
       .limit(limit);
     return rows.map((r) => this._toTurn(r));
   }

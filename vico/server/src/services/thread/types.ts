@@ -10,6 +10,10 @@ export interface ThreadItem extends Thread {
 /** 详情返回的线程（含消息列表，vico 的 AgentMessage 协议） */
 export interface ThreadDetail extends ThreadItem {
   messages: AgentMessage[];
+  /** turn 分页：是否还有更早的轮次 */
+  hasMore?: boolean;
+  /** turn 分页：下一页游标（本页最老 turn 的 id），无更多时为 undefined */
+  nextCursor?: string;
 }
 
 /** Dashboard 最近的线程项（含最后一条消息预览） */

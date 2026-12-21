@@ -6,6 +6,7 @@
 import {ExportedMessageRepository, type ThreadHistoryAdapter} from '@assistant-ui/react';
 import type {VicoTransport} from '../types.js';
 import {agentMessagesToThreadMessages} from './agent-message-to-thread-message.js';
+import {registerEarlierPageLoader, resetEarlierPages, setEarlierPages} from './earlier-pages.js';
 
 /** 本地草稿线程 ID 前缀（assistant-ui 在 initialize 之前使用的前端 ID） */
 export const LOCAL_THREAD_ID_PREFIX = '__LOCALID_';
@@ -20,10 +21,15 @@ export function isRemoteThreadId(id: string | undefined): id is string {
   return !!id && !id.startsWith(LOCAL_THREAD_ID_PREFIX);
 }
 
+/** 首屏加载的轮次数量：既控制首屏体量，也是后续翻页的页大小 */
+export const DEFAULT_HISTORY_PAGE_SIZE = 20;
+
 export interface HistoryAdapterOptions {
   transport: VicoTransport;
   /** 真实线程 ID；草稿阶段或加载中为 undefined（此时返回空历史，避免串到别的会话） */
   threadId?: string;
+  /** 每页轮次数量，默认 {@link DEFAULT_HISTORY_PAGE_SIZE} */
+  pageSize?: number;
 }
 
 /**
@@ -32,15 +38,29 @@ export interface HistoryAdapterOptions {
  * @param options - 传输实现与线程 ID
  * @returns 供 `useLocalRuntime` 的 `adapters.history` 使用
  */
-export function createHistoryAdapter({transport, threadId}: HistoryAdapterOptions): ThreadHistoryAdapter {
+export function createHistoryAdapter({
+  transport,
+  threadId,
+  pageSize = DEFAULT_HISTORY_PAGE_SIZE,
+}: HistoryAdapterOptions): ThreadHistoryAdapter {
   return {
     // 刻意不设 scopeId：local runtime 在 scope 变化时会清空内存仓库后重新 load，
     // 而新会话的 threadId 是在首条消息前后才从 undefined 变成真实 ID 的，
     // 那一次重置会把刚发出的用户消息清掉。每个线程体各自挂一个 runtime，不需要靠 scope 切会话。
     async load() {
       if (!isRemoteThreadId(threadId)) return ExportedMessageRepository.fromArray([]);
-      const messages = await transport.loadMessages(threadId);
-      return ExportedMessageRepository.fromArray(agentMessagesToThreadMessages(messages));
+      // 登记翻页依赖，供 useEarlierPages() 拉更早的页
+      registerEarlierPageLoader(threadId, {transport, pageSize});
+      resetEarlierPages(threadId);
+      setEarlierPages(threadId, {loading: true});
+      const page = await transport.loadMessages(threadId, {turns: pageSize});
+      setEarlierPages(threadId, {
+        ready: true,
+        hasMore: page.hasMore,
+        nextCursor: page.nextCursor,
+        loading: false,
+      });
+      return ExportedMessageRepository.fromArray(agentMessagesToThreadMessages(page.messages));
     },
     async append() {
       // 服务端已按流式结果持久化，客户端不重复写入

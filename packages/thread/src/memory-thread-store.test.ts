@@ -79,3 +79,69 @@ describe('InMemoryThreadStore.archiveMessagesByTurns / includeArchived', () => {
     expect(active).toHaveLength(0);
   });
 });
+
+describe('InMemoryThreadStore.getRecentTurns（turn 游标分页）', () => {
+  it('按 createdAt 倒序返回，游标只取更早的轮次', async () => {
+    const store = new InMemoryThreadStore();
+    // 显式拉开 createdAt，避免同毫秒干扰
+    for (let index = 0; index < 4; index++) {
+      const turn = await store.createTurn('thread-1');
+      await store.updateTurn(turn.id, { createdAt: 1000 + index });
+    }
+
+    // 用真实写入的轮次构造游标场景：最新两页各 2 条，互不重叠
+    const firstPage = await store.getRecentTurns('thread-1', 2);
+    expect(firstPage).toHaveLength(2);
+    const anchor = firstPage[firstPage.length - 1]!;
+    const secondPage = await store.getRecentTurns('thread-1', 2, {
+      before: { createdAt: anchor.createdAt, id: anchor.id },
+    });
+    expect(secondPage).toHaveLength(2);
+    const ids = new Set([...firstPage, ...secondPage].map((turn) => turn.id));
+    expect(ids.size).toBe(4);
+    // 第二页必须都比游标更早
+    for (const turn of secondPage) {
+      expect(
+        turn.createdAt < anchor.createdAt ||
+          (turn.createdAt === anchor.createdAt && turn.id < anchor.id),
+      ).toBe(true);
+    }
+  });
+
+  it('同一毫秒创建的轮次按 id 倒序，游标不重复不丢', async () => {
+    const store = new InMemoryThreadStore();
+    const now = Date.now();
+    const turns = await Promise.all(
+      ['a', 'b', 'c'].map(() => store.createTurn('thread-2')),
+    );
+    // 抹平毫秒差异，专门验证同毫秒时的 id 兜底排序
+    for (const turn of turns) await store.updateTurn(turn.id, { createdAt: now });
+
+    const page1 = await store.getRecentTurns('thread-2', 2);
+    const sortedIds = [...turns].map((t) => t.id).sort().reverse();
+    expect(page1.map((t) => t.id)).toEqual(sortedIds.slice(0, 2));
+
+    const anchor = page1[page1.length - 1]!;
+    const page2 = await store.getRecentTurns('thread-2', 2, {
+      before: { createdAt: anchor.createdAt, id: anchor.id },
+    });
+    expect(page2.map((t) => t.id)).toEqual(sortedIds.slice(2));
+  });
+
+  it('status 过滤与游标可以同时生效', async () => {
+    const store = new InMemoryThreadStore();
+    const running = await store.createTurn('thread-3');
+    const done = await store.createTurn('thread-3');
+    await store.updateTurn(done.id, { status: 'completed' });
+
+    const onlyDone = await store.getRecentTurns('thread-3', 10, { status: 'completed' });
+    expect(onlyDone.map((t) => t.id)).toEqual([done.id]);
+
+    const beforeDone = await store.getRecentTurns('thread-3', 10, {
+      status: 'completed',
+      before: { createdAt: done.createdAt, id: done.id },
+    });
+    expect(beforeDone).toHaveLength(0);
+    expect(running.id).not.toBe(done.id);
+  });
+});

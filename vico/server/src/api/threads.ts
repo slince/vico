@@ -36,16 +36,34 @@ export function threadRoutes(app: Hono<{ Variables: Variables }>) {
     return c.json(await threadManager.list(auth.userId, filters));
   });
 
-  /** GET /api/v1/threads/:id — 线程详情（含消息，支持分页） */
+  /**
+   * GET /api/v1/threads/:id — 线程详情（含消息，支持分页）
+   *
+   * 两种分页方式：
+   * - `?turns=20&beforeTurnId=<id>`：按 turn 倒序分页（UI 历史翻页用），
+   *   响应带 `hasMore` / `nextCursor`；
+   * - `?limit=50&start=0`：按消息条数正序切片（旧行为）。
+   */
   app.get('/api/v1/threads/:id', async (c) => {
     const auth = await getAuthContext(c);
     if (auth instanceof Response) return auth;
     const threadManager = getContainer().get('threadManager');
     const rawLimit = c.req.query('limit');
     const rawStart = c.req.query('start');
+    const rawTurns = c.req.query('turns');
+    const beforeTurnId = c.req.query('beforeTurnId');
     const limit = rawLimit ? parseInt(rawLimit, 10) : undefined;
     const start = rawStart ? parseInt(rawStart, 10) : undefined;
-    const thread = await threadManager.getById(auth.userId, c.req.param('id'), { limit, start });
+    const turns = rawTurns ? parseInt(rawTurns, 10) : undefined;
+    if (rawTurns !== undefined && (!Number.isFinite(turns) || (turns ?? 0) <= 0)) {
+      return c.json({ error: 'turns must be a positive integer' }, 400);
+    }
+    const thread = await threadManager.getById(auth.userId, c.req.param('id'), {
+      limit,
+      start,
+      ...(turns !== undefined && { turns }),
+      ...(beforeTurnId !== undefined && { beforeTurnId }),
+    });
     if (!thread) return c.json({ error: 'Thread not found' }, 404);
     return c.json(thread);
   });

@@ -62,6 +62,16 @@ export interface Turn {
   createdAt: number;
 }
 
+/**
+ * 轮次分页游标。
+ *
+ * 按 `(createdAt, id)` 复合定位，避免会话持续追加时 offset 漂移，
+ * 也能处理同一毫秒内创建多个 turn 的情况。
+ */
+export interface TurnCursor {
+  createdAt: number;
+  id: string;
+}
 
 export type MessageMetadata = Record<string, unknown>
 
@@ -137,8 +147,11 @@ export interface ThreadStore {
   archiveMessagesByTurns(threadId: string, turnIds: string[], options?: { excludeEntryIds?: string[] }): Promise<void>;
   /** 获取线程中最近的一个 turn（用于检测是否有暂停的 turn） */
   getLatestTurn(threadId: string): Promise<Turn | undefined>;
-  /** 获取线程最近 limit 个轮次（按创建时间倒序），可选按状态过滤 */
-  getRecentTurns(threadId: string, limit: number, status?: Turn['status']): Promise<Turn[]>;
+  /**
+   * 获取线程最近 limit 个轮次（按创建时间倒序，同一毫秒按 id 倒序），
+   * 可选按状态过滤，或用 `before` 游标只取更早的轮次（用于历史倒序分页）。
+   */
+  getRecentTurns(threadId: string, limit: number, options?: {status?: Turn['status']; before?: TurnCursor}): Promise<Turn[]>;
 }
 
 /** 一次 turn 的会话标识，贯穿 model 调用和工具执行 */

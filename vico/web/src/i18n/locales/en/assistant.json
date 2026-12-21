@@ -72,7 +72,10 @@
     },
     "export": "Export as Markdown",
     "archive": "Archive",
-    "delete": "Delete"
+    "delete": "Delete",
+    "loadEarlier": "Load earlier messages",
+    "loadingEarlier": "Loading earlier messages…",
+    "atEarliest": "Beginning of conversation"
   },
   "attachment": {
     "image": "Image",

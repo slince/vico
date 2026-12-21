@@ -19,7 +19,7 @@ function stubTransport(chunks: ChunkType[]): VicoTransport {
       };
     },
     async loadMessages() {
-      return [];
+      return {messages: [], hasMore: false};
     },
   };
 }

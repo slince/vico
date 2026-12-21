@@ -1,5 +1,5 @@
 /** src/thread/memory-thread-store.ts */
-import type { ThreadStore, Thread, Turn, Message, ThreadContext } from './thread-store.js';
+import type { ThreadStore, Thread, Turn, TurnCursor, Message, ThreadContext } from './thread-store.js';
 /** 内存版 ThreadStore — 所有数据存于 Map，进程重启后丢失 */
 export class InMemoryThreadStore implements ThreadStore {
   private threads: Map<string, Thread> = new Map();
@@ -129,14 +129,27 @@ export class InMemoryThreadStore implements ThreadStore {
     return latest;
   }
 
-  async getRecentTurns(threadId: string, limit: number, status?: Turn['status']): Promise<Turn[]> {
+  async getRecentTurns(
+    threadId: string,
+    limit: number,
+    options?: {status?: Turn['status']; before?: TurnCursor},
+  ): Promise<Turn[]> {
+    const {status, before} = options ?? {};
     const result: Turn[] = [];
     for (const turn of this.turns.values()) {
-      if (turn.threadId === threadId && (!status || turn.status === status)) {
-        result.push(turn);
+      if (turn.threadId !== threadId) continue;
+      if (status && turn.status !== status) continue;
+      // 游标只取更早的轮次：createdAt 更小，或同毫秒时 id 更小
+      if (before) {
+        const earlier =
+          turn.createdAt < before.createdAt ||
+          (turn.createdAt === before.createdAt && turn.id < before.id);
+        if (!earlier) continue;
       }
+      result.push(turn);
     }
-    result.sort((a, b) => b.createdAt - a.createdAt);
+    // 与 DB 实现保持同一排序：createdAt 倒序，同毫秒按 id 倒序
+    result.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
     return result.slice(0, limit);
   }
 

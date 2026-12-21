@@ -1,5 +1,5 @@
 import type {RecentThread, ThreadDetail, ThreadItem} from './types.js';
-import {type ThreadStore, toModelMessages} from '@vico/thread';
+import {type ThreadStore, type TurnCursor, toModelMessages} from '@vico/thread';
 import type {AgentManager} from '../agent/agent-manager.js';
 
 /** 前台展示的消息角色 */
@@ -37,22 +37,73 @@ export class ThreadManager {
     return items;
   }
 
+  /**
+   * 线程详情（含消息）。
+   *
+   * 两种取法：
+   * - **turn 分页**（`turns`）：历史倒序分页，取最近 N 个 turn 的消息，翻页用 `beforeTurnId` 游标；
+   *   以 turn 为分页单位，保证同一 turn 的消息不会被切到两页（渲染侧按 turn 合并）。
+   * - **消息分页**（`limit`/`start`）：旧行为，按消息条数正序切片。
+   */
   async getById(
     userId: string,
     id: string,
-    pagination?: { limit?: number; start?: number },
+    pagination?: {
+      limit?: number;
+      start?: number;
+      /** 按 turn 分页：本页最多包含多少个 turn */
+      turns?: number;
+      /** turn 分页游标：只返回该 turn 之前的轮次 */
+      beforeTurnId?: string;
+    },
   ): Promise<ThreadDetail | null> {
     const thread = await this.store.getThread(id);
     if (!thread) return null;
 
     if (thread.userId && thread.userId !== userId) return null;
 
-    const entries = await this.store.getEntries(id, { ...pagination, roles: VISIBLE_ROLES });
-    // messageCount 需要总数，分页时单独查询
-    let messageCount = entries.length;
-    if (pagination?.limit != null) {
-      const all = await this.store.getEntries(id, { roles: VISIBLE_ROLES });
+    // 消息总数（UI 展示用）：一次聚合查询，与分页方式无关
+    let messageCount: number;
+
+    if (pagination?.turns != null) {
+      const pageSize = pagination.turns;
+      // 多取一条用于判断是否还有更早的轮次
+      let cursor: TurnCursor | undefined;
+      if (pagination.beforeTurnId) {
+        const anchor = await this.store.getTurn(pagination.beforeTurnId);
+        // 游标指向的 turn 不存在（或属于别的线程）时不返回数据，避免游标失配导致重复页
+        if (!anchor || anchor.threadId !== id) {
+          const all = await this.store.getEntries(id, {roles: VISIBLE_ROLES});
+          return {...thread, messageCount: all.length, messages: [], hasMore: false};
+        }
+        cursor = {createdAt: anchor.createdAt, id: anchor.id};
+      }
+
+      const recentTurns = await this.store.getRecentTurns(id, pageSize + 1, {before: cursor});
+      const hasMore = recentTurns.length > pageSize;
+      const pageTurns = recentTurns.slice(0, pageSize);
+      // getEntriesByTurns 内部按 created_at 升序返回
+      const entries = await this.store.getEntriesByTurns(pageTurns.map((t) => t.id));
+      const all = await this.store.getEntries(id, {roles: VISIBLE_ROLES});
       messageCount = all.length;
+
+      const oldest = pageTurns[pageTurns.length - 1];
+      return {
+        ...thread,
+        messageCount,
+        messages: toModelMessages(entries),
+        hasMore,
+        // 还有更早的轮次时，把本页最老的那个 turn 作为下一页游标
+        nextCursor: hasMore && oldest ? oldest.id : undefined,
+      };
+    }
+
+    const entries = await this.store.getEntries(id, {...pagination, roles: VISIBLE_ROLES});
+    if (pagination?.limit != null) {
+      const all = await this.store.getEntries(id, {roles: VISIBLE_ROLES});
+      messageCount = all.length;
+    } else {
+      messageCount = entries.length;
     }
 
     const messages = toModelMessages(entries);

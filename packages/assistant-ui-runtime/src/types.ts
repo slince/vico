@@ -69,6 +69,23 @@ export interface VicoDataFrame {
   transient?: boolean;
 }
 
+/** 历史分页参数：以 turn 为分页单位，避免同一轮的多条 assistant 消息被切到两页 */
+export interface LoadMessagesOptions {
+  /** 本页最多包含多少个 turn（不传则全量） */
+  turns?: number;
+  /** 游标：只返回该 turn 之前的轮次（首屏不传） */
+  beforeTurnId?: string;
+}
+
+/** 一页历史消息 */
+export interface ThreadHistoryPage {
+  messages: AgentMessage[];
+  /** 是否还有更早的轮次；全量加载时为 false */
+  hasMore: boolean;
+  /** 下一页游标（本页最老 turn 的 id）；`hasMore` 为 false 时缺省 */
+  nextCursor?: string;
+}
+
 /** 传输层：把「请求 → ChunkType 流」这一层抽象出来，换成 WS/测试桩都不影响上层 */
 export interface VicoTransport {
   /**
@@ -88,8 +105,12 @@ export interface VicoTransport {
    */
   cancel?(runId: string): Promise<void> | void;
 
-  /** 读取线程历史消息（AgentMessage[]，含 id / turnId / usage） */
-  loadMessages(threadId: string): Promise<AgentMessage[]>;
+  /**
+   * 读取线程历史消息（AgentMessage[]，含 id / turnId / usage）。
+   *
+   * 不传 `turns` 时返回全量；传了则按 turn 倒序分页，响应里带 `hasMore` / `nextCursor`。
+   */
+  loadMessages(threadId: string, options?: LoadMessagesOptions): Promise<ThreadHistoryPage>;
 }
 
 /** `useVicoRuntime` 选项 */
