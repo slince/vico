@@ -944,7 +944,7 @@ export class LoopAgent
     // 仅在确实要压缩时才发开始通知（auto 关闭 / 未越阈值 / 无可归档区间时不打扰用户）
     let started = false;
     try {
-      const result = await this.compactor.compactIfNeeded(context, 'pressure', {
+      const result = await this.compactor.compactIfNeeded(context, 'ratio', {
         onStart: () => {
           started = true;
           this.emitNotice(context, {
@@ -1076,7 +1076,7 @@ export class LoopAgent
       // 与 pressure 相同：只有真的开始压缩才发开始通知
       let started = false;
       try {
-        const result = await this.compactor.compactIfNeeded(context, 'context-overflow', {
+        const result = await this.compactor.compactIfNeeded(context, 'none', {
           onStart: () => {
             started = true;
             this.emitNotice(context, {

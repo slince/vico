@@ -3,14 +3,13 @@ import type {Thread, ThreadStore, Turn} from '@vico/thread';
 import type {AgentMessage, ModelClient, ModelConfig} from '@vico/model';
 import type {CompactionSettings} from './compaction-config.js';
 
-/** 压缩触发类型：pressure（窗口压力）/ context-overflow（模型报错超限） */
 /**
- * 压缩触发来源：
- * - `pressure`：turn 前的阈值巡检（按窗口比例保留尾部）
- * - `context-overflow`：模型报超限后的兜底（retainTokens=0，清空式）
- * - `manual`：用户主动压缩（保留最近 1 个完结 turn，其余全归档；不看阈值、不需要窗口配置）
+ * 压缩时保留多少尾部上下文（只描述「保留多少」，不描述「为什么压」——后者由调用方决定通知文案）：
+ * - `ratio`：按模型窗口比例保留尾部，是唯一受阈值约束的策略
+ * - `none`：不保留尾部（清空式，模型的超限兜底用）
+ * - `last-turn`：只保留最近 1 个完结 turn（手动压缩用，与窗口配置无关）
  */
-export type CompactionTrigger = 'pressure' | 'context-overflow' | 'manual';
+export type RetainPolicy = 'ratio' | 'none' | 'last-turn';
 
 /** 手动压缩失败分类（仅列出实际会抛出的 code） */
 export type ManualCompactionErrorCode = 'busy' | 'summary' | 'no-final-turn';
@@ -54,9 +53,13 @@ export interface CompactionRunOptions {
 
 /** 上下文压缩端口（对齐 deepseek CompactionEngine） */
 export interface ContextCompactor {
+  /**
+   * 巡检式压缩：`retain === 'ratio'` 时先判阈值（未越阈值直接返回 null），
+   * 其余策略不判阈值、只需要存在可归档区间。
+   */
   compactIfNeeded(
     context: CompactionContext,
-    trigger: CompactionTrigger,
+    retain: RetainPolicy,
     options?: CompactionRunOptions,
   ): Promise<CompactionResult | null>;
   /**

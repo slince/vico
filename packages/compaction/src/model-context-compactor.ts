@@ -14,10 +14,10 @@ import {
 import type {
   CompactionContext,
   CompactionResult,
-  CompactionTrigger,
   CompactionRunOptions,
   ContextCompactor,
-  ModelContextCompactorOptions
+  ModelContextCompactorOptions,
+  RetainPolicy,
 } from './types.js';
 import {ManualCompactionError, TargetPressureConfigError} from './errors.js';
 import {CHECKPOINT_PREAMBLE, COMPACTION_INSTRUCTION, SUMMARY_CLOSE_TAG, SUMMARY_OPEN_TAG} from './prompts.js';
@@ -62,14 +62,14 @@ export class ModelContextCompactor implements ContextCompactor {
 
   async compactIfNeeded(
     context: CompactionContext,
-    trigger: CompactionTrigger,
+    retain: RetainPolicy,
     options: CompactionRunOptions = {},
   ): Promise<CompactionResult | null> {
     if (!this.settings.auto) return null;
     const thread = context.session.thread;
     return this.locks.run(thread.id, async () => {
       const candidate = await this.buildCandidate(context.messages);
-      return this.compactLocked(thread, context.modelClient, trigger, context.signal, candidate, {
+      return this.compactLocked(thread, context.modelClient, retain, context.signal, candidate, {
         // onStart 由 compactLocked 在「确认要压缩」之后触发，避免无需压缩时也发开始通知
         onStart: options.onStart,
       });
@@ -85,7 +85,7 @@ export class ModelContextCompactor implements ContextCompactor {
       if (candidate.length === 0) {
         throw new ManualCompactionError('no-final-turn', 'no completed/failed/aborted turn to attach summary');
       }
-      return this.compactLocked(thread, modelClient, 'manual', signal, candidate, { skipThreshold: true });
+      return this.compactLocked(thread, modelClient, 'last-turn', signal, candidate);
     });
   }
 
@@ -125,21 +125,21 @@ export class ModelContextCompactor implements ContextCompactor {
   private async compactLocked(
     thread: Thread,
     modelClient: ModelClient,
-    trigger: CompactionTrigger,
+    retain: RetainPolicy,
     signal: AbortSignal,
     candidate: CandidateTurn[],
-    opts: { skipThreshold?: boolean; onStart?: () => void } = {},
+    opts: { onStart?: () => void } = {},
   ): Promise<CompactionResult | null> {
     this.busyThreads.add(thread.id);
     try {
       if (candidate.length === 0) return null;
 
-      const { retainTokens, thresholdTokens } = this.resolveSpec(trigger, candidate);
+      const { retainTokens, thresholdTokens } = this.resolveSpec(retain, candidate);
       const allMessages = candidate.flatMap((t) => t.messages);
       const totalTokens = measure(allMessages);
 
-      // pressure（非 compactNow）阈值判定
-      if (!opts.skipThreshold && trigger === 'pressure' && totalTokens < thresholdTokens) {
+      // 只有按比例保留的策略受阈值约束（其余策略 thresholdTokens 为 0，天然不拦）
+      if (retain === 'ratio' && totalTokens < thresholdTokens) {
         return null;
       }
 
@@ -202,19 +202,19 @@ export class ModelContextCompactor implements ContextCompactor {
   /**
    * 解析 retainTokens / thresholdTokens。
    *
-   * - `context-overflow`：retainTokens=0（清空式），bypass 阈值
-   * - `manual`：保留最近 1 个完结 turn（其余全归档）。刻意不用窗口比例——按比例算出的保留量
-   *   在短会话里往往大于整段历史，导致「用户点了压缩却切不出 head」而提示无需压缩
-   * - `pressure`：阈值巡检，保留窗口的 retainRatio
+   * - `none`：retainTokens=0（清空式），无阈值
+   * - `last-turn`：保留最近 1 个完结 turn。刻意不用窗口比例——按比例算出的保留量在短会话里
+   *   往往大于整段历史，导致「用户点了压缩却切不出 head」而提示无需压缩
+   * - `ratio`：保留窗口的 retainRatio，唯一带阈值（thresholdTokens）的策略
    */
   private resolveSpec(
-    trigger: CompactionTrigger,
+    retain: RetainPolicy,
     candidate: CandidateTurn[],
   ): { retainTokens: number; thresholdTokens: number } {
-    if (trigger === 'context-overflow') {
+    if (retain === 'none') {
       return { retainTokens: 0, thresholdTokens: 0 };
     }
-    if (trigger === 'manual') {
+    if (retain === 'last-turn') {
       const lastTurn = candidate.at(-1);
       return { retainTokens: lastTurn ? estimateMessages(lastTurn.messages) : 0, thresholdTokens: 0 };
     }

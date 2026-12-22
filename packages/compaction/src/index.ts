@@ -6,7 +6,7 @@ export {isContextOverflowError} from './overflow-detection.js';
 export type {
   CompactionContext,
   ContextCompactor,
-  CompactionTrigger,
+  RetainPolicy,
   CompactionResult,
   CompactionRunOptions,
   ManualCompactionErrorCode,

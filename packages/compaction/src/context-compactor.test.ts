@@ -53,13 +53,13 @@ async function seed(store: InMemoryThreadStore, texts: string[]): Promise<void> 
 }
 
 describe('ModelContextCompactor', () => {
-  it('pressure 无 contextWindow 时抛 TargetPressureConfigError', async () => {
+  it('ratio 策略无 contextWindow 时抛 TargetPressureConfigError', async () => {
     const store = new InMemoryThreadStore();
     await seed(store, ['hello']);
     const c = new ModelContextCompactor({ thread: store });
     await expect(c.compactIfNeeded(
       await makeContext(store, 'thread-1', fakeClient()),
-      'pressure',
+      'ratio',
     )).rejects.toThrow(TargetPressureConfigError);
   });
 
@@ -87,8 +87,8 @@ describe('ModelContextCompactor', () => {
       // 无 modelConfig，但配置了独立摘要模型
       settings: { retainTokens: 1, summarizationProvider: 'openai', summarizationModel: 'gpt-mini' },
     });
-    // context-overflow 不校验 contextWindow，是唯一能触达 resolveSummaryClient 缺 modelConfig 分支的 trigger
-    const err = await c.compactIfNeeded(await makeContext(store, 'thread-1', fakeClient()), 'context-overflow').catch((e) => e);
+    // none 不校验 contextWindow，是唯一能触达 resolveSummaryClient 缺 modelConfig 分支的策略
+    const err = await c.compactIfNeeded(await makeContext(store, 'thread-1', fakeClient()), 'none').catch((e) => e);
     expect(err).toBeInstanceOf(ManualCompactionError);
     expect((err as ManualCompactionError).code).toBe('summary');
   });
@@ -162,7 +162,7 @@ describe('ModelContextCompactor 集成', () => {
 
     // 上下文远低于阈值（阈值约 8 万 token）：compactIfNeeded 返回 null 且不触发 onStart
     const onStart = vi.fn();
-    const skipped = await c.compactIfNeeded(await makeContext(store, 'thread-1', fakeClient()), 'pressure', { onStart });
+    const skipped = await c.compactIfNeeded(await makeContext(store, 'thread-1', fakeClient()), 'ratio', { onStart });
     expect(skipped).toBeNull();
     expect(onStart).not.toHaveBeenCalled();
 
@@ -173,7 +173,7 @@ describe('ModelContextCompactor 集成', () => {
       settings: { retainTokens: 1, auto: false },
     });
     const autoOff = vi.fn();
-    expect(await manualOnly.compactIfNeeded(await makeContext(store, 'thread-1', fakeClient()), 'pressure', { onStart: autoOff })).toBeNull();
+    expect(await manualOnly.compactIfNeeded(await makeContext(store, 'thread-1', fakeClient()), 'ratio', { onStart: autoOff })).toBeNull();
     expect(autoOff).not.toHaveBeenCalled();
   });
 
@@ -192,8 +192,8 @@ describe('ModelContextCompactor 集成', () => {
     const onStart = vi.fn(() => {
       summarizeCallsAtStart.push((client.stream as unknown as { mock: { calls: unknown[] } }).mock.calls.length);
     });
-    // context-overflow 触发绕过阈值，确保进入压缩分支
-    const result = await c.compactIfNeeded(await makeContext(store, 'thread-1', client), 'context-overflow', { onStart });
+    // none 策略不判阈值，确保进入压缩分支
+    const result = await c.compactIfNeeded(await makeContext(store, 'thread-1', client), 'none', { onStart });
 
     expect(result).not.toBeNull();
     expect(onStart).toHaveBeenCalledTimes(1);
