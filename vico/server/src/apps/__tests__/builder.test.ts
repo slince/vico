@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -96,6 +96,16 @@ describe('buildApp', () => {
     expect(result.ok).toBe(false);
     expect(result.command).toBe('pnpm build');
     expect(result.frontendBuilt).toBe(false);
+  }, 30_000);
+
+  it('pnpm 应用会补一份 strictDepBuilds: false 的项目配置', async () => {
+    const dir = makeApp({
+      'app.json': manifest(),
+      'package.json': JSON.stringify({ scripts: { build: 'node -e "process.exit(0)"' } }),
+    });
+    await buildApp(dir, { timeoutMs: 20_000 });
+    const workspaceYaml = readFileSync(join(dir, 'pnpm-workspace.yaml'), 'utf8');
+    expect(workspaceYaml).toContain('strictDepBuilds: false');
   }, 30_000);
 
   it('构建成功后 frontendBuilt 为 true', async () => {

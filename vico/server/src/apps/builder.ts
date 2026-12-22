@@ -5,8 +5,8 @@
  * 校验：清单、前端产物、后端入口三件事，产出可读的问题列表（不改任何文件）。
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, parse, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { LightAppManifest } from './types.js';
 import { parseAppManifest, resolveFrontendEntry, resolveServerEntry } from './manifest.js';
@@ -33,6 +33,8 @@ export interface AppBuildResult {
   frontendBuilt: boolean;
   /** 前端入口文件绝对路径 */
   entry: string;
+  /** 本次构建前是否顺带跑了依赖安装 */
+  installed?: boolean;
 }
 
 /** 校验问题级别：error 表示应用不可用，warning 表示可用但有隐患 */
@@ -84,6 +86,62 @@ export function hasFrontendProject(dir: string): boolean {
 }
 
 /**
+ * 是否需要先装依赖：有 `package.json`、声明了依赖、但还没有 `node_modules`。
+ *
+ * @param dir 应用目录
+ */
+function needsInstall(dir: string): boolean {
+  const pkgPath = join(dir, 'package.json');
+  if (!existsSync(pkgPath) || existsSync(join(dir, 'node_modules'))) return false;
+  try {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    return Boolean(
+      Object.keys(pkg.dependencies ?? {}).length || Object.keys(pkg.devDependencies ?? {}).length,
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 确保 pnpm 应用目录里有一条 `strictDepBuilds: false`。
+ *
+ * pnpm 10+ 默认拦截 esbuild 这类依赖的构建脚本，并让 `pnpm install` 以非 0 退出；
+ * 更麻烦的是 `pnpm build` 执行前会先做一次依赖状态检查（内部再跑 install），
+ * 这一步只认项目级配置（`pnpm-workspace.yaml`），命令行 flag 与环境变量都带不进去。
+ * 所以独立应用目录里补一份最小 workspace 配置文件；已在某个 workspace 里的应用不动。
+ *
+ * @param dir 应用目录
+ */
+function ensurePnpmConfig(dir: string): void {
+  const wsPath = join(dir, 'pnpm-workspace.yaml');
+  if (existsSync(wsPath)) return;
+
+  // 向上找已有的 workspace 根（仓库内应用，如 apps/snake-demo），找到就交给外层配置
+  let current = dirname(dir);
+  const {root} = parse(dir);
+  while (current !== root) {
+    if (existsSync(join(current, 'pnpm-workspace.yaml'))) return;
+    current = dirname(current);
+  }
+
+  writeFileSync(
+    wsPath,
+    [
+      '# 由 vico 构建器生成：独立应用目录默认拦截依赖构建脚本（esbuild 等），',
+      '# 会让 `pnpm install` / `pnpm build` 前的依赖检查以非 0 退出。这里显式放行 vite 依赖。',
+      'strictDepBuilds: false',
+      'allowBuilds:',
+      '  esbuild: true',
+      '',
+    ].join('\n'),
+  );
+}
+
+/**
  * 在应用目录执行前端构建（不抛错，结果全部走返回值）。
  *
  * @param dir 应用目录绝对路径
@@ -112,19 +170,45 @@ export async function buildApp(
   const command = `${runner} ${args.join(' ')}`;
   const parsed = parseAppManifest(dir);
   const entry = parsed ? resolveFrontendEntry(dir, parsed.manifest) : resolve(dir, 'dist/index.html');
+  const timeoutMs = options.timeoutMs ?? 180_000;
 
-  const output = await runCommand(runner, args, dir, {
-    timeoutMs: options.timeoutMs ?? 180_000,
-    env: options.env,
-  });
+  // 依赖没装过时构建会报 `vite: not found`，先补一次安装（只在没有 node_modules 时触发）
+  let installed = false;
+  let text = '';
+  if (runner === 'pnpm') ensurePnpmConfig(dir);
+
+  if (needsInstall(dir)) {
+    const installArgs = ['install'];
+    const install = await runCommand(runner, installArgs, dir, {
+      timeoutMs,
+      env: options.env,
+    });
+    installed = install.ok;
+    text += `$ ${runner} ${installArgs.join(' ')}\n${install.text}\n`;
+    if (!install.ok) {
+      return {
+        ok: false,
+        command: `${runner} install`,
+        durationMs: Date.now() - started,
+        output: tail(text),
+        frontendBuilt: existsSync(entry),
+        entry,
+        installed: false,
+      };
+    }
+  }
+
+  const output = await runCommand(runner, args, dir, { timeoutMs, env: options.env });
+  text += output.text;
 
   return {
     ok: output.ok,
     command,
     durationMs: Date.now() - started,
-    output: tail(output.text),
+    output: tail(text),
     frontendBuilt: existsSync(entry),
     entry,
+    installed,
   };
 }
 

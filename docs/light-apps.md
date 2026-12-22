@@ -70,6 +70,19 @@ POST /api/v1/apps/:id/build
 - 应用中心里，有前端工程（`build` 脚本或 `vite.config.*`）的应用在管理员视角下会多一个锤子按钮，
   点击即调用该接口，构建完成弹出输出弹窗（命令 / 耗时 / 完整输出尾部）。
 - 安装（`POST /api/v1/apps/:id/install`）时若 `auto_build: true` 且前端入口不存在，会自动构建一次；失败只记 warning，并把输出透到 `GET /api/v1/apps` 的 `buildError` 字段，前端可直接展示。
+- 构建前依赖没装（无 `node_modules`）会先跑一次 `<runner> install`；包管理器按锁文件判断（pnpm / yarn / npm，缺省 pnpm）。
+
+> pnpm 11 默认拦截依赖的构建脚本（`ERR_PNPM_IGNORED_BUILDS`），而 `pnpm build` 执行前还会做一次依赖状态检查（内部再跑 `install`，只认项目级配置，命令行 flag 和环境变量都带不进去）。所以构建器会给**独立应用目录**（不在任何已有 workspace 里）自动补一份 `pnpm-workspace.yaml`：`strictDepBuilds: false` + `allowBuilds.esbuild: true`。仓库内置应用（如 `apps/snake-demo`）在仓库 workspace 内，不会被改写。
+
+## 用 Agent 一句话生成应用
+
+仓库内置技能 `vico/skills/light-app-creator/`：说「做个番茄钟小应用」，Agent 会产出 `~/vico/apps/<id>/`（`app.json` + Vite 工程 + 可选 `server/index.js`），并跑自检：
+
+```bash
+npx tsx vico/skills/light-app-creator/scripts/verify-app.ts ~/vico/apps/<id>
+```
+
+脚本做五件事：结构检查 → 清单校验（`id` 必须等于目录名）→ 装依赖 + `vite build` → 检查产物资源是否为相对路径（`base: './'`）→ 载入后端确认导出 `setup`。字段与后端契约见 `vico/skills/light-app-creator/references/app-contract.md`。
 
 ## 校验
 
