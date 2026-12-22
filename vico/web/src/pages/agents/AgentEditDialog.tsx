@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { DEFAULT_AVATAR_COLOR, DEFAULT_AVATAR_ICON } from '@/components/agent-avatar';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import {
   Dialog,
   DialogContent,
@@ -22,6 +24,12 @@ export interface EditableAgent {
   avatar_icon?: string;
   avatar_color?: string;
   system_prompt?: string;
+  /** 归属用户 id；null/缺省 = 系统全局 Agent */
+  owner_id?: string | null;
+  /** 是否共享（1=共享，0=私有） */
+  is_shared: number;
+  /** 当前用户是否为归属人 */
+  is_owner?: boolean;
 }
 
 interface AgentEditDialogProps {
@@ -44,9 +52,13 @@ export default function AgentEditDialog({ agent, open, onOpenChange }: AgentEdit
   const [prompt, setPrompt] = useState('');
   const [icon, setIcon] = useState(DEFAULT_AVATAR_ICON);
   const [color, setColor] = useState(DEFAULT_AVATAR_COLOR);
+  const [shared, setShared] = useState(false);
 
   // 用户是否已改动提示词：改动后不再被详情回灌覆盖
   const promptTouchedRef = useRef(false);
+
+  // 系统全局 Agent（owner_id 为空）不展示「共享」开关，仅 admin 可改
+  const isSystemAgent = agent?.owner_id == null;
 
   // 每次打开时用水合后的 Agent 值重置表单，避免上次编辑残留
   useEffect(() => {
@@ -55,12 +67,17 @@ export default function AgentEditDialog({ agent, open, onOpenChange }: AgentEdit
       setPrompt(agent.system_prompt ?? '');
       setIcon(agent.avatar_icon || DEFAULT_AVATAR_ICON);
       setColor(agent.avatar_color || DEFAULT_AVATAR_COLOR);
+      setShared(agent.is_shared === 1);
       promptTouchedRef.current = false;
     }
   }, [open, agent]);
 
   // 打开时补全详情（提示词可能在列表接口里缺失）
-  const { data: detail } = useQuery<{ system_prompt?: string }>({
+  const { data: detail } = useQuery<{
+    system_prompt?: string;
+    is_shared?: number;
+    owner_id?: string | null;
+  }>({
     queryKey: ['agent', agent?.id, 'edit'],
     queryFn: () => api(`/agents/${agent?.id}`),
     enabled: open && !!agent?.id,
@@ -68,8 +85,9 @@ export default function AgentEditDialog({ agent, open, onOpenChange }: AgentEdit
   });
 
   useEffect(() => {
-    if (!open || !detail || promptTouchedRef.current) return;
-    setPrompt(detail.system_prompt ?? '');
+    if (!open || !detail) return;
+    if (!promptTouchedRef.current) setPrompt(detail.system_prompt ?? '');
+    if (detail.is_shared !== undefined) setShared(detail.is_shared === 1);
   }, [open, detail]);
 
   const { mutate, isPending, error, reset } = useMutation({
@@ -81,6 +99,7 @@ export default function AgentEditDialog({ agent, open, onOpenChange }: AgentEdit
           system_prompt: prompt.trim(),
           avatar_icon: icon,
           avatar_color: color,
+          ...(isSystemAgent ? {} : { is_shared: shared }),
         }),
       }),
     onSuccess: () => {
@@ -128,6 +147,16 @@ export default function AgentEditDialog({ agent, open, onOpenChange }: AgentEdit
           promptId="agent-prompt"
           onNameEnter={submit}
         />
+
+        {!isSystemAgent && (
+          <Label className="flex items-center gap-2 text-sm cursor-pointer">
+            <Checkbox
+              checked={shared}
+              onCheckedChange={(checked) => setShared(checked === true)}
+            />
+            <span>{t('sharedToMembers')}</span>
+          </Label>
+        )}
 
         {error && <p className="text-sm text-destructive">{error.message}</p>}
 

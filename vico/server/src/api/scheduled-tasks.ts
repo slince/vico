@@ -97,9 +97,9 @@ function toDto(row: ScheduledTaskRow, agentName: string | null) {
  *
  * @returns id → name
  */
-async function loadAgentNames(): Promise<Map<string, string>> {
+async function loadAgentNames(caller: { userId: string; role: string }): Promise<Map<string, string>> {
   const agentManager = getContainer().get('agentManager');
-  const agents = (await agentManager.list()) as Array<{ id: string; name: string }>;
+  const agents = (await agentManager.list(caller)) as Array<{ id: string; name: string }>;
   return new Map(agents.map((a) => [a.id, a.name]));
 }
 
@@ -109,7 +109,7 @@ export function scheduledTaskRoutes(app: Hono<{ Variables: Variables }>) {
     const auth = await getAuthContext(c);
     if (auth instanceof Response) return auth;
 
-    const [rows, agentNames] = await Promise.all([listTasks(auth.userId), loadAgentNames()]);
+    const [rows, agentNames] = await Promise.all([listTasks(auth.userId), loadAgentNames(auth)]);
     return c.json(rows.map((row) => toDto(row, agentNames.get(row.agent_id) ?? null)));
   });
 
@@ -121,7 +121,7 @@ export function scheduledTaskRoutes(app: Hono<{ Variables: Variables }>) {
     const row = await getTask(auth.userId, c.req.param('id'));
     if (!row) return c.json({ error: '定时任务不存在' }, 404);
 
-    const agentNames = await loadAgentNames();
+    const agentNames = await loadAgentNames(auth);
     return c.json(toDto(row, agentNames.get(row.agent_id) ?? null));
   });
 
@@ -155,7 +155,7 @@ export function scheduledTaskRoutes(app: Hono<{ Variables: Variables }>) {
 
     // Agent 必须存在
     const agentManager = getContainer().get('agentManager');
-    const agent = await agentManager.getById(body.agentId);
+    const agent = await agentManager.getById(body.agentId, auth);
     if (!agent) return c.json({ error: '所选 Agent 不存在' }, 400);
 
     // 运行时机 → cron
@@ -210,7 +210,7 @@ export function scheduledTaskRoutes(app: Hono<{ Variables: Variables }>) {
 
     if (body.agentId) {
       const agentManager = getContainer().get('agentManager');
-      const agent = await agentManager.getById(body.agentId);
+      const agent = await agentManager.getById(body.agentId, auth);
       if (!agent) return c.json({ error: '所选 Agent 不存在' }, 400);
     }
 
@@ -252,7 +252,7 @@ export function scheduledTaskRoutes(app: Hono<{ Variables: Variables }>) {
     });
     if (!row) return c.json({ error: '定时任务不存在' }, 404);
 
-    const agentNames = await loadAgentNames();
+    const agentNames = await loadAgentNames(auth);
     return c.json(toDto(row, agentNames.get(row.agent_id) ?? null));
   });
 
@@ -274,7 +274,7 @@ export function scheduledTaskRoutes(app: Hono<{ Variables: Variables }>) {
     const row = await pauseTask(auth.userId, c.req.param('id'));
     if (!row) return c.json({ error: '定时任务不存在' }, 404);
 
-    const agentNames = await loadAgentNames();
+    const agentNames = await loadAgentNames(auth);
     return c.json(toDto(row, agentNames.get(row.agent_id) ?? null));
   });
 
@@ -286,7 +286,7 @@ export function scheduledTaskRoutes(app: Hono<{ Variables: Variables }>) {
     const row = await resumeTask(auth.userId, c.req.param('id'));
     if (!row) return c.json({ error: '定时任务不存在' }, 404);
 
-    const agentNames = await loadAgentNames();
+    const agentNames = await loadAgentNames(auth);
     return c.json(toDto(row, agentNames.get(row.agent_id) ?? null));
   });
 

@@ -21,6 +21,8 @@ function makeAgent(overrides: Partial<AgentDetail> = {}): AgentDetail {
     enabled: 1,
     kb_id: null,
     is_default: 1,
+    owner_id: null,
+    is_shared: 0,
     voice_asr_model_id: null,
     voice_tts_model_id: null,
     voice_config: null,
@@ -36,9 +38,10 @@ function makeAgent(overrides: Partial<AgentDetail> = {}): AgentDetail {
 function setup(agents: AgentDetail[]) {
   const list = vi.fn(async () => agents);
   const tool = createListAgentsTool({ agentManager: { list } as unknown as AgentManager });
+  const ctx = { session: { thread: { userId: 'test-user' } } } as ToolCallContext;
   const run = () => tool.execute(
     { id: 'call-1', name: tool.name, args: {} },
-    {} as ToolCallContext,
+    ctx,
   );
   return { tool, list, run };
 }

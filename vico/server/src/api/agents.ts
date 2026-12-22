@@ -13,7 +13,7 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
     const auth = await getAuthContext(c);
     if (auth instanceof Response) return auth;
     const agentManager = getContainer().get('agentManager');
-    return c.json(await agentManager.list());
+    return c.json(await agentManager.list(auth));
   });
 
   // ── 创建 ──
@@ -21,8 +21,15 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
     const auth = await getAuthContext(c);
     if (auth instanceof Response) return auth;
     const agentManager = getContainer().get('agentManager');
-    const agent = await agentManager.create(await c.req.json());
-    return c.json({ id: agent.id, message: 'created' });
+    try {
+      const agent = await agentManager.create(await c.req.json(), auth);
+      return c.json({ id: agent.id, message: 'created' });
+    } catch (e: any) {
+      if (e instanceof ZodError) {
+        return c.json({ error: 'Invalid payload', issues: e.issues }, 400);
+      }
+      throw e;
+    }
   });
 
   // ── 详情 ──
@@ -30,7 +37,7 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
     const auth = await getAuthContext(c);
     if (auth instanceof Response) return auth;
     const agentManager = getContainer().get('agentManager');
-    const agent = await agentManager.getById(c.req.param('id'));
+    const agent = await agentManager.getById(c.req.param('id'), auth);
     if (!agent) return c.json({ error: 'Agent not found' }, 404);
     return c.json(agent);
   });
@@ -41,9 +48,11 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
     if (auth instanceof Response) return auth;
     const agentManager = getContainer().get('agentManager');
     try {
-      await agentManager.update(c.req.param('id'), await c.req.json());
+      await agentManager.update(c.req.param('id'), await c.req.json(), auth);
     } catch (e: any) {
+      if (e instanceof ZodError) return c.json({ error: 'Invalid payload', issues: e.issues }, 400);
       if (e.message === 'Agent not found') return c.json({ error: 'Agent not found' }, 404);
+      if (e.message === 'Forbidden') return c.json({ error: 'Forbidden' }, 403);
       if (e.message === 'Cannot disable the default agent') return c.json({ error: e.message }, 403);
       throw e;
     }
@@ -56,8 +65,9 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
     if (auth instanceof Response) return auth;
     const agentManager = getContainer().get('agentManager');
     try {
-      await agentManager.remove(c.req.param('id'));
+      await agentManager.remove(c.req.param('id'), auth);
     } catch (e: any) {
+      if (e.message === 'Forbidden') return c.json({ error: 'Forbidden' }, 403);
       if (e.message === 'Cannot delete the default agent') {
         return c.json({ error: e.message }, 403);
       }
@@ -79,7 +89,7 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
 
     const agentId = c.req.param('id');
     const agentManager = getContainer().get('agentManager');
-    const detail = await agentManager.getById(agentId);
+    const detail = await agentManager.getById(agentId, auth);
     if (!detail) return c.json({ error: 'Agent not found' }, 404);
 
     const db = getContainer().get('db');
@@ -130,7 +140,7 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
 
     const agentId = c.req.param('id');
     const agentManager = getContainer().get('agentManager');
-    if (!(await agentManager.getById(agentId))) return c.json({ error: 'Agent not found' }, 404);
+    if (!(await agentManager.getById(agentId, auth))) return c.json({ error: 'Agent not found' }, 404);
 
     const agentMemory = getContainer().get('agentMemory');
     if (!agentMemory.isEnabled()) return c.json({ error: 'Semantic memory is disabled' }, 501);
@@ -145,7 +155,7 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
 
     const agentId = c.req.param('id');
     const agentManager = getContainer().get('agentManager');
-    if (!(await agentManager.getById(agentId))) return c.json({ error: 'Agent not found' }, 404);
+    if (!(await agentManager.getById(agentId, auth))) return c.json({ error: 'Agent not found' }, 404);
 
     const agentMemory = getContainer().get('agentMemory');
     if (!agentMemory.isEnabled()) return c.json({ error: 'Semantic memory is disabled' }, 501);
@@ -167,6 +177,9 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
     const auth = await getAuthContext(c);
     if (auth instanceof Response) return auth;
     const agentManager = getContainer().get('agentManager');
+    if (!(await agentManager.getById(c.req.param('id'), auth))) {
+      return c.json({ error: 'Agent not found' }, 404);
+    }
     try {
       return c.json({ cards: await agentManager.getCards(c.req.param('id')) });
     } catch (e: any) {
@@ -180,10 +193,11 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
     if (auth instanceof Response) return auth;
     const agentManager = getContainer().get('agentManager');
     try {
-      const cards = await agentManager.replaceCards(c.req.param('id'), await c.req.json());
+      const cards = await agentManager.replaceCards(c.req.param('id'), await c.req.json(), auth);
       return c.json({ cards, message: 'updated' });
     } catch (e: any) {
       if (e?.message === 'Agent not found') return c.json({ error: 'Agent not found' }, 404);
+      if (e?.message === 'Forbidden') return c.json({ error: 'Forbidden' }, 403);
       if (e?.message === 'Card config is too large') return c.json({ error: e.message }, 413);
       if (e instanceof ZodError) {
         return c.json({ error: 'Invalid cards payload', issues: e.issues }, 400);
@@ -197,7 +211,14 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
     const auth = await getAuthContext(c);
     if (auth instanceof Response) return auth;
     const agentManager = getContainer().get('agentManager');
-    await agentManager.replaceKnowledge(c.req.param('id'), await c.req.json());
+    try {
+      await agentManager.replaceKnowledge(c.req.param('id'), await c.req.json(), auth);
+    } catch (e: any) {
+      if (e instanceof ZodError) return c.json({ error: 'Invalid payload', issues: e.issues }, 400);
+      if (e?.message === 'Agent not found') return c.json({ error: 'Agent not found' }, 404);
+      if (e?.message === 'Forbidden') return c.json({ error: 'Forbidden' }, 403);
+      throw e;
+    }
     return c.json({ message: 'updated' });
   });
 }

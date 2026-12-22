@@ -8,8 +8,9 @@
  * `agent_id`，再调用 `create_agent`（传 agent_id）完成更新。
  */
 import { z } from 'zod';
-import { createTool } from '@vico/tool';
+import { createTool, type ToolCallContext } from '@vico/tool';
 import type { AgentManager } from '../../services/agent/agent-manager.js';
+import { resolveAgentCaller } from './agent-tool-support.js';
 
 /** list_agents 工具依赖 */
 export interface ListAgentsToolDeps {
@@ -56,8 +57,9 @@ export function createListAgentsTool(deps: ListAgentsToolDeps) {
     kind: 'readonly',
     inputSchema: z.object({}),
     outputSchema,
-    execute: async () => {
-      const agents = await deps.agentManager.list();
+    execute: async (_args, ctx: ToolCallContext) => {
+      const caller = resolveAgentCaller(ctx);
+      const agents = await deps.agentManager.list(caller);
 
       return {
         total: agents.length,

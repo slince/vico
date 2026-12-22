@@ -183,6 +183,13 @@
       "when": 1796936000000,
       "tag": "0026_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1797020000000,
+      "tag": "0027_agent_ownership",
+      "breakpoints": true
     }
   ]
 }

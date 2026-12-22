@@ -99,6 +99,7 @@ interface SortableCardProps {
   onSizeChange: (size: CardSize) => void;
   onHeightChange: (height: number | undefined) => void;
   onRemove: () => void;
+  readOnly?: boolean;
 }
 
 function SortableCard({
@@ -108,6 +109,7 @@ function SortableCard({
   onSizeChange,
   onHeightChange,
   onRemove,
+  readOnly,
 }: SortableCardProps) {
   const {t} = useTranslation('agents');
   const locale = useCardLocale();
@@ -201,29 +203,31 @@ function SortableCard({
         <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-muted-foreground">
           {title}
         </span>
-        {/* 拖拽手柄与菜单悬浮才出现，保持卡片本身干净 */}
-        <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-          <button
-            type="button"
-            ref={setActivatorNodeRef}
-            {...attributes}
-            {...listeners}
-            aria-label={t('cards.reorder')}
-            title={t('cards.reorder')}
-            className="cursor-grab touch-none rounded p-0.5 text-muted-foreground/60 hover:text-foreground active:cursor-grabbing"
-          >
-            <GripVertical className="size-3.5" />
-          </button>
-          <CardMenu
-            size={size}
-            hasConfig={entry.config.length > 0}
-            hasHeight={height !== undefined}
-            onSizeChange={onSizeChange}
-            onResetHeight={() => onHeightChange(undefined)}
-            onConfigure={onConfigure}
-            onRemove={onRemove}
-          />
-        </div>
+        {/* 拖拽手柄与菜单悬浮才出现，保持卡片本身干净；只读下整组隐藏 */}
+        {!readOnly && (
+          <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+            <button
+              type="button"
+              ref={setActivatorNodeRef}
+              {...attributes}
+              {...listeners}
+              aria-label={t('cards.reorder')}
+              title={t('cards.reorder')}
+              className="cursor-grab touch-none rounded p-0.5 text-muted-foreground/60 hover:text-foreground active:cursor-grabbing"
+            >
+              <GripVertical className="size-3.5" />
+            </button>
+            <CardMenu
+              size={size}
+              hasConfig={entry.config.length > 0}
+              hasHeight={height !== undefined}
+              onSizeChange={onSizeChange}
+              onResetHeight={() => onHeightChange(undefined)}
+              onConfigure={onConfigure}
+              onRemove={onRemove}
+            />
+          </div>
+        )}
       </div>
 
       {/* 设了高度后内容超出就内部滚动，卡片本身不撑高 */}
@@ -247,26 +251,28 @@ function SortableCard({
       </div>
 
       {/* 底部高度把手：悬浮/聚焦才显现，与排序手柄分开避免手势抢占 */}
-      <div
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label={t('cards.resize')}
-        tabIndex={0}
-        onPointerDown={startResize}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowUp') {
-            event.preventDefault();
-            nudgeHeight(-16);
-          } else if (event.key === 'ArrowDown') {
-            event.preventDefault();
-            nudgeHeight(16);
-          }
-        }}
-        title={t('cards.resize')}
-        className="absolute inset-x-0 bottom-0 flex h-2.5 cursor-ns-resize touch-none items-center justify-center rounded-b-xl opacity-0 transition-opacity hover:bg-muted/60 focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100"
-      >
-        <span className="h-0.5 w-8 rounded-full bg-border" />
-      </div>
+      {!readOnly && (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label={t('cards.resize')}
+          tabIndex={0}
+          onPointerDown={startResize}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              nudgeHeight(-16);
+            } else if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              nudgeHeight(16);
+            }
+          }}
+          title={t('cards.resize')}
+          className="absolute inset-x-0 bottom-0 flex h-2.5 cursor-ns-resize touch-none items-center justify-center rounded-b-xl opacity-0 transition-opacity hover:bg-muted/60 focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100"
+        >
+          <span className="h-0.5 w-8 rounded-full bg-border" />
+        </div>
+      )}
     </div>
   );
 }
@@ -346,6 +352,8 @@ interface AgentCardsSectionProps {
   agentId: string;
   /** 服务端下发的卡片列表（`agent.cards`），顺序即展示顺序 */
   initialCards: AgentCardInstance[];
+  /** 只读：非归属人/非 admin，隐藏增删、配置、尺寸、排序等写入口 */
+  readOnly?: boolean;
 }
 
 /**
@@ -355,7 +363,7 @@ interface AgentCardsSectionProps {
  * 拖拽排序、增删、配置。数据流：本地 state 做即时反馈，每次变更整体 PUT 回
  * `/agents/:id/cards`；失败回滚到上一次成功落库的列表。
  */
-export function AgentCardsSection({agentId, initialCards}: AgentCardsSectionProps) {
+export function AgentCardsSection({agentId, initialCards, readOnly}: AgentCardsSectionProps) {
   const {t} = useTranslation('agents');
   const queryClient = useQueryClient();
   const registry = useCardRegistry();
@@ -459,6 +467,7 @@ export function AgentCardsSection({agentId, initialCards}: AgentCardsSectionProp
                   key={card.id}
                   card={card}
                   entry={entry}
+                  readOnly={readOnly}
                   onConfigure={() => setConfiguringId(card.id)}
                   onSizeChange={(size) =>
                     persist(cards.map((item) => (item.id === card.id ? {...item, size} : item)))
@@ -481,18 +490,20 @@ export function AgentCardsSection({agentId, initialCards}: AgentCardsSectionProp
               );
             })}
 
-            {/* 虚线「＋」卡：与手机桌面添加 widget 的习惯一致 */}
-            <button
-              type="button"
-              onClick={() => setPickerOpen(true)}
-              className={cn(
-                'flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/50 hover:text-foreground',
-                'col-span-2 @min-[22rem]:col-span-1',
-              )}
-            >
-              <Plus className="size-4" />
-              {t('cards.add')}
-            </button>
+            {/* 虚线「＋」卡：与手机桌面添加 widget 的习惯一致；只读下隐藏 */}
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className={cn(
+                  'flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/50 hover:text-foreground',
+                  'col-span-2 @min-[22rem]:col-span-1',
+                )}
+              >
+                <Plus className="size-4" />
+                {t('cards.add')}
+              </button>
+            )}
           </div>
         </SortableContext>
       </DndContext>

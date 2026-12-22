@@ -4,6 +4,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {ChevronRight, Puzzle} from 'lucide-react';
 
 import {api} from '@/api/client';
+import {useAuth} from '@/hooks/use-auth';
 import {AgentPromptPanel} from './AgentPromptPanel';
 import {AgentMemoryPanel} from './AgentMemoryPanel';
 import type {AgentCardInstance} from './cards/types';
@@ -59,6 +60,12 @@ export interface PanelAgent {
   kb_id?: string | null;
   enabled?: boolean;
   is_default?: number;
+  /** 归属用户 id；null/缺省 = 系统全局 Agent */
+  owner_id?: string | null;
+  /** 是否共享（1=共享，0=私有） */
+  is_shared?: number;
+  /** 当前登录用户是否为归属人（后端派生） */
+  is_owner?: boolean;
   /** 语音识别（ASR）模型，null 表示继承全局默认 */
   voice_asr_model_id?: string | null;
   /** 语音合成（TTS）模型，null 表示继承全局默认 */
@@ -127,7 +134,10 @@ interface AgentSettingsPanelProps {
  */
 export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
   const {t} = useTranslation('agents');
+  const {user} = useAuth();
   const queryClient = useQueryClient();
+  // 可写：admin 管所有，私有 Agent 仅归属人；系统全局仅 admin
+  const canWrite = (user as {role?: string} | null)?.role === 'admin' || agent.is_owner === true;
   const [openRow, setOpenRow] = useState<RowKey | null>(null);
   // 提示词与技能都不在行内展开，点行进独立页
   const [showPrompt, setShowPrompt] = useState(false);
@@ -215,8 +225,9 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
     <div key={key} className="rounded-lg">
       <button
         type="button"
-        onClick={() => toggleRow(key)}
-        className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+        onClick={() => canWrite && toggleRow(key)}
+        disabled={!canWrite}
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] transition-colors hover:bg-black/5 dark:hover:bg-white/5 disabled:cursor-default disabled:opacity-60"
       >
         <span className="shrink-0">{label}</span>
         <span className="ml-auto min-w-0 truncate text-right text-xs text-muted-foreground">
@@ -251,6 +262,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
         agentName={agent.name}
         prompt={agent.system_prompt ?? ''}
         onBack={() => setShowPrompt(false)}
+        readOnly={!canWrite}
       />
     );
   }
@@ -294,6 +306,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
               <Input
                 value={name}
                 maxLength={64}
+                disabled={!canWrite}
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && name.trim()) patch.mutate({name: name.trim()});
@@ -306,10 +319,12 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
                     key={key}
                     type="button"
                     title={t(`avatar.icons.${key}`)}
-                    onClick={() => patch.mutate({avatar_icon: key})}
+                    disabled={!canWrite}
+                    onClick={() => canWrite && patch.mutate({avatar_icon: key})}
                     className={cn(
                       'rounded-full ring-offset-2 ring-offset-background transition',
                       agent.avatar_icon === key ? 'ring-2 ring-primary' : 'hover:opacity-80',
+                      !canWrite && 'disabled:cursor-default',
                     )}
                   >
                     <AgentAvatar icon={key} color={agent.avatar_color} className="size-7" />
@@ -322,10 +337,12 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
                     key={key}
                     type="button"
                     title={t(`avatar.colors.${key}`)}
-                    onClick={() => patch.mutate({avatar_color: key})}
+                    disabled={!canWrite}
+                    onClick={() => canWrite && patch.mutate({avatar_color: key})}
                     className={cn(
                       'rounded-full ring-offset-2 ring-offset-background transition',
                       agent.avatar_color === key ? 'ring-2 ring-primary' : 'hover:opacity-80',
+                      !canWrite && 'disabled:cursor-default',
                     )}
                   >
                     <AgentAvatar icon={agent.avatar_icon} color={key} className="size-5" />
@@ -335,7 +352,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
               <Button
                 size="sm"
                 className="w-full"
-                disabled={!name.trim() || patch.isPending}
+                disabled={!canWrite || !name.trim() || patch.isPending}
                 onClick={() => patch.mutate({name: name.trim()})}
               >
                 {t('common:save')}
@@ -349,6 +366,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             modelLabel,
             <Select
               value={agent.model_id || ''}
+              disabled={!canWrite}
               onValueChange={(value) => patch.mutate({model_id: value})}
             >
               <SelectTrigger className="w-full">
@@ -371,6 +389,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             <div className="space-y-2 px-2 pb-1 pt-2">
               <Slider
                 defaultValue={[agent.temperature ?? 0.7]}
+                disabled={!canWrite}
                 onValueChange={([v]) => setTemperatureView(v)}
                 onValueCommit={([v]) => patch.mutate({temperature: v})}
                 min={0}
@@ -394,6 +413,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             <div className="space-y-2 px-2 pb-1 pt-2">
               <Slider
                 defaultValue={[agent.max_steps ?? 10]}
+                disabled={!canWrite}
                 onValueChange={([v]) => setMaxStepsView(v)}
                 onValueCommit={([v]) => patch.mutate({max_steps: v})}
                 min={10}
@@ -414,6 +434,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             agent.rag_mode === 'disabled' ? t('ragModeDisabled') : t('ragModeAuto'),
             <Select
               value={agent.rag_mode || 'auto'}
+              disabled={!canWrite}
               onValueChange={(value) => patch.mutate({rag_mode: value})}
             >
               <SelectTrigger className="w-full">
@@ -433,7 +454,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
               className="ml-auto"
               size="sm"
               checked={!!agent.enabled}
-              disabled={agent.is_default === 1}
+              disabled={!canWrite || agent.is_default === 1}
               onCheckedChange={(checked) => patch.mutate({enabled: checked ? 1 : 0})}
             />
           </div>
@@ -479,9 +500,10 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             <div className="space-y-1">
               <button
                 type="button"
-                onClick={() => saveKb.mutate(null)}
+                disabled={!canWrite}
+                onClick={() => canWrite && saveKb.mutate(null)}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-black/5 dark:hover:bg-white/5',
+                  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-black/5 dark:hover:bg-white/5 disabled:cursor-default',
                   !agent.kb_id && 'font-medium text-foreground',
                 )}
               >
@@ -491,9 +513,10 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
                 <button
                   key={k.id}
                   type="button"
-                  onClick={() => saveKb.mutate(k.id)}
+                  disabled={!canWrite}
+                  onClick={() => canWrite && saveKb.mutate(k.id)}
                   className={cn(
-                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-black/5 dark:hover:bg-white/5',
+                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-black/5 dark:hover:bg-white/5 disabled:cursor-default',
                     agent.kb_id === k.id && 'font-medium text-foreground',
                   )}
                 >
@@ -522,6 +545,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
               className="ml-auto"
               size="sm"
               checked={!!voiceConfig.enabled}
+              disabled={!canWrite}
               onCheckedChange={(checked) => saveVoice({enabled: checked})}
             />
           </div>
@@ -539,6 +563,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             voiceModelName(agent.voice_asr_model_id, asrModels),
             <Select
               value={agent.voice_asr_model_id || 'inherit'}
+              disabled={!canWrite}
               onValueChange={(value) =>
                 patch.mutate({voice_asr_model_id: value === 'inherit' ? null : value})
               }
@@ -564,6 +589,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             voiceModelName(agent.voice_tts_model_id, ttsModels),
             <Select
               value={agent.voice_tts_model_id || 'inherit'}
+              disabled={!canWrite}
               onValueChange={(value) =>
                 patch.mutate({voice_tts_model_id: value === 'inherit' ? null : value})
               }
@@ -590,6 +616,7 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
             <div className="space-y-1.5">
               <Input
                 defaultValue={voiceConfig.voice_id ?? ''}
+                disabled={!canWrite}
                 placeholder={t('panel.voiceTimbrePlaceholder')}
                 onBlur={(e) => {
                   const next = e.target.value.trim();

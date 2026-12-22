@@ -13,7 +13,7 @@
  * 技能与工具为环境级配置，不由本工具绑定。
  */
 import { z } from 'zod';
-import { createTool } from '@vico/tool';
+import { createTool, type ToolCallContext } from '@vico/tool';
 import {
   AGENT_AVATAR_COLOR_KEYS,
   AGENT_AVATAR_ICON_KEYS,
@@ -22,6 +22,8 @@ import {
 } from '../../services/agent/avatar.js';
 import type { AgentManager } from '../../services/agent/agent-manager.js';
 import type { ModelManager } from '../../services/model/model-manager.js';
+import type { AgentCaller } from '../../services/agent/types.js';
+import { resolveAgentCaller } from './agent-tool-support.js';
 
 /** create_agent 工具依赖（由容器注入，工具自身不触碰全局容器） */
 export interface CreateAgentToolDeps {
@@ -96,16 +98,17 @@ export function createCreateAgentTool(deps: CreateAgentToolDeps) {
     kind: 'mutation',
     inputSchema,
     outputSchema,
-    execute: async (args) => {
+    execute: async (args, ctx: ToolCallContext) => {
       // 对话模型：显式指定优先，新建时缺省取默认对话模型，再退化到第一个对话模型
       const chatModels = (await deps.modelManager.list())
         .filter((m) => (m.model_type ?? 'chat') === 'chat');
+      const caller = resolveAgentCaller(ctx);
 
       if (args.agent_id) {
-        return updateAgent(deps, chatModels, args);
+        return updateAgent(deps, chatModels, caller, args);
       }
 
-      return createAgent(deps, chatModels, args);
+      return createAgent(deps, chatModels, caller, args);
     },
   });
 }
@@ -122,6 +125,7 @@ function modelNameOf(models: ChatModel[], modelId: string): string {
 async function createAgent(
   deps: CreateAgentToolDeps,
   chatModels: ChatModel[],
+  caller: AgentCaller,
   args: CreateAgentToolInput,
 ): Promise<CreateAgentToolOutput> {
   if (!args.name) {
@@ -149,7 +153,7 @@ async function createAgent(
     ...(args.max_steps !== undefined ? { max_steps: args.max_steps } : {}),
     ...(args.avatar_icon ? { avatar_icon: args.avatar_icon } : {}),
     ...(args.avatar_color ? { avatar_color: args.avatar_color } : {}),
-  });
+  }, caller);
 
   return {
     mode: 'created',
@@ -166,12 +170,13 @@ async function createAgent(
 async function updateAgent(
   deps: CreateAgentToolDeps,
   chatModels: ChatModel[],
+  caller: AgentCaller,
   args: CreateAgentToolInput,
 ): Promise<CreateAgentToolOutput> {
   const agentId = args.agent_id!;
-  const existing = await deps.agentManager.getById(agentId);
+  const existing = await deps.agentManager.getById(agentId, caller);
   if (!existing) {
-    throw new Error(`Agent 不存在：${agentId}；可先调用 list_agents 查询现有 Agent`);
+    throw new Error(`Agent 不存在或无权修改：${agentId}；可先调用 list_agents 查询有权限的 Agent`);
   }
 
   if (args.model_id && chatModels.length > 0 && !chatModels.some((m) => m.id === args.model_id)) {
@@ -193,8 +198,8 @@ async function updateAgent(
     throw new Error('没有需要更新的字段：请至少提供 name / system_prompt / model_id / temperature / max_steps 之一');
   }
 
-  await deps.agentManager.update(agentId, patch);
-  const updated = await deps.agentManager.getById(agentId);
+  await deps.agentManager.update(agentId, patch, caller);
+  const updated = await deps.agentManager.getById(agentId, caller);
   if (!updated) {
     throw new Error(`Agent 更新后读取失败：${agentId}`);
   }

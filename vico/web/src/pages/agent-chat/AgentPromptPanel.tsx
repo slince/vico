@@ -15,6 +15,8 @@ interface AgentPromptPanelProps {
   agentName: string;
   prompt: string;
   onBack: () => void;
+  /** 只读：非归属人/非 admin，强制阅读态并隐藏编辑入口 */
+  readOnly?: boolean;
 }
 
 /** 自动保存防抖间隔 */
@@ -31,16 +33,18 @@ export function AgentPromptPanel({
   agentName,
   prompt,
   onBack,
+  readOnly,
 }: AgentPromptPanelProps) {
   const {t} = useTranslation('agents');
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const isEditing = !readOnly && editing;
   const [draft, setDraft] = useState(prompt);
   const timerRef = useRef<number | null>(null);
 
   // 服务端内容变化时同步；正在编辑或本地有未保存改动时不覆盖草稿
   useEffect(() => {
-    if (!editing && draft === prompt) setDraft(prompt);
+    if (!isEditing && draft === prompt) setDraft(prompt);
   }, [prompt, editing, draft]);
 
   const save = useMutation({
@@ -115,30 +119,32 @@ export function AgentPromptPanel({
             </span>
 
             <div className="ml-auto flex shrink-0 items-center gap-1">
-              {/* 阅读 / 编辑 分段切换 */}
-              <div className="flex items-center rounded-md bg-black/5 p-0.5 dark:bg-white/10">
-                {(['read', 'edit'] as const).map((mode) => {
-                  const active = mode === 'edit' ? editing : !editing;
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => {
-                        if (mode === 'read') flush();
-                        setEditing(mode === 'edit');
-                      }}
-                      className={cn(
-                        'rounded px-2 py-0.5 text-[11px] transition-colors',
-                        active
-                          ? 'bg-background font-medium shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {mode === 'read' ? t('panel.modeRead') : t('panel.modeEdit')}
-                    </button>
-                  );
-                })}
-              </div>
+              {/* 阅读 / 编辑 分段切换；只读下隐藏 */}
+              {!readOnly && (
+                <div className="flex items-center rounded-md bg-black/5 p-0.5 dark:bg-white/10">
+                  {(['read', 'edit'] as const).map((mode) => {
+                    const active = mode === 'edit' ? editing : !editing;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          if (mode === 'read') flush();
+                          setEditing(mode === 'edit');
+                        }}
+                        className={cn(
+                          'rounded px-2 py-0.5 text-[11px] transition-colors',
+                          active
+                            ? 'bg-background font-medium shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {mode === 'read' ? t('panel.modeRead') : t('panel.modeEdit')}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
@@ -153,7 +159,7 @@ export function AgentPromptPanel({
 
           {/* 主体：阅读 = markdown 渲染，编辑 = 等宽文本域 */}
           <div className="min-h-0 flex-1 overflow-auto">
-            {editing ? (
+            {isEditing ? (
               <Textarea
                 value={draft}
                 autoFocus
@@ -171,7 +177,7 @@ export function AgentPromptPanel({
             ) : draft.trim() ? (
               <div
                 data-aui="markdown"
-                onDoubleClick={() => setEditing(true)}
+                onDoubleClick={readOnly ? undefined : () => setEditing(true)}
                 className="cursor-text px-3 py-3 text-sm"
               >
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{draft}</ReactMarkdown>
@@ -190,7 +196,7 @@ export function AgentPromptPanel({
               {t('panel.lineWordCount', {lines: stats.lines, words: stats.words})}
             </span>
             <span className="ml-auto">
-              {editing ? t('panel.saveHint') : t('panel.doubleClickToEdit')}
+              {isEditing ? t('panel.saveHint') : readOnly ? '' : t('panel.doubleClickToEdit')}
             </span>
           </div>
         </div>

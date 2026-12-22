@@ -80,9 +80,10 @@ export function createListScheduledTasksTool(deps: ScheduledTaskToolDeps) {
     outputSchema,
     execute: async (args, ctx) => {
       const { userId } = resolveScope(ctx);
+      const caller = { userId, role: 'user' as const };
       const [rows, agents] = await Promise.all([
         service.listTasks(userId),
-        deps.agentManager.list(),
+        deps.agentManager.list(caller),
       ]);
       const nameOf = new Map(agents.map((a) => [a.id, a.name]));
       const visible = args.include_paused === false

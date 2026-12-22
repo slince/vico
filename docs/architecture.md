@@ -271,7 +271,7 @@ interface Tool {
 | 表 | 职责 |
 |---|---|
 | `model_configs` | LLM 模型配置（provider、model_name、api_key、base_url、is_default） |
-| `agents` | Agent 定义（system_prompt、model、温度、审批模式、workspace、工具白名单等） |
+| `agents` | Agent 定义（system_prompt、model、温度、审批模式、workspace、工具白名单等）；`owner_id`（NULL=系统全局）+ `is_shared` 控制归属可见性与管理权 |
 | `knowledge_bases` / `documents` / `agent_knowledge_bases` | 知识库、文档（含 chunk_count、file_hash、状态、路径）、Agent↔KB 绑定 |
 | `threads` / `turns` / `thread_messages` | 会话、轮次、消息 |
 | `agent_main_threads` | Agent 主对话指针 |

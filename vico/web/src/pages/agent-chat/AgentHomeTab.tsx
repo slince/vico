@@ -5,6 +5,7 @@ import {useQuery} from '@tanstack/react-query';
 import {CalendarClock, MoreHorizontal, Settings, Trash2} from 'lucide-react';
 
 import {api} from '@/api/client';
+import {useAuth} from '@/hooks/use-auth';
 import {AgentAvatar} from '@/components/agent-avatar';
 import {Button} from '@/components/ui/button';
 import {
@@ -42,8 +43,11 @@ interface AgentHomeTabProps {
  */
 export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
   const {t} = useTranslation('agents');
+  const {user} = useAuth();
   const navigate = useNavigate();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // 可写：admin 管所有，私有 Agent 仅归属人；系统全局仅 admin
+  const canWrite = (user as {role?: string} | null)?.role === 'admin' || agent.is_owner === true;
 
   const {data: tasks} = useQuery<ScheduledTask[]>({
     queryKey: ['scheduled-tasks'],
@@ -77,37 +81,39 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
             </p>
           </div>
           <div className="flex shrink-0 items-center">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-7"
-              title={t('config')}
-              onClick={onEdit}
-            >
-              <Settings className="size-4" />
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-7">
-                  <MoreHorizontal className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
-                {agent.is_default !== 1 && (
+            {canWrite && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                title={t('config')}
+                onClick={onEdit}
+              >
+                <Settings className="size-4" />
+              </Button>
+            )}
+            {canWrite && agent.is_default !== 1 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="size-7">
+                    <MoreHorizontal className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
                   <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
                     <Trash2 className="size-4" />
                     {t('panel.deleteAgent')}
                   </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
         {/* 自定义卡片区 — 按注册表渲染，可增删与拖拽排序 */}
-        <AgentCardsSection agentId={agent.id} initialCards={cards} />
+        <AgentCardsSection agentId={agent.id} initialCards={cards} readOnly={!canWrite} />
 
         {/* 自动化 — 该 Agent 关联的定时任务 */}
         {agentTasks.length > 0 && (

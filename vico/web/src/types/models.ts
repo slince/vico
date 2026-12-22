@@ -12,6 +12,12 @@ export interface Agent {
   name: string;
   /** 是否为默认 Agent（1=是，0=否），全局只有一个默认 Agent */
   is_default: number;
+  /** 归属用户 id；null/缺省 = 系统全局 Agent */
+  owner_id?: string | null;
+  /** 是否共享给其他成员（1=共享，0=私有）；系统全局恒可见 */
+  is_shared: number;
+  /** 当前登录用户是否为归属人（后端派生） */
+  is_owner?: boolean;
   /**
    * 默认工作区绝对路径 —— Agent 个人主页（`~/vico/agents/{id}` 展开后）。
    *

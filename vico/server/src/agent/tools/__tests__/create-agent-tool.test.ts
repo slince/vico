@@ -39,6 +39,8 @@ function makeAgent(overrides: Partial<AgentDetail> = {}): AgentDetail {
     enabled: 1,
     kb_id: null,
     is_default: 0,
+    owner_id: null,
+    is_shared: 0,
     voice_asr_model_id: null,
     voice_tts_model_id: null,
     voice_config: null,
@@ -85,8 +87,8 @@ function setup(options: {
 
   const tool = createCreateAgentTool({ agentManager, modelManager });
 
-  // 工具执行不读取 ctx，占位即可
-  const ctx = {} as ToolCallContext;
+  // 占位会话：绑定测试用户，供工具解析身份
+  const ctx = { session: { thread: { userId: 'test-user' } } } as ToolCallContext;
   const run = (args: CreateAgentToolInput) =>
     tool.execute({ id: 'call-1', name: tool.name, args }, ctx);
 
@@ -111,7 +113,7 @@ describe('createCreateAgentTool', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       name: '周报助手',
       model_id: 'm1',
-    }));
+    }), expect.objectContaining({ userId: 'test-user' }));
   });
 
   it('新建：缺少 name 时报错（不落库）', async () => {
@@ -146,12 +148,12 @@ describe('createCreateAgentTool', () => {
     expect(out.mode).toBe('updated');
     expect(out.name).toBe('新名字');
     expect(out.model_id).toBe('m1');
-    expect(update).toHaveBeenCalledWith('agent-1', { name: '新名字' });
+    expect(update).toHaveBeenCalledWith('agent-1', { name: '新名字' }, expect.objectContaining({ userId: 'test-user' }));
   });
 
   it('更新：agent 不存在时报错并提示先 list_agents', async () => {
     const { run, update } = setup();
-    await expect(run({ agent_id: 'nope', name: 'x' })).rejects.toThrow(/Agent 不存在：nope/);
+    await expect(run({ agent_id: 'nope', name: 'x' })).rejects.toThrow(/Agent 不存在或无权修改：nope/);
     expect(update).not.toHaveBeenCalled();
   });
 

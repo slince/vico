@@ -34,6 +34,10 @@ export const agents = sqliteTable('agents', {
   kb_id: text('kb_id'),
   is_default: integer('is_default').notNull().default(0),
   enabled: integer('enabled').notNull().default(1),
+  /** 归属用户 id；NULL = 系统全局 Agent（默认 Agent 与存量 Agent），全员可见 */
+  owner_id: text('owner_id'),
+  /** 是否共享：0 私有（仅 owner + admin 可见），1 共享（全员可见）；owner_id 为 NULL 时恒可见 */
+  is_shared: integer('is_shared').notNull().default(0),
   /** 语音识别模型（model_configs.id，model_type=asr）；空 = 跟随该类型的全局默认 */
   voice_asr_model_id: text('voice_asr_model_id'),
   /** 语音合成模型（model_configs.id，model_type=tts）；空 = 跟随该类型的全局默认 */

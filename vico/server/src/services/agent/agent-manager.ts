@@ -12,6 +12,7 @@ import {
 } from './cards.js';
 import {ensureAgentHome, isValidAgentId} from '../../agent/agent-home.js';
 import {
+  type AgentCaller,
   type AgentDetail,
   type AgentRuntimeConfig,
   type CreateAgentInput,
@@ -47,7 +48,39 @@ export class AgentManager {
     return row?.c ?? 0;
   }
 
-  async list(): Promise<AgentDetail[]> {
+  /**
+   * 可见性：系统全局（owner_id 为 NULL）/ 本人私有 / 已共享 / admin 全部可见。
+   */
+  private canView(
+    agent: Pick<AgentDetail, 'owner_id' | 'is_shared'>,
+    caller: AgentCaller,
+  ): boolean {
+    return caller.role === 'admin'
+      || agent.owner_id === null
+      || agent.owner_id === caller.userId
+      || agent.is_shared === 1;
+  }
+
+  /**
+   * 可写性：admin 可写所有；私有 Agent 仅 owner 可写；系统全局 Agent 仅 admin 可写。
+   */
+  private canWrite(
+    agent: Pick<AgentDetail, 'owner_id'>,
+    caller: AgentCaller,
+  ): boolean {
+    return caller.role === 'admin'
+      || (agent.owner_id !== null && agent.owner_id === caller.userId);
+  }
+
+  /** 补当前调用者是否为归属人（系统全局 Agent 为 false） */
+  private decorate(agent: AgentDetail, caller?: AgentCaller): AgentDetail {
+    return {
+      ...agent,
+      is_owner: !!caller && agent.owner_id !== null && agent.owner_id === caller.userId,
+    };
+  }
+
+  async list(caller: AgentCaller): Promise<AgentDetail[]> {
     const db = this.db;
     const rows = await db.select().from(agents)
       .orderBy(desc(agents.updated_at))
@@ -55,7 +88,9 @@ export class AgentManager {
 
     const result: AgentDetail[] = [];
     for (const a of rows) {
-      result.push(await this.withLlm({ ...a }));
+      const detail = await this.withLlm({ ...a });
+      if (!this.canView(detail, caller)) continue;
+      result.push(this.decorate(detail, caller));
     }
     return result;
   }
@@ -91,14 +126,16 @@ export class AgentManager {
     };
   }
 
-  async getById(id: string): Promise<AgentDetail | null> {
+  async getById(id: string, caller?: AgentCaller): Promise<AgentDetail | null> {
     const db = this.db;
     const agent = await db.select().from(agents)
       .where(eq(agents.id, id))
       .get();
 
     if (!agent) return null;
-    return this.withLlm({ ...agent });
+    const detail = await this.withLlm({ ...agent });
+    if (caller && !this.canView(detail, caller)) return null;
+    return this.decorate(detail, caller);
   }
 
   /**
@@ -150,7 +187,7 @@ export class AgentManager {
     return isValidAgentId(agentId) ? ensureAgentHome(agentId) : this.workspacePath;
   }
 
-  async create(input: unknown): Promise<AgentDetail> {
+  async create(input: unknown, caller: AgentCaller): Promise<AgentDetail> {
     const data = createAgentSchema.parse(input) as CreateAgentInput;
     const db = this.db;
     const now = Date.now();
@@ -179,12 +216,14 @@ export class AgentManager {
           voice_tts_model_id: data.voice_tts_model_id ?? null,
           voice_config: normalizeVoiceConfigValue(data.voice_config),
           enabled: 1,
+          owner_id: caller.userId,
+          is_shared: data.is_shared ? 1 : 0,
           created_at: now,
           updated_at: now,
         }).run();
         // 落地个人主页目录，保证「文件」页签与首条会话的工作区立刻可用
         this.resolveWorkspace(id);
-        return (await this.getById(id))!;
+        return (await this.getById(id, caller))!;
       } catch (err) {
         if (!isUniqueViolation(err) || attempt === 2) throw err;
       }
@@ -193,18 +232,28 @@ export class AgentManager {
     throw new Error('创建 Agent 失败：无法分配唯一的 id');
   }
 
-  async update(id: string, input: unknown): Promise<void> {
+  async update(id: string, input: unknown, caller: AgentCaller): Promise<void> {
     const db = this.db;
 
-    const existing = await db.select({ id: agents.id, is_default: agents.is_default }).from(agents)
+    const existing = await db.select({
+      id: agents.id,
+      is_default: agents.is_default,
+      owner_id: agents.owner_id,
+    }).from(agents)
       .where(eq(agents.id, id))
       .get();
     if (!existing) throw new Error('Agent not found');
+    if (!this.canWrite(existing, caller)) throw new Error('Forbidden');
 
     const parsed = updateAgentSchema.parse(input) as UpdateAgentInput;
     const updateData: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(parsed)) {
       if (v !== undefined) updateData[k] = v;
+    }
+
+    // is_shared 入参为布尔，落库统一转 0/1
+    if ('is_shared' in updateData) {
+      updateData.is_shared = updateData.is_shared ? 1 : 0;
     }
 
     if (existing.is_default === 1 && updateData.enabled === 0) {
@@ -224,12 +273,16 @@ export class AgentManager {
       .run();
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, caller: AgentCaller): Promise<void> {
     const db = this.db;
-    const agent = await db.select({ is_default: agents.is_default }).from(agents)
+    const agent = await db.select({
+      is_default: agents.is_default,
+      owner_id: agents.owner_id,
+    }).from(agents)
       .where(eq(agents.id, id))
       .get();
     if (!agent) return;
+    if (!this.canWrite(agent, caller)) throw new Error('Forbidden');
     if (agent.is_default === 1) {
       throw new Error('Cannot delete the default agent');
     }
@@ -260,17 +313,18 @@ export class AgentManager {
    *
    * 单卡 config 超限抛 `Card config is too large`，由路由转 413。
    */
-  async replaceCards(id: string, input: unknown): Promise<AgentCardInstance[]> {
+  async replaceCards(id: string, input: unknown, caller: AgentCaller): Promise<AgentCardInstance[]> {
     const { cards } = cardsInputSchema.parse(input);
     for (const card of cards) {
       if (isCardConfigTooLarge(card.config)) throw new Error('Card config is too large');
     }
 
     const db = this.db;
-    const existing = await db.select({ id: agents.id }).from(agents)
+    const existing = await db.select({ id: agents.id, owner_id: agents.owner_id }).from(agents)
       .where(eq(agents.id, id))
       .get();
     if (!existing) throw new Error('Agent not found');
+    if (!this.canWrite(existing, caller)) throw new Error('Forbidden');
 
     const next = cards.map((card) => ({
       id: card.id,
@@ -287,9 +341,15 @@ export class AgentManager {
     return next;
   }
 
-  async replaceKnowledge(id: string, input: unknown): Promise<void> {
-    const { kb_id, mode } = replaceKnowledgeSchema.parse(input);
+  async replaceKnowledge(id: string, input: unknown, caller: AgentCaller): Promise<void> {
+    const { kb_id } = replaceKnowledgeSchema.parse(input);
     const db = this.db;
+
+    const existing = await db.select({ id: agents.id, owner_id: agents.owner_id }).from(agents)
+      .where(eq(agents.id, id))
+      .get();
+    if (!existing) throw new Error('Agent not found');
+    if (!this.canWrite(existing, caller)) throw new Error('Forbidden');
 
     await db.update(agents)
       .set({ kb_id: kb_id ?? null, updated_at: Date.now() })

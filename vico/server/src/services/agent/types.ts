@@ -2,6 +2,12 @@ import { z } from 'zod';
 import type { ModelConfigRow } from '../model/types.js';
 import type { AgentCardInstance } from './cards.js';
 
+/** 调用者身份（由路由/工具从会话解析后传入） */
+export interface AgentCaller {
+  userId: string;
+  role: string;
+}
+
 // ── DB 行类型 ──
 
 /** agents 表行类型，与 Drizzle schema 对齐 */
@@ -20,6 +26,10 @@ export interface AgentRow {
   enabled: number;
   kb_id: string | null;
   is_default: number;
+  /** 归属用户 id；NULL = 系统全局 Agent */
+  owner_id: string | null;
+  /** 是否共享：0 私有，1 共享；owner_id 为 NULL 时恒可见 */
+  is_shared: number;
   /** 语音识别模型 id（`model_configs.id`，type=asr）；空 = 跟随该类型全局默认 */
   voice_asr_model_id: string | null;
   /** 语音合成模型 id（`model_configs.id`，type=tts）；空 = 跟随该类型全局默认 */
@@ -79,6 +89,8 @@ export interface AgentDetail extends AgentRow {
   voice?: AgentVoiceConfig | null;
   /** 解析后的首页卡片列表（由 `card_config` 解析而来），由 list()/getById() 填充 */
   cards?: AgentCardInstance[];
+  /** 当前调用者是否为归属人（由 manager 按 caller 派生；系统全局 Agent 为 false） */
+  is_owner?: boolean;
   /** 解析后的 LLM 模型信息（provider + model + 上下文窗口/输出上限），由 list() 填充；详情等其它场景可能为空 */
   llm?: {
     provider: string;
@@ -154,6 +166,8 @@ export const createAgentSchema = z.object({
   rag_mode: z.string().optional().default('auto'),
   voice_asr_model_id: z.string().nullable().optional().default(null),
   voice_tts_model_id: z.string().nullable().optional().default(null),
+  // 是否共享给其他成员；owner_id 由服务端注入，不接受前端传入
+  is_shared: z.boolean().optional().default(false),
   // 既接受已序列化的 JSON 字符串，也接受前端直接传的对象
   voice_config: voiceConfigInputSchema.nullable().optional().default(null),
 });
@@ -172,6 +186,7 @@ export const updateAgentSchema = z.object({
   rag_mode: z.string().optional(),
   kb_id: z.string().nullable().optional(),
   enabled: z.number().min(0).max(1).optional(),
+  is_shared: z.boolean().optional(),
   // 语音：模型 id 传 null 表示「清除覆盖、跟随全局默认」
   voice_asr_model_id: z.string().nullable().optional(),
   voice_tts_model_id: z.string().nullable().optional(),
