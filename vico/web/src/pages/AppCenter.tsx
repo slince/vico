@@ -6,7 +6,18 @@ import { useTranslation } from 'react-i18next';
 // 2. Third-party
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AppWindow, Boxes, Hammer, Loader2, RefreshCw, Server, SquareArrowOutUpRight, Trash2 } from 'lucide-react';
+import {
+  AppWindow,
+  Boxes,
+  Hammer,
+  Loader2,
+  Pause,
+  Play,
+  RefreshCw,
+  Server,
+  SquareArrowOutUpRight,
+  Trash2,
+} from 'lucide-react';
 
 // 3. API / Hooks / Utils
 import { api } from '@/api/client';
@@ -290,12 +301,13 @@ export default function AppCenter() {
                   )}
                 </CardContent>
 
-                <CardFooter className="pt-0 flex items-center justify-between gap-2">
+                <CardFooter className="flex items-center justify-between gap-3 pt-0">
+                  {/* 左：应用 id，悬停看目录 */}
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button
                         type="button"
-                        className="text-[11px] text-muted-foreground/80 truncate max-w-[45%] text-left"
+                        className="min-w-0 truncate text-left text-[11px] text-muted-foreground/70 transition-colors hover:text-foreground"
                         onClick={(event) => event.stopPropagation()}
                       >
                         {app.id}
@@ -304,11 +316,18 @@ export default function AppCenter() {
                     <TooltipContent side="bottom" className="max-w-[320px] break-all">{app.dir}</TooltipContent>
                   </Tooltip>
 
-                  {/* 操作区：阻止冒泡，避免点按钮时触发卡片跳转 */}
-                  <div className="flex items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
+                  {/* 右：主操作 + 图标动作组，阻止冒泡避免触发卡片跳转 */}
+                  <div
+                    className="flex shrink-0 items-center gap-1.5"
+                    onClick={(event) => event.stopPropagation()}
+                  >
                     {app.installed && app.enabled && (
-                      <Button size="sm" className="h-8" onClick={() => navigate(`/apps/${app.id}`)}>
-                        <SquareArrowOutUpRight size={13} className="mr-1" />
+                      <Button
+                        size="sm"
+                        className="h-7 gap-1 rounded-md px-2.5 text-xs"
+                        onClick={() => navigate(`/apps/${app.id}`)}
+                      >
+                        <SquareArrowOutUpRight size={12} />
                         {t('open')}
                       </Button>
                     )}
@@ -316,68 +335,92 @@ export default function AppCenter() {
                     {!app.installed && canManage && (
                       <Button
                         size="sm"
-                        className="h-8"
+                        className="h-7 rounded-md px-2.5 text-xs"
                         disabled={busy || Boolean(app.error)}
                         onClick={() => mutation.mutate({ id: app.id, action: 'install' })}
                       >
-                        {busy ? <Loader2 size={13} className="mr-1 animate-spin" /> : null}
+                        {busy ? <Loader2 size={12} className="mr-1 animate-spin" /> : null}
                         {t('install')}
                       </Button>
                     )}
 
-                    {canManage && app.hasFrontendProject && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-8 px-2"
-                            disabled={busy || buildingId === app.id}
-                            aria-label={t('build')}
-                            onClick={() => buildMutation.mutate(app.id)}
-                          >
-                            {buildingId === app.id
-                              ? <Loader2 size={14} className="animate-spin" />
-                              : <Hammer size={14} />}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="bottom">{t('buildHint')}</TooltipContent>
-                      </Tooltip>
-                    )}
+                    {(app.hasFrontendProject || app.installed) && canManage && (
+                      <div className="flex items-center rounded-md border border-border/70 p-0.5">
+                        {app.hasFrontendProject && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-6 rounded-sm text-muted-foreground hover:text-foreground"
+                                disabled={busy || buildingId === app.id}
+                                aria-label={t('build')}
+                                onClick={() => buildMutation.mutate(app.id)}
+                              >
+                                {buildingId === app.id
+                                  ? <Loader2 size={12} className="animate-spin" />
+                                  : <Hammer size={12} />}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">{t('buildHint')}</TooltipContent>
+                          </Tooltip>
+                        )}
 
-                    {app.installed && canManage && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8"
-                        disabled={busy}
-                        onClick={() => mutation.mutate({ id: app.id, action: app.enabled ? 'disable' : 'enable' })}
-                      >
-                        {busy ? <Loader2 size={13} className="mr-1 animate-spin" /> : null}
-                        {app.enabled ? t('disable') : t('enable')}
-                      </Button>
-                    )}
+                        {app.installed && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-6 rounded-sm text-muted-foreground hover:text-foreground"
+                                disabled={busy}
+                                aria-label={app.enabled ? t('disable') : t('enable')}
+                                onClick={() => mutation.mutate({ id: app.id, action: app.enabled ? 'disable' : 'enable' })}
+                              >
+                                {busy
+                                  ? <Loader2 size={12} className="animate-spin" />
+                                  : app.enabled ? <Pause size={12} /> : <Play size={12} />}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">
+                              {app.enabled ? t('disable') : t('enable')}
+                            </TooltipContent>
+                          </Tooltip>
+                        )}
 
-                    {app.installed && canManage && (
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button size="icon" variant="ghost" className="h-8 w-8" disabled={busy} aria-label={t('uninstall')}>
-                            <Trash2 size={14} />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>{t('uninstallTitle', { name: app.name })}</AlertDialogTitle>
-                            <AlertDialogDescription>{t('uninstallDescription')}</AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => mutation.mutate({ id: app.id, action: 'uninstall' })}>
-                              {t('confirmUninstall')}
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
+                        {app.installed && (
+                          <AlertDialog>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <AlertDialogTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="size-6 rounded-sm text-muted-foreground hover:text-destructive"
+                                    disabled={busy}
+                                    aria-label={t('uninstall')}
+                                  >
+                                    <Trash2 size={12} />
+                                  </Button>
+                                </AlertDialogTrigger>
+                              </TooltipTrigger>
+                              <TooltipContent side="top">{t('uninstall')}</TooltipContent>
+                            </Tooltip>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>{t('uninstallTitle', { name: app.name })}</AlertDialogTitle>
+                                <AlertDialogDescription>{t('uninstallDescription')}</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => mutation.mutate({ id: app.id, action: 'uninstall' })}>
+                                  {t('confirmUninstall')}
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+                      </div>
                     )}
                   </div>
                 </CardFooter>
