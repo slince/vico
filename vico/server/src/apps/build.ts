@@ -5,70 +5,51 @@
  *   pnpm --filter @vico/server app:build            # 构建全部应用
  *   pnpm --filter @vico/server app:build snake-demo # 只构建指定应用
  *
- * 优先执行应用 package.json 里的 `build` 脚本；未声明时回退到 `pnpm exec vite build`。
+ * 实际构建逻辑在 `apps/builder.ts`，与 HTTP 接口 `POST /api/v1/apps/:id/build` 共用一份实现；
+ * 扫描范围与运行时一致（仓库 `apps/` + 用户目录 `~/vico/apps`）。
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
+import { buildApp } from './builder.js';
+import { expandPath, isAppDir } from './manifest.js';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = process.env.CONFIG_PATH || resolve(__dirname, '../../server.config.yaml');
-/** 相对路径解析基准：server 包根目录（与运行时 cwd 无关） */
-const SERVER_ROOT = resolve(__dirname, '../..');
 
-/** 展开 `~` 前缀为绝对路径 */
-function expandPath(p: string): string {
-  if (p === '~') return homedir();
-  if (p.startsWith('~/')) return resolve(homedir(), p.slice(2));
-  return resolve(SERVER_ROOT, p);
-}
-
-/** 读取 server.config.yaml 中 apps.scan_paths（缺省为 ../../apps，即项目根目录 apps/） */
+/** 读取 server.config.yaml 中 apps.scan_paths（缺省为仓库 apps/ + 用户目录） */
 function scanPaths(): string[] {
   try {
     const config = parse(readFileSync(CONFIG_PATH, 'utf8')) as { apps?: { scan_paths?: string[] } };
-    return config.apps?.scan_paths ?? ['../../apps'];
+    return config.apps?.scan_paths ?? ['../../apps', '~/vico/apps'];
   } catch {
-    return ['../../apps'];
+    return ['../../apps', '~/vico/apps'];
   }
 }
 
-/** 收集待构建应用目录 */
+/** 收集待构建应用目录（同名以靠前扫描路径为准） */
 function collectApps(only?: string): Array<{ id: string; dir: string }> {
   const apps: Array<{ id: string; dir: string }> = [];
+  const seen = new Set<string>();
+
   for (const scanPath of scanPaths()) {
     const root = expandPath(scanPath);
     if (!existsSync(root) || !statSync(root).isDirectory()) continue;
+
     for (const entry of readdirSync(root)) {
-      if (entry.startsWith('.') || entry === 'node_modules') continue;
+      if (entry.startsWith('.') || entry === 'node_modules' || entry === 'dist') continue;
+      if (seen.has(entry)) continue;
       const dir = join(root, entry);
-      if (!statSync(dir).isDirectory() || !existsSync(join(dir, 'app.json'))) continue;
+      if (!isAppDir(dir)) continue;
       if (only && entry !== only) continue;
+      seen.add(entry);
       apps.push({ id: entry, dir });
     }
   }
+
   return apps;
-}
-
-/** 执行单个应用的构建命令 */
-function buildApp(app: { id: string; dir: string }): boolean {
-  const pkgPath = join(app.dir, 'package.json');
-  const hasBuildScript = existsSync(pkgPath)
-    && Boolean((JSON.parse(readFileSync(pkgPath, 'utf8')) as { scripts?: Record<string, string> }).scripts?.build);
-
-  const args = hasBuildScript ? ['build'] : ['exec', 'vite', 'build'];
-
-  console.log(`\n▶ Building ${app.id} (pnpm ${args.join(' ')})`);
-  const result = spawnSync('pnpm', args, { cwd: app.dir, stdio: 'inherit', env: process.env });
-  if (result.status !== 0) {
-    console.error(`✖ Build failed for ${app.id}`);
-    return false;
-  }
-  console.log(`✔ Built ${app.id}`);
-  return true;
 }
 
 const only = process.argv[2];
@@ -80,6 +61,20 @@ if (apps.length === 0) {
 
 let failed = false;
 for (const app of apps) {
-  if (!buildApp(app)) failed = true;
+  console.log(`\n▶ Building ${app.id} (${app.dir})`);
+  const result = await buildApp(app.dir);
+  const output = result.output.trim();
+  if (output) console.log(output);
+
+  if (result.ok && result.frontendBuilt) {
+    console.log(`✔ Built ${app.id} in ${(result.durationMs / 1000).toFixed(1)}s`);
+  } else if (result.ok) {
+    console.error(`✖ 构建成功但找不到前端入口：${result.entry}`);
+    failed = true;
+  } else {
+    console.error(`✖ Build failed for ${app.id}`);
+    failed = true;
+  }
 }
+
 process.exit(failed ? 1 : 0);

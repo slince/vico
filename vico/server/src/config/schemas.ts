@@ -52,8 +52,14 @@ export const uploadSchema = z.object({
 
 /** 轻应用托管配置（应用扫描目录 + 应用私有数据目录） */
 export const appsSchema = z.object({
-  scan_paths: z.array(z.string()).default(['../../apps']),
+  /** 扫描根目录：仓库 `apps/` + 用户目录 `~/vico/apps`（同名以靠前为准） */
+  scan_paths: z.array(z.string()).default(['../../apps', '~/vico/apps']),
+  /** 应用私有数据目录（每个应用一个子目录） */
   data_dir: z.string().default('~/vico/app-data'),
+  /** 安装时若前端产物缺失，自动执行一次前端构建 */
+  auto_build: z.boolean().default(true),
+  /** 单次构建超时（毫秒） */
+  build_timeout_ms: z.number().int().positive().default(180_000),
 });
 
 /**

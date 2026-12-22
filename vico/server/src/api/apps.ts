@@ -1,7 +1,7 @@
 /**
  * 轻应用路由 — 应用中心 CRUD + 运行时分发（后端 API 注入与前端静态托管）。
  *
- * - `/api/v1/apps*`：应用列表、安装、卸载、启停（写操作限管理员）
+ * - `/api/v1/apps*`：应用列表、安装、卸载、启停、构建、自检（写操作限管理员）
  * - `/api/apps/<id>/*`：把请求转发给应用自己的后端子 app
  * - `/app-static/<id>/*`：托管应用 vite 构建产物，供 App Center 内 iframe 使用
  */
@@ -79,6 +79,32 @@ export function appRoutes(app: Hono<{ Variables: Variables }>) {
       return c.json(await getContainer().get('appManager').setEnabled(c.req.param('id'), false));
     } catch (err) {
       if (err instanceof AppLoadError) return c.json({ error: err.message }, 400);
+      throw err;
+    }
+  });
+
+  /** 构建应用前端（管理员）—— 等价于 `pnpm app:build <id>`，返回合并输出 */
+  app.post('/api/v1/apps/:id/build', async (c) => {
+    const auth = await requireAdmin(c);
+    if (auth instanceof Response) return auth;
+
+    try {
+      return c.json(await getContainer().get('appManager').build(c.req.param('id')));
+    } catch (err) {
+      if (err instanceof AppLoadError) return c.json({ error: err.message }, 400);
+      throw err;
+    }
+  });
+
+  /** 应用自检：清单、前端产物、后端入口（只读，登录即可） */
+  app.get('/api/v1/apps/:id/verify', async (c) => {
+    const auth = await getAuthContext(c);
+    if (auth instanceof Response) return auth;
+
+    try {
+      return c.json(await getContainer().get('appManager').verify(c.req.param('id')));
+    } catch (err) {
+      if (err instanceof AppLoadError) return c.json({ error: err.message }, 404);
       throw err;
     }
   });

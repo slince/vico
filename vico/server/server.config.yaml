@@ -20,7 +20,10 @@ skills:
 apps:
   scan_paths:
     - "../../apps"          # 项目根目录 apps/（相对 vico/server 包根目录）
+    - "~/vico/apps"         # 用户自建应用
   data_dir: "~/vico/app-data"
+  auto_build: true          # 安装时前端产物缺失就自动构建一次
+  build_timeout_ms: 180000
 
 # Agent Home 自定义卡片：一个目录一张卡（card.json + web.tsx + server.ts），热扫描
 cards:

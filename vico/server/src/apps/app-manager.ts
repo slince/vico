@@ -1,18 +1,17 @@
 /**
- * 轻应用管理器 — 扫描应用目录、维护安装状态、注入后端路由、托管前端静态资源。
+ * 轻应用管理器 — 扫描应用目录、维护安装状态、注入后端路由、托管前端静态资源 +
+ * 触发前端构建、跑应用自检。
  *
- * 应用清单来自文件系统（默认 `~/vico/apps`），安装状态落库 `light_apps` 表。
+ * 应用清单来自文件系统（仓库 `apps/` 与用户目录 `~/vico/apps`），安装状态落库 `light_apps` 表。
  * 后端路由采用「稳定分发 + 懒加载子 app」：vico 只注册一次
  * `/api/apps/<id>/*` 分发入口，请求到达时再按安装/启用状态查找子 app，
  * 因此安装、禁用、卸载无需改动 Hono 路由表即可即时生效。
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { basename, dirname, extname, join, resolve, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, extname, join, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Hono } from 'hono';
 import { eq } from 'drizzle-orm';
-import { z } from 'zod';
 import type { AppDb } from '../db/db.js';
 import { light_apps } from '../db/schema.js';
 import type { Logger } from 'pino';
@@ -23,40 +22,13 @@ import type {
   LightAppManifest,
   LightAppSummary,
 } from './types.js';
-
-/** 清单校验 schema —— 缺省字段在解析阶段补齐，避免各调用点重复兜底 */
-const manifestSchema = z.object({
-  id: z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(/^[a-z0-9][a-z0-9._-]*$/, 'id 只能包含小写字母、数字、点、下划线和中划线，且不能以符号开头'),
-  name: z.string().min(1).max(64),
-  version: z.string().default('0.0.0'),
-  description: z.string().default(''),
-  icon: z.string().default('🧩'),
-  author: z.string().optional(),
-  tags: z.array(z.string()).default([]),
-  frontend: z
-    .object({
-      dist: z.string().default('dist'),
-      entry: z.string().default('index.html'),
-    })
-    .default({ dist: 'dist', entry: 'index.html' }),
-  server: z
-    .object({
-      entry: z.string().optional(),
-    })
-    .optional(),
-  dev: z
-    .object({
-      url: z.string().optional(),
-    })
-    .optional(),
-});
-
-/** 后端入口候选顺序：优先清单声明，否则按常见文件名探测 */
-const DEFAULT_SERVER_ENTRIES = ['server/index.ts', 'server/index.mjs', 'server/index.js'];
+import { buildApp, verifyApp, type AppBuildResult, type AppVerifyReport } from './builder.js';
+import {
+  expandPath,
+  parseAppManifest,
+  resolveFrontendEntry,
+  resolveServerEntry,
+} from './manifest.js';
 
 /** 静态资源 MIME 映射（覆盖前端构建产物常见类型） */
 const MIME_TYPES: Record<string, string> = {
@@ -90,26 +62,6 @@ interface RuntimeEntry {
   subApp: Hono;
 }
 
-/**
- * 展开 `~` 前缀并按需解析为绝对路径。
- * @param p 配置中的路径
- * @returns 绝对路径
- */
-/** 相对路径解析基准：server 包根目录（与运行时 cwd 无关） */
-const SERVER_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-
-/**
- * 展开 `~` 前缀并按需解析为绝对路径。
- * 相对路径以 server 包根目录为基准，避免受启动 cwd 影响。
- * @param p 配置中的路径
- * @returns 绝对路径
- */
-function expandPath(p: string): string {
-  if (p === '~') return homedir();
-  if (p.startsWith('~/')) return resolve(homedir(), p.slice(2));
-  return resolve(SERVER_ROOT, p);
-}
-
 /** 应用内部错误 — 携带对用户可读的提示信息 */
 export class AppLoadError extends Error {
   constructor(message: string) {
@@ -130,6 +82,9 @@ export class AppManager {
 
   /** 后端运行时缓存：appId → 已加载的子 app */
   private readonly runtimes = new Map<string, RuntimeEntry>();
+
+  /** 最近一次构建结果：appId → 结果（失败原因随摘要回给前端） */
+  private readonly builds = new Map<string, {ok: boolean; output: string; at: number}>();
 
   /**
    * 扫描全部配置目录，返回应用摘要列表（已合并安装状态）。
@@ -177,6 +132,16 @@ export class AppManager {
       })
       .run();
     this.runtimes.delete(id);
+
+    // 前端产物缺失时顺手构建一次：应用装完就能打开，不用再手动跑 CLI
+    const frontendEntry = resolveFrontendEntry(manifest.dir, manifest.manifest);
+    if (this.config.auto_build && !existsSync(frontendEntry)) {
+      const result = await this.build(id);
+      if (!result.ok) {
+        this.logger.warn({ appId: id }, 'Light app auto build failed');
+      }
+    }
+
     this.logger.info({ appId: id }, 'Light app installed');
     return this.toSummary(manifest, { installed: true, enabled: true });
   }
@@ -210,6 +175,40 @@ export class AppManager {
     if (!enabled) this.runtimes.delete(id);
     this.logger.info({ appId: id, enabled }, 'Light app toggled');
     return this.toSummary(manifest, { installed: true, enabled });
+  }
+
+  /**
+   * 执行应用前端构建（`package.json` 的 build 脚本，缺省回退 vite build）。
+   *
+   * @param id 应用 id
+   * @returns 构建结果（含合并输出，便于前端直接回显）
+   * @throws AppLoadError 应用不存在或清单无效
+   */
+  async build(id: string): Promise<AppBuildResult & { id: string }> {
+    const manifest = this.requireManifest(id);
+    const result = await buildApp(manifest.dir, {
+      timeoutMs: this.config.build_timeout_ms,
+    });
+
+    this.builds.set(id, { ok: result.ok, output: result.output, at: Date.now() });
+    this.logger[result.ok ? 'info' : 'warn'](
+      { appId: id, durationMs: result.durationMs },
+      result.ok ? 'Light app built' : 'Light app build failed',
+    );
+    return { id, ...result };
+  }
+
+  /**
+   * 校验应用：清单、前端产物、后端入口能否载入。
+   *
+   * @param id 应用 id
+   * @returns 校验报告
+   * @throws AppLoadError 应用不存在
+   */
+  async verify(id: string): Promise<AppVerifyReport> {
+    const found = this.findManifest(id);
+    if (!found) throw new AppLoadError(`应用 ${id} 不存在`);
+    return verifyApp(found.dir);
   }
 
   /**
@@ -378,31 +377,9 @@ export class AppManager {
         if (seen.has(entry)) continue;
         seen.add(entry);
 
-        const manifestPath = join(dir, 'app.json');
-        if (!existsSync(manifestPath)) continue;
-
-        try {
-          const raw = JSON.parse(readFileSync(manifestPath, 'utf8'));
-          const parsed = manifestSchema.parse(raw);
-          if (parsed.id !== basename(dir)) {
-            throw new Error(`app.json 中的 id（${parsed.id}）必须与目录名（${basename(dir)}）一致`);
-          }
-          results.push({ manifest: parsed, dir });
-        } catch (err) {
-          // 清单损坏时仍展示该目录，但标记不可安装
-          results.push({
-            manifest: {
-              id: entry,
-              name: entry,
-              version: '0.0.0',
-              description: '',
-              icon: '⚠️',
-              tags: [],
-            },
-            dir,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        }
+        const parsed = parseAppManifest(dir);
+        if (!parsed) continue;
+        results.push(parsed);
       }
     }
     return results;
@@ -434,7 +411,7 @@ export class AppManager {
   ): LightAppSummary {
     const { manifest, dir, error } = item;
     const serverEntry = this.resolveServerEntry(item);
-    const frontendEntry = resolve(dir, manifest.frontend?.dist ?? 'dist', manifest.frontend?.entry ?? 'index.html');
+    const frontendEntry = resolveFrontendEntry(dir, manifest);
 
     return {
       id: manifest.id,
@@ -452,21 +429,13 @@ export class AppManager {
       devUrl: manifest.dev?.url,
       dir,
       error,
+      buildError: this.builds.get(manifest.id)?.ok === false ? this.builds.get(manifest.id)?.output : undefined,
     };
   }
 
-  /** 解析后端入口：清单声明优先，否则按常见文件名探测 */
+  /** 解析后端入口（清单声明优先，否则探测常见文件名） */
   private resolveServerEntry(item: { manifest: LightAppManifest; dir: string }): string | undefined {
-    const declared = item.manifest.server?.entry;
-    if (declared) {
-      const entry = resolve(item.dir, declared);
-      return existsSync(entry) ? entry : undefined;
-    }
-    for (const candidate of DEFAULT_SERVER_ENTRIES) {
-      const entry = resolve(item.dir, candidate);
-      if (existsSync(entry)) return entry;
-    }
-    return undefined;
+    return resolveServerEntry(item.dir, item.manifest);
   }
 
   /** 确保应用私有数据目录存在并返回绝对路径 */

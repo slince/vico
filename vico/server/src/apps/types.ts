@@ -67,6 +67,8 @@ export interface LightAppSummary {
   dir: string;
   /** 清单解析/校验错误；存在时该应用不可安装 */
   error?: string;
+  /** 最近一次构建失败时的输出尾部；构建成功或未构建则无 */
+  buildError?: string;
 }
 
 /** 应用后端 setup 函数可用的上下文 */
