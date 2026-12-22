@@ -17,6 +17,11 @@ import { Loader2 } from 'lucide-react';
 import { api } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import {
+  ThreadPicker,
+  ThreadPickerTrigger,
+  type ThreadPickerItem,
+} from '@/components/thread-picker';
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -62,12 +67,8 @@ interface AgentOption {
   name: string;
 }
 
-/** 会话下拉项 */
-interface ThreadOption {
-  id: string;
-  title?: string | null;
-  agentId?: string;
-}
+/** 会话下拉项 — 与 Agent 页顶栏会话切换器共用同一份结构 */
+type ThreadOption = ThreadPickerItem;
 
 /** 两位数补零 */
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -143,10 +144,21 @@ export function TaskFormDialog({ open, onOpenChange, task, onSaved }: TaskFormDi
 
   const { data: threads } = useQuery<ThreadOption[]>({
     queryKey: ['threads', 'for-scheduled-task'],
-    queryFn: () => api('/threads'),
+    queryFn: () => api<ThreadOption[]>('/threads'),
     // 只有选了「投递到已有会话」才需要拉会话列表
     enabled: open && deliveryMode === 'existing-thread',
   });
+
+  /** agentId → 名称，用于在选择器里标出会话属于哪个 Agent */
+  const agentNames = useMemo(
+    () => new Map((agents ?? []).map((agent) => [agent.id, agent.name])),
+    [agents],
+  );
+
+  const selectedThread = (threads ?? []).find((thread) => thread.id === threadId);
+  const selectedThreadLabel = selectedThread
+    ? selectedThread.title?.trim() || t('form.untitledThread')
+    : undefined;
 
   const scheduleConfig: ScheduleConfig = useMemo(() => {
     if (scheduleType === 'custom') return { cron: cronText };
@@ -447,18 +459,32 @@ export function TaskFormDialog({ open, onOpenChange, task, onSaved }: TaskFormDi
             {deliveryMode === 'existing-thread' && (
               <div className="space-y-2">
                 <Label>{t('form.targetThread')}</Label>
-                <Select value={threadId} onValueChange={setThreadId}>
-                  <SelectTrigger aria-invalid={errors.thread || undefined}>
-                    <SelectValue placeholder={t('form.targetThreadPlaceholder')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(threads ?? []).map((thread) => (
-                      <SelectItem key={thread.id} value={thread.id}>
-                        {thread.title?.trim() || t('form.untitledThread')}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ThreadPicker
+                  threads={threads ?? []}
+                  activeThreadId={threadId || undefined}
+                  ungroupedLabel={t('form.agentSessionsGroup')}
+                  emptyText={(threads?.length ?? 0) > 0 ? t('form.emptyGroup') : t('form.noThread')}
+                  untitledLabel={t('form.untitledThread')}
+                  searchable
+                  searchPlaceholder={t('form.searchThread')}
+                  onSelect={(thread) => setThreadId(thread.id)}
+                  renderMeta={(thread) => {
+                    const name = thread.agentId ? agentNames.get(thread.agentId) : undefined;
+                    return name ? (
+                      <span className="text-muted-foreground max-w-24 shrink-0 truncate text-[10px]">
+                        {name}
+                      </span>
+                    ) : null;
+                  }}
+                  trigger={
+                    <ThreadPickerTrigger
+                      label={selectedThread ? selectedThreadLabel : undefined}
+                      placeholder={t('form.targetThreadPlaceholder')}
+                      invalid={errors.thread || undefined}
+                      title={selectedThread ? selectedThreadLabel : t('form.targetThreadPlaceholder')}
+                    />
+                  }
+                />
                 {errors.thread
                   ? <p className="text-xs text-destructive">{t('form.errors.thread')}</p>
                   : (threads?.length ?? 0) === 0 && (
