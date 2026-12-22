@@ -81,8 +81,8 @@ export function Sidebar() {
   const navItems = useMemo(() => [
     { to: '/dashboard', label: t('dashboard'), icon: LayoutDashboard },
     { to: '/apps', label: t('apps'), icon: AppWindow },
-    { to: '/agents', label: t('agents'), icon: Bot },
     { to: '/tasks', label: t('tasks'), icon: CalendarClock },
+    { to: '/agents', label: t('agents'), icon: Bot },
     { to: '/chat', label: t('chat'), icon: MessageCircle },
   ], [t]);
 
