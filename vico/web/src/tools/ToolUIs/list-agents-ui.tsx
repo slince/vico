@@ -1,8 +1,9 @@
 /**
  * list_agents 工具 UI — 渲染 Agent 清单卡片。
  *
- * 只读结果整卡自定义（completeMode="bare"）：标题 + 计数 + 每行一个可点击条目，
- * 点击直接跳到 `/agents/:id`，方便用户从对话里发现并打开某个 Agent。
+ * 完成态走 ToolCard 默认 card 模式：标题行由外壳统一提供（图标 + 标题 + 计数 + 折叠箭头，
+ * 默认折叠），折叠体只渲染清单行；每行可点击，直接跳到 `/agents/:id`，
+ * 方便用户从对话里发现并打开某个 Agent。
  */
 import type {ToolCallMessagePartComponent} from '@assistant-ui/react';
 import {useTranslation} from 'react-i18next';
@@ -51,36 +52,35 @@ function AgentRow({agent}: {agent: ListAgentsResult['agents'][number]}) {
   );
 }
 
-/** 完成态结果视图 — Agent 清单 */
+/**
+ * 完成态结果视图 — Agent 清单。
+ *
+ * 标题与计数由 ToolCard 标题行承载，这里只渲染可点击条目（或空态提示），
+ * 避免与外壳重复一层标题栏。
+ */
 function ListAgentsView({result}: {result: ListAgentsResult}) {
   const {t} = useTranslation('assistant');
 
+  // 流式结果可能暂时缺 agents 字段，按空态渲染
+  if (!result.agents?.length) {
+    return (
+      <p className="px-1 py-1 text-[12px] text-muted-foreground">
+        {t('tool.listAgents.empty')}
+      </p>
+    );
+  }
+
   return (
-    <div className="my-2 rounded-lg border border-border/60 bg-background/60">
-      <div className="flex items-center gap-2 border-b border-border/60 px-2.5 py-2">
-        <Users size={14} className="text-muted-foreground" />
-        <span className="text-[13px] font-medium">{t('tool.listAgents.title')}</span>
-        <span className="ml-auto text-[11px] text-muted-foreground">
-          {t('tool.listAgents.count', {count: result.total})}
-        </span>
-      </div>
-      {result.agents.length === 0 ? (
-        <p className="px-2.5 py-3 text-[12px] text-muted-foreground">
-          {t('tool.listAgents.empty')}
-        </p>
-      ) : (
-        <div className="max-h-64 overflow-y-auto p-1">
-          {result.agents.map((agent) => (
-            <AgentRow key={agent.id} agent={agent} />
-          ))}
-        </div>
-      )}
+    <div className="max-h-64 overflow-y-auto">
+      {result.agents.map((agent) => (
+        <AgentRow key={agent.id} agent={agent} />
+      ))}
     </div>
   );
 }
 
 /**
- * Agent 列表渲染器 — 只读卡片，固定标题 + 可点击条目。
+ * Agent 列表渲染器 — 完成态由 ToolCard 统一折叠，折叠体是可点击条目清单。
  */
 export const ListAgentsRenderer: ToolCallMessagePartComponent<ListAgentsArgs, ListAgentsResult> = ({
   status,
@@ -94,9 +94,14 @@ export const ListAgentsRenderer: ToolCallMessagePartComponent<ListAgentsArgs, Li
 }) => {
   const {t} = useTranslation('assistant');
 
+  // 计数放在标题行副标题位（与 bash 的 description、read 的路径一致），折叠时也能看到条数
+  const countSubtitle =
+    result?.total != null ? t('tool.listAgents.count', {count: result.total}) : undefined;
+
   return (
     <ToolCard
       title={t('tool.listAgents.title')}
+      subtitle={countSubtitle}
       icon={Users}
       status={status}
       result={result}
@@ -109,7 +114,6 @@ export const ListAgentsRenderer: ToolCallMessagePartComponent<ListAgentsArgs, Li
       approvalTitle={t('tool.listAgents.approvalTitle')}
       runningLabel={t('tool.listAgents.running')}
       rejectedLabel={t('tool.listAgents.rejected')}
-      completeMode="bare"
     >
       {result && <ListAgentsView result={result} />}
     </ToolCard>
