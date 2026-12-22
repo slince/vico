@@ -181,7 +181,7 @@ app.delete('/api/v1/agents/:id', (c) => {
 
 ### 2.5 路由层禁止事项
 
-- **不要在路由中写复杂业务逻辑** —— 提取到 `service/` 层
+- **不要在路由中写复杂业务逻辑** —— 提取到 `services/` 层
 - **不要直接在路由中查询数据库** —— 所有 DB 操作必须通过 service，路由只能调用 service
 - **不要裸写复杂 SQL** —— 用 Drizzle ORM 查询 API
 - **不要重复 `getAuthContext` 之后的鉴权逻辑** —— auth guard 中间件已校验 session

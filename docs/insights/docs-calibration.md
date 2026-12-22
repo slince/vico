@@ -41,8 +41,21 @@
 2. **架构文档写成「快照」而非「索引」**：`architecture.md` 复制了大量表名、函数名、协议字段，这些最容易失效。改成「分层 + 职责 + 指路」比罗列实现更耐久。
 3. **历史文档与现行文档混放**：`docs/` 下同时存在「现行规范」和「某次迁移的计划稿」，读者无法区分。现在 `AGENTS.md` 给了分流规则：现行看 `architecture.md` 与最佳实践，历史看 `insights/`。
 
-## 防漂移建议（未实施，供后续取舍）
+## 防漂移措施
 
-- 在 CI 加一个 `docs:check` 脚本：抽出文档中的路径引用做存在性校验（本次用的 20 行 Python 就够）。
+### 已落地：`pnpm docs:check`
+
+`scripts/check-docs.mjs`：抽出 `AGENTS.md`、`CLAUDE.md`、`PLAN.md`、`docs/` 现行文档中用反引号包裹的路径引用，逐个做存在性校验，失效即非零退出，可直接挂 CI。
+
+- 只校验含 `/` 的片段，纯文件名跳过；
+- 支持相对 `vico/server/src`、`vico/web/src`、`vico/web/src/components`、`packages`、`apps`、`docs` 的简写；
+- 含 `已作废/已下线/历史` 的行跳过（用于刻意保留的历史路径说明）；
+- `references/`、`assets/`、`server/index.ts` 这类目录模板单独放行。
+
+上线首跑就抓到两处真实失效：`react-best-practices.md` 的 `agent-detail/types.ts`（目录已改名 `agent-chat/cards/`）、`ts-server-best-practices.md` 的 `service/`（应为 `services/`），均已修。
+
+### 待做
+
+- 挂进 CI / pre-commit，而不是靠人记得跑。
 - `architecture.md` 里尽量写「目录/职责/入口文件」，少写字段级细节；细节交给代码注释。
-- 任何「包拆分 / 目录搬迁 / 协议替换」的 PR，模板里加一项「是否影响 `CLAUDE.md` 的目录与依赖表」。
+- 任何「包拆分 / 目录搬迁 / 协议替换」的 PR，模板里加一项「是否跑了 `pnpm docs:check`」。

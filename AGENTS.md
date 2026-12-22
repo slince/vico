@@ -24,6 +24,7 @@
 - **注释**：导出函数/组件/类型写 JSDoc；关键逻辑行写行注释说明意图。
 - **前端**：每个数据驱动组件覆盖 加载 / 空 / 错误 / 正常 四态。
 - **文档沉淀**：完成关键功能后在 `docs/insights/{模块}-{功能简述}.md` 记一笔；改核心模块前先查 `docs/architecture.md`。
+- **搬迁/改名后跑 `pnpm docs:check`**：它会校验 `AGENTS.md`、`CLAUDE.md`、`docs/` 现行文档里引用的路径，失效即报错。
 
 ## 常用命令
 
@@ -34,6 +35,7 @@ pnpm dev:server     # 只起服务端
 pnpm dev:web        # 只起前端
 pnpm db:migrate     # drizzle 迁移
 pnpm app:build <id> # 构建某个轻应用前端
+pnpm docs:check     # 校验文档里引用的仓库路径是否还存在
 ```
 
 默认登录：`admin` / `admin123`（`vico/server/src/auth/seed.ts` 首次启动创建）。

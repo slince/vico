@@ -210,4 +210,4 @@ import type { DashboardStats } from './dashboard/types';
 | 页面子组件 | `PascalCase.tsx` | `dashboard/StatCard.tsx` |
 | 通用 UI 组件 | `kebab-case.tsx` | `components/ui/alert-dialog.tsx` |
 | Hook | `useXxx.ts` | `useAuth.ts` |
-| 类型 | `types.ts` | `agent-detail/types.ts` |
+| 类型 | `types.ts` | `agent-chat/cards/types.ts` |

@@ -126,6 +126,7 @@ pnpm dev:server           # 只起服务端
 pnpm dev:web              # 只起前端
 pnpm db:migrate           # drizzle 迁移
 pnpm app:build <appId>    # 构建轻应用前端
+pnpm docs:check           # 校验文档中的路径引用
 ```
 
 - 服务端配置：`vico/server/server.config.yaml`（支持 `${ENV_VAR}` 插值）

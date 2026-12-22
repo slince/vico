@@ -8,7 +8,8 @@
     "dev:web": "pnpm --filter @vico/web dev",
     "db:migrate": "pnpm --filter @vico/server db:migrate",
     "skill:install": "pnpm --filter @vico/server skill:install",
-    "app:build": "pnpm --filter @vico/server app:build"
+    "app:build": "pnpm --filter @vico/server app:build",
+    "docs:check": "node scripts/check-docs.mjs"
   },
   "packageManager": "pnpm@12.11.2"
 }
