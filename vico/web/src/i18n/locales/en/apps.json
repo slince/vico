@@ -33,5 +33,15 @@
   "loadError": "Failed to load app",
   "fullscreen": "Fullscreen",
   "exitFullscreen": "Exit fullscreen",
-  "fullscreenError": "Unable to enter fullscreen"
+  "fullscreenError": "Unable to enter fullscreen",
+  "build": "Build",
+  "buildHint": "Rebuild the frontend bundle (same as pnpm app:build)",
+  "buildSuccess": "{{name}} built in {{seconds}}s",
+  "buildFailed": "Failed to build {{name}}",
+  "buildErrorHint": "Last build failed",
+  "buildDialogTitleOk": "Build succeeded",
+  "buildDialogTitleFailed": "Build failed",
+  "buildDuration": "took {{seconds}}s",
+  "buildNoOutput": "(no output)",
+  "close": "Close"
 }

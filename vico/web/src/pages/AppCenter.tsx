@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 // 2. Third-party
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AppWindow, Boxes, Loader2, RefreshCw, Server, SquareArrowOutUpRight, Trash2 } from 'lucide-react';
+import { AppWindow, Boxes, Hammer, Loader2, RefreshCw, Server, SquareArrowOutUpRight, Trash2 } from 'lucide-react';
 
 // 3. API / Hooks / Utils
 import { api } from '@/api/client';
@@ -21,6 +21,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -33,7 +41,7 @@ import {
 } from '@/components/ui/alert-dialog';
 
 // 5. Types
-import type { LightAppSummary } from '@/types/apps';
+import type { LightAppBuildResult, LightAppSummary } from '@/types/apps';
 
 /** 应用操作类型 */
 type AppAction = 'install' | 'uninstall' | 'enable' | 'disable';
@@ -75,6 +83,10 @@ export default function AppCenter() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
+  /** 构建结果弹窗：非 null 时展示命令与输出 */
+  const [buildResult, setBuildResult] = useState<LightAppBuildResult | null>(null);
+  /** 正在构建的应用 id（区别于安装/启停的 busy） */
+  const [buildingId, setBuildingId] = useState<string | null>(null);
 
   /** 写操作仅管理员可用（安装状态是服务端全局状态） */
   const canManage = (user as { role?: string } | null)?.role === 'admin';
@@ -82,6 +94,24 @@ export default function AppCenter() {
   const { data, isLoading, isError, refetch } = useQuery<LightAppSummary[]>({
     queryKey: ['apps'],
     queryFn: () => api('/apps'),
+  });
+
+  /** 构建前端 — 阻塞式接口，结束后把输出回显到弹窗，并刷新列表拿最新 frontendBuilt/buildError */
+  const buildMutation = useMutation({
+    mutationFn: (id: string) => api<LightAppBuildResult>(`/apps/${id}/build`, { method: 'POST' }),
+    onMutate: (id: string) => setBuildingId(id),
+    onSuccess: (result, id) => {
+      setBuildResult(result);
+      const name = data?.find((item) => item.id === id)?.name ?? id;
+      if (result.ok) {
+        toast.success(t('buildSuccess', { name, seconds: (result.durationMs / 1000).toFixed(1) }));
+      } else {
+        toast.error(t('buildFailed', { name }));
+      }
+      void queryClient.invalidateQueries({ queryKey: ['apps'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+    onSettled: () => setBuildingId(null),
   });
 
   const mutation = useMutation({
@@ -250,6 +280,14 @@ export default function AppCenter() {
                   {app.error && (
                     <p className="text-[11px] leading-relaxed text-destructive/90 line-clamp-2">{app.error}</p>
                   )}
+                  {app.buildError && (
+                    <p
+                      className="text-[11px] leading-relaxed text-destructive/90 line-clamp-2"
+                      title={app.buildError}
+                    >
+                      {t('buildErrorHint')}：{app.buildError.trim().split('\n').slice(-1)[0]}
+                    </p>
+                  )}
                 </CardContent>
 
                 <CardFooter className="pt-0 flex items-center justify-between gap-2">
@@ -285,6 +323,26 @@ export default function AppCenter() {
                         {busy ? <Loader2 size={13} className="mr-1 animate-spin" /> : null}
                         {t('install')}
                       </Button>
+                    )}
+
+                    {canManage && app.hasFrontendProject && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2"
+                            disabled={busy || buildingId === app.id}
+                            aria-label={t('build')}
+                            onClick={() => buildMutation.mutate(app.id)}
+                          >
+                            {buildingId === app.id
+                              ? <Loader2 size={14} className="animate-spin" />
+                              : <Hammer size={14} />}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom">{t('buildHint')}</TooltipContent>
+                      </Tooltip>
                     )}
 
                     {app.installed && canManage && (
@@ -328,6 +386,31 @@ export default function AppCenter() {
           })}
         </div>
       )}
+
+      {/* ====================== 构建输出 ====================== */}
+      <Dialog open={buildResult !== null} onOpenChange={(open) => !open && setBuildResult(null)}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>
+              {buildResult?.ok ? t('buildDialogTitleOk') : t('buildDialogTitleFailed')}
+            </DialogTitle>
+            <DialogDescription>
+              {buildResult && (
+                <>
+                  <code className="mr-2 rounded bg-muted px-1 py-0.5 text-[11px]">{buildResult.command}</code>
+                  {t('buildDuration', { seconds: (buildResult.durationMs / 1000).toFixed(1) })}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <pre className="max-h-[50vh] overflow-auto rounded-lg bg-muted/60 p-3 text-[11px] leading-relaxed whitespace-pre-wrap break-all">
+            {buildResult?.output?.trim() || t('buildNoOutput')}
+          </pre>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBuildResult(null)}>{t('close')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -57,6 +57,8 @@ export interface LightAppSummary {
   enabled: boolean;
   /** 是否包含前端构建产物 */
   hasFrontend: boolean;
+  /** 目录里是否有可构建的前端工程（有 build 脚本或 vite 配置） */
+  hasFrontendProject: boolean;
   /** 是否声明后端入口 */
   hasServer: boolean;
   /** 前端是否已构建（dist 入口文件存在） */

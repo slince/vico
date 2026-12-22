@@ -22,7 +22,13 @@ import type {
   LightAppManifest,
   LightAppSummary,
 } from './types.js';
-import { buildApp, verifyApp, type AppBuildResult, type AppVerifyReport } from './builder.js';
+import {
+  buildApp,
+  hasFrontendProject,
+  verifyApp,
+  type AppBuildResult,
+  type AppVerifyReport,
+} from './builder.js';
 import {
   expandPath,
   parseAppManifest,
@@ -424,6 +430,7 @@ export class AppManager {
       installed: Boolean(state?.installed),
       enabled: Boolean(state?.installed && state?.enabled),
       hasFrontend: existsSync(resolve(dir, manifest.frontend?.dist ?? 'dist')),
+      hasFrontendProject: hasFrontendProject(dir),
       hasServer: Boolean(serverEntry),
       frontendBuilt: existsSync(frontendEntry),
       devUrl: manifest.dev?.url,

@@ -33,5 +33,15 @@
   "loadError": "應用載入失敗",
   "fullscreen": "全螢幕展示",
   "exitFullscreen": "退出全螢幕",
-  "fullscreenError": "無法進入全螢幕"
+  "fullscreenError": "無法進入全螢幕",
+  "build": "建置",
+  "buildHint": "重新建置前端產物（等同於 pnpm app:build）",
+  "buildSuccess": "「{{name}}」建置完成（{{seconds}}s）",
+  "buildFailed": "「{{name}}」建置失敗",
+  "buildErrorHint": "上次建置失敗",
+  "buildDialogTitleOk": "建置成功",
+  "buildDialogTitleFailed": "建置失敗",
+  "buildDuration": "耗時 {{seconds}}s",
+  "buildNoOutput": "（無輸出）",
+  "close": "關閉"
 }

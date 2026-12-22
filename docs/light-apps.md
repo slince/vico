@@ -67,6 +67,8 @@ POST /api/v1/apps/:id/build
 ```
 
 - 构建失败不抛异常，`ok=false` 且 `output` 里是合并后的 stdout/stderr 尾部（最多 8000 字符）。
+- 应用中心里，有前端工程（`build` 脚本或 `vite.config.*`）的应用在管理员视角下会多一个锤子按钮，
+  点击即调用该接口，构建完成弹出输出弹窗（命令 / 耗时 / 完整输出尾部）。
 - 安装（`POST /api/v1/apps/:id/install`）时若 `auto_build: true` 且前端入口不存在，会自动构建一次；失败只记 warning，并把输出透到 `GET /api/v1/apps` 的 `buildError` 字段，前端可直接展示。
 
 ## 校验

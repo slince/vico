@@ -18,6 +18,8 @@ export interface LightAppSummary {
   /** 是否启用（仅已安装应用有意义） */
   enabled: boolean;
   hasFrontend: boolean;
+  /** 目录里是否有可构建的前端工程（有 build 脚本或 vite 配置） */
+  hasFrontendProject: boolean;
   hasServer: boolean;
   /** 前端是否已构建（dist 入口存在） */
   frontendBuilt: boolean;
@@ -26,4 +28,21 @@ export interface LightAppSummary {
   dir: string;
   /** 清单解析/校验错误；存在时不可安装 */
   error?: string;
+  /** 最近一次构建失败时的输出尾部（服务端内存缓存的构建结果） */
+  buildError?: string;
+}
+
+/** `POST /api/v1/apps/:id/build` 的返回结构 */
+export interface LightAppBuildResult {
+  id: string;
+  ok: boolean;
+  /** 实际执行的命令，如 `pnpm build` */
+  command: string;
+  durationMs: number;
+  /** 合并后的 stdout + stderr（超长时保留尾部） */
+  output: string;
+  /** 构建后前端入口是否存在 */
+  frontendBuilt: boolean;
+  /** 前端入口绝对路径 */
+  entry: string;
 }

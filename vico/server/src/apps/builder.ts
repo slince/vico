@@ -63,6 +63,27 @@ export function detectRunner(dir: string): string {
 }
 
 /**
+ * 目录里是否有可构建的前端工程：`package.json` 声明了 `build` 脚本，
+ * 或存在 `vite.config.*`（未声明脚本时回退 `vite build`）。
+ *
+ * @param dir 应用目录
+ */
+export function hasFrontendProject(dir: string): boolean {
+  const pkgPath = join(dir, 'package.json');
+  if (existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { scripts?: Record<string, string> };
+      if (pkg.scripts?.build) return true;
+    } catch {
+      // 坏掉的 package.json 继续往后探测 vite 配置
+    }
+  }
+  return ['vite.config.ts', 'vite.config.js', 'vite.config.mjs'].some((file) =>
+    existsSync(join(dir, file)),
+  );
+}
+
+/**
  * 在应用目录执行前端构建（不抛错，结果全部走返回值）。
  *
  * @param dir 应用目录绝对路径
