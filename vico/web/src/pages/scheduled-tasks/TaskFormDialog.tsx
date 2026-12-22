@@ -460,6 +460,7 @@ export function TaskFormDialog({ open, onOpenChange, task, onSaved }: TaskFormDi
               <div className="space-y-2">
                 <Label>{t('form.targetThread')}</Label>
                 <ThreadPicker
+                  inline
                   threads={threads ?? []}
                   activeThreadId={threadId || undefined}
                   ungroupedLabel={t('form.agentSessionsGroup')}

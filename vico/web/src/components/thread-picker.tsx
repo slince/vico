@@ -91,6 +91,14 @@ export interface ThreadPickerProps {
   searchPlaceholder?: string;
   /** 触发元素，需能接收 ref（Button / 自定义按钮） */
   trigger: ReactNode;
+  /**
+   * 不使用浮层（Portal），改为在触发器下方就地展开。
+   *
+   * Radix Popover 的浮层挂在 document.body 上，放进 Radix Dialog 后会被弹窗的
+   * 焦点陷阱与 body 指针事件锁影响（点开无反应）；弹窗内的表单场景用这个模式，
+   * 视觉与浮层版一致。
+   */
+  inline?: boolean;
   /** 弹出层宽度类名 */
   className?: string;
 }
@@ -117,6 +125,7 @@ export function ThreadPicker({
   searchable,
   searchPlaceholder,
   trigger,
+  inline,
   className,
 }: ThreadPickerProps) {
   const [open, setOpen] = useState(false);
@@ -179,6 +188,24 @@ export function ThreadPicker({
     el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
   };
 
+  // 就地模式没有 Radix 的 DismissableLayer，自己兜一层「点外面 / Esc 收起」
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!inline || !open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [inline, open]);
+
   const pick = (thread: ThreadPickerItem) => {
     setOpen(false);
     onSelect(thread);
@@ -187,14 +214,8 @@ export function ThreadPicker({
   const labelOf = (thread: ThreadPickerItem): ReactNode =>
     resolveTitle ? resolveTitle(thread) : thread.title?.trim() || untitledLabel;
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent
-        align="end"
-        sideOffset={6}
-        className={cn('w-72 overflow-hidden rounded-xl p-0', className)}
-      >
+  const panel = (
+    <>
         {/* tab 条 — 工作区分组，可横向滚动 / 滑动 */}
         <div
           ref={tabStripRef}
@@ -295,6 +316,40 @@ export function ThreadPicker({
             </button>
           </div>
         )}
+    </>
+  );
+
+  // 就地展开 — 弹窗内使用，避免 Portal 与 Dialog 的焦点 / 指针事件冲突
+  if (inline) {
+    return (
+      <div ref={wrapperRef} className="relative">
+        <div className="contents" onClick={() => setOpen((value) => !value)}>
+          {trigger}
+        </div>
+        {open && (
+          <div
+            data-slot="thread-picker-panel"
+            className={cn(
+              'border-border bg-popover text-popover-foreground absolute top-full right-0 z-50 mt-1 w-72 overflow-hidden rounded-xl border shadow-md',
+              className,
+            )}
+          >
+            {panel}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={6}
+        className={cn('w-72 overflow-hidden rounded-xl p-0', className)}
+      >
+        {panel}
       </PopoverContent>
     </Popover>
   );
