@@ -330,7 +330,9 @@ export function ThreadPicker({
           <div
             data-slot="thread-picker-panel"
             className={cn(
-              'border-border bg-popover text-popover-foreground absolute top-full right-0 z-50 mt-1 w-72 overflow-hidden rounded-xl border shadow-md',
+              // 向上展开 + 左对齐：避免撑开弹窗高度，也不容易被 DialogContent 的
+              // overflow-y-auto 裁掉底部
+              'border-border bg-popover text-popover-foreground absolute bottom-full left-0 z-50 mb-1 w-72 overflow-hidden rounded-xl border shadow-md',
               className,
             )}
           >
