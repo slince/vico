@@ -19,6 +19,8 @@ export interface EarlierPagesState {
   nextCursor?: string;
   /** 是否有一页正在加载 */
   loading: boolean;
+  /** 上一次加载失败的提示（成功后清空） */
+  error?: string;
 }
 
 const EMPTY_STATE: EarlierPagesState = {ready: false, hasMore: false, loading: false};

@@ -49,11 +49,16 @@ export function useEarlierPages(): UseEarlierPagesResult {
     if (!threadId) return;
     const snapshot = getEarlierPages(threadId);
     const loader = getEarlierPageLoader(threadId);
-    if (!loader || snapshot.loading || !snapshot.hasMore || !snapshot.nextCursor) return;
+    if (snapshot.loading || !snapshot.hasMore || !snapshot.nextCursor) return;
+    if (!loader) {
+      // 首屏历史还没登记取数依赖（正常不会发生，一旦发生必须留痕，否则点击完全静默）
+      console.warn('[vico] load earlier messages: page loader not registered', {threadId});
+      return;
+    }
     // 运行中不翻页：import 会替换整个消息仓库，正在流式的消息会丢
     if (aui.thread.getState().isRunning) return;
 
-    setEarlierPages(threadId, {loading: true});
+    setEarlierPages(threadId, {loading: true, error: undefined});
     try {
       const page = await loader.transport.loadMessages(threadId, {
         turns: loader.pageSize,
@@ -65,9 +70,13 @@ export function useEarlierPages(): UseEarlierPagesResult {
         hasMore: page.hasMore,
         nextCursor: page.nextCursor,
         loading: false,
+        error: undefined,
       });
     } catch (error) {
-      setEarlierPages(threadId, {loading: false});
+      setEarlierPages(threadId, {
+        loading: false,
+        error: error instanceof Error ? error.message : String(error),
+      });
       console.error('[vico] load earlier messages failed', error);
     }
   }, [aui, threadId]);

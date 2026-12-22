@@ -75,6 +75,7 @@
     "delete": "Delete",
     "loadEarlier": "Load earlier messages",
     "loadingEarlier": "Loading earlier messages…",
+    "loadEarlierFailed": "Failed to load earlier messages",
     "atEarliest": "Beginning of conversation"
   },
   "attachment": {

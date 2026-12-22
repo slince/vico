@@ -49,9 +49,10 @@ export function createHistoryAdapter({
     // 那一次重置会把刚发出的用户消息清掉。每个线程体各自挂一个 runtime，不需要靠 scope 切会话。
     async load() {
       if (!isRemoteThreadId(threadId)) return ExportedMessageRepository.fromArray([]);
-      // 登记翻页依赖，供 useEarlierPages() 拉更早的页
-      registerEarlierPageLoader(threadId, {transport, pageSize});
+      // 先清空上一轮状态（reset 会连取数依赖一起删掉），再登记本轮的翻页依赖 —— 顺序不能反，
+      // 否则刚登记的 loader 会被 reset 擦掉，UI 上「加载更早」点了没反应
       resetEarlierPages(threadId);
+      registerEarlierPageLoader(threadId, {transport, pageSize});
       setEarlierPages(threadId, {loading: true});
       const page = await transport.loadMessages(threadId, {turns: pageSize});
       setEarlierPages(threadId, {

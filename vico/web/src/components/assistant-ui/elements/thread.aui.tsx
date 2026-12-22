@@ -302,7 +302,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({
  */
 const EarlierMessagesLoader: FC = () => {
   const {t} = useTranslation("assistant");
-  const {ready, hasMore, loading, loadEarlier} = useEarlierPages();
+  const {ready, hasMore, loading, error, loadEarlier} = useEarlierPages();
   const isRunning = useAuiState((s) => s.thread.isRunning);
   const messageCount = useAuiState((s) => s.thread.messages.length);
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -336,7 +336,7 @@ const EarlierMessagesLoader: FC = () => {
   };
 
   return (
-    <div ref={anchorRef} className="flex justify-center py-2">
+    <div ref={anchorRef} className="flex flex-col items-center gap-1 py-2">
       {hasMore ? (
         <Button
           variant="ghost"
@@ -350,6 +350,12 @@ const EarlierMessagesLoader: FC = () => {
       ) : (
         <span className="text-muted-foreground/60 text-xs">
           {t("thread.atEarliest")}
+        </span>
+      )}
+      {/* 失败不再静默：把原因摆在按钮下面，点一次就能看见 */}
+      {error && (
+        <span className="text-destructive text-xs">
+          {t("thread.loadEarlierFailed")}: {error}
         </span>
       )}
     </div>
