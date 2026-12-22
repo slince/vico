@@ -1,7 +1,7 @@
 # UI 组件文档
 
-> 路径: `packages/web/src/components/ui/`  
-> 入口: `packages/web/src/components/ui/index.tsx`（barrel export）  
+> 路径: `vico/web/src/components/ui/`  
+> 入口: `vico/web/src/components/ui/index.tsx`（barrel export）  
 > 基于 [shadcn](https://ui.shadcn.com/) 体系，使用 [radix-rhea](https://github.com/shadcn/rhea) 风格变体
 
 ## 技术栈
@@ -10,7 +10,7 @@
 |---|---|
 | 框架 | React 19 |
 | 构建 | Vite 6 |
-| 语言 | TypeScript 5.6 |
+| 语言 | TypeScript 5.9（catalog 统一版本） |
 | 样式 | Tailwind CSS v4 + tw-animate-css + tailwind-merge + clsx |
 | 变体系统 | class-variance-authority (CVA) |
 | 图标 | lucide-react |
@@ -34,7 +34,7 @@
 
 ---
 
-## 组件清单（共 56 个组件组，200+ 导出）
+## 组件清单（当前 `vico/web/src/components/ui/` 下 59 个组件文件；下文按组件组分节，个别文件可能未单独成节）
 
 ### 1. Accordion — 手风琴
 

@@ -1,163 +1,120 @@
-# Coding Agent 能力补齐计划
+# Coding Agent 能力补齐计划（含落地状态）
 
-## 背景
+> 校准时间：2026-12-22。原计划写于 `packages/agent/src/tool/builtin/**` 时代，工具包后来已拆分为 `@vico/tool` / `@vico/fs-tool` / `@vico/bash-tool` / `@vico/browser-tool`，本版已按现行结构更新路径，并标注每项的真实落地状态。
+>
+> 状态标记：✅ 已落地（可能与原方案不同）｜🚧 部分落地｜⛔ 未做 / 决定不做
 
-当前 Vico 已有基本 Agent 引擎和 13 个内置工具，但要支持 coding agent 场景还有以下缺口需要补齐（已排除 #3 命令级审批粒度）。
+## 状态总览
 
-## Phase 1: 基础修复（必须先做）
+| 项 | 内容 | 状态 | 现在在哪 |
+|---|---|---|---|
+| 1.1 | 统一路径解析 | ✅（方案变更） | `packages/utils/src/workspace-path.ts` |
+| 1.2 | workspace 打通 / 工具过滤 | ✅（方案变更） | `packages/boot/src/providers/fs-provider.ts`、`packages/fs-tool/src/fs-tool-selection-processor.ts` |
+| 2.1 | Git 工具套件 | ⛔ | 用 `bash` 直接跑 git，未做专用工具 |
+| 2.2 | HTTP 请求工具 | ✅ | `packages/tool/src/builtin/web-fetch-tool.ts` |
+| 2.3 | edit 行号模式 | ⛔（决定不改） | 保持精确字符串替换：`packages/fs-tool/src/edit-tool.ts` |
+| 3.1 | bash 工具改进 | 🚧 | `packages/bash-tool/`（已拆分，exitCode/ssh 已做，dryRun/session 流式未做） |
+| 3.2 | 包管理工具 | ⛔ | 未做 |
+| 3.3 | 任务规划工具 | ✅ | `packages/tool/src/builtin/todo-tool.ts` |
+| 4.1 | LSP 集成 | ⛔ | 未做 |
+| 4.2 | Skill 脚本执行 | ⛔（方案变更） | 技能改为 `SKILL.md` + `skill_read` 渐进披露，脚本用 `bash` 跑 |
+| 4.3 | 子 Agent 委托 | ✅ | `packages/agent/src/tools/delegate-tool.ts` |
+| 4.4 | 浏览器工具 | ✅ | `packages/browser-tool/` |
 
-### 1.1 修复路径 containment 绕过
+---
 
-**现状**: 6 个文件工具各自复制了一份 `resolvePath()`，绝对路径（以 `/` 开头）直接放行，可访问系统任意文件。
+## Phase 1: 基础修复
 
-**方案**:
-- 新增 `packages/agent/src/tool/builtin/workspace.ts`，导出统一的 `resolveWorkspacePath(workspace, targetPath)` 函数
-- 修改逻辑：绝对路径也必须 resolve 后检查是否在 workspace 内，不在则抛错
-- 保留一个允许列表的扩展点（如允许读取 `/usr/bin` 下的系统工具信息）
-- 将所有 6 个文件工具的 resolvePath 替换为统一调用
+### 1.1 统一路径解析 ✅（方案变更）
 
-### 1.2 打通服务端 workspace 和 builtin_tools 配置
+**原问题**：6 个文件工具各自复制 `resolvePath()`。
 
-**现状**: 
-- `chat.ts` 创建 agent 时从不设置 `workspace`，导致文件工具永不可用
-- `builtin_tools` DB 字段已存储但从未被读取/消费
+**实际落地**：统一函数在 `@vico/utils`，供所有 fs 工具调用。
 
-**方案**:
-- `getAgentRuntimeConfig()` 返回 `workspace`（来自 `server.config.yaml` 的 `workspace.base_path`）和 `builtin_tools`
-- `chat.ts` 中将 workspace 和工具过滤传入 AgentConfig
-- 实现 `filterBuiltinTools(config, builtinToolsConfig)` 函数，根据 DB 配置决定启用/禁用哪些内置工具
+- `resolveToolPath(workspace, path)` — 相对路径基于 workspace 解析；绝对路径（含 `~`）直接放行；相对路径但缺 workspace 时报明确错误。
+- `displayPath(workspace, absPath)` — workspace 内显示相对路径，其余原样返回。
+- `resolveWorkspacePath()` 保留但已 `@deprecated`。
+
+**与原方案的差异**：原方案要求「绝对路径也必须落在 workspace 内，否则抛错」（containment）。实际设计反转为**不做收容**——Agent 需要访问 workspace 之外的系统路径（如读取项目外的配置、执行系统工具）。安全边界改由**审批模式**承担（见 1.2 / 工具审批），而非路径收容。
+
+### 1.2 workspace 与工具启用 ✅（方案变更）
+
+**原问题**：`chat.ts` 从不设置 workspace，文件工具永不可用；DB 的 `builtin_tools` 字段从未被消费。
+
+**实际落地**：
+
+- workspace 来自配置段 `fs.base_path`，由 `@vico/boot` 的 `fsProvider` 展开 `~` 后绑定为 token `workspace` / `filesystem`。
+- 线程级工作区可绑定，`/api/v1/threads/:threadId/fs/*` 与终端都以它为准。
+- 工具不再用 DB 白名单过滤，改为 **tag + 上下文处理器**：工具标 `requires-workspace`，由 `fsToolSelectionProcessor`（`agent.context-processor` 标签）按会话情况决定文件工具组是否进入本轮工具集。
+- `agents` 表已无 `builtin_tools` 字段（现有关联字段：`model_id`、`rag_mode`、`max_steps`、`kb_id`、`voice_*`、`card_config`）。
 
 ---
 
 ## Phase 2: 核心 Coding 工具
 
-### 2.1 Git 工具套件
+### 2.1 Git 工具套件 ⛔
 
-**新增文件**: `packages/agent/src/tool/builtin/git/`
+未实现专用 `git_*` 工具。当前由 `bash` 工具直接执行 `git status/diff/log/commit`，模型自行解析输出；Windows 下 `packages/bash-tool/src/resolve-git-bash.ts` 只负责定位 Git Bash 以便执行 shell，不是 Git 工具。
 
-| 工具 | kind | policy | 功能 |
-|------|------|--------|------|
-| git_status | readonly | auto | `git status --porcelain`，解析为结构化 JSON |
-| git_diff | readonly | auto | `git diff`（支持 staged/unstaged/文件），输出 diff 文本 |
-| git_log | readonly | auto | `git log --oneline -N`，返回 commit 列表 |
-| git_commit | mutation | on-request | 创建 commit，需 message 参数 |
-| git_branch | readonly | auto | 列出 / 创建 / 切换分支 |
-| git_checkout | file_change | on-request | 切换分支或恢复文件 |
+**保留理由**：git 输出形态稳定、命令组合多，专用工具收益有限且维护成本高。若要做，应作为独立包 `@vico/git-tool`，而不是塞进 builtin。
 
-**实现方式**: 每个工具在 workspace 目录执行对应 git 命令，使用 `execSync`，解析输出为结构化结果。
+### 2.2 HTTP 请求工具 ✅
 
-### 2.2 HTTP 请求工具
+`packages/tool/src/builtin/web-fetch-tool.ts`：method / headers / body / timeout，仅 HTTP(S)，大响应截断。
 
-**新增文件**: `packages/agent/src/tool/builtin/web-fetch-tool.ts`
+### 2.3 edit 行号编辑模式 ⛔（决定不改）
 
-| 工具 | kind | policy | 功能 |
-|------|------|--------|------|
-| web_fetch | readonly | on-request | 发起 HTTP 请求，返回响应体（文本/JSON） |
-
-- 支持 method、headers、body、timeout 参数
-- 自动截断大响应（默认 100KB）
-- 仅允许 HTTP/HTTPS URL
-
-### 2.3 增强 edit 工具（线号编辑 + 多文件）
-
-**修改文件**: `packages/agent/src/tool/builtin/edit-tool.ts`
-
-- 在现有字符串替换模式基础上，新增 **行号编辑模式**：
-  - `startLine` / `endLine` 参数指定行范围（1-based）
-  - `newContent` 替换指定行内容（空字符串 = 删除行）
-  - `insertAt` 参数支持在指定行后插入新行
-- 输出中包含行号标注的 diff
+`packages/fs-tool/src/edit-tool.ts` 只保留精确字符串替换（`oldString` → `newString`，含换行归一化与未命中提示），输出带行号上下文。行号模式与字符串模式并存会让模型选错模式、且容易在并发编辑下错位，故放弃。
 
 ---
 
 ## Phase 3: 高级工具
 
-### 3.1 bash 工具改进
+### 3.1 bash 工具改进 🚧
 
-**修改文件**: `packages/agent/src/tool/builtin/bash-tool.ts`
+已拆分到 `packages/bash`（解析/策略/执行抽象）+ `packages/bash-tool`（工具壳）+ `packages/bash-ssh`（远端）。
 
-- 将 `exec()` 改为 `spawn()`，支持流式输出（通过 session poll 获取增量输出）
-- 输出中明确包含 exit code
-- 添加 `dryRun` 参数：仅显示将执行的命令，不实际运行
-- 添加 session 超时自动清理（默认 10 分钟）
-- 修复同 session_id 重复 run 导致旧进程泄漏的问题
+- ✅ 输出明确含 `exitCode`（`number | null`）
+- ✅ `bash.backend` 支持 `local` / `ssh` 两种执行后端
+- ✅ 以会话 workspace 为 cwd
+- ⛔ `dryRun` 参数未做
+- ⛔ 流式增量输出 / session 轮询未做（改为终端 WebSocket 承担长连接交互场景）
 
-### 3.2 包管理工具
+### 3.2 包管理工具 ⛔
 
-**新增文件**: `packages/agent/src/tool/builtin/package-tools.ts`
+未做 `package_install` / `package_run`。理由：等价于「跑一条 shell 命令」，用 `bash` + 审批即可，单独封装只是多一层维护。
 
-| 工具 | kind | policy | 功能 |
-|------|------|--------|------|
-| package_install | command | on-request | 检测包管理器(npm/yarn/pnpm/pip)，安装依赖 |
-| package_run | command | on-request | 执行 package.json scripts 或 pip 命令 |
+### 3.3 任务规划工具 ✅
 
-### 3.3 任务规划工具
-
-**新增文件**: `packages/agent/src/tool/builtin/todo-tool.ts`
-
-| 工具 | kind | policy | 功能 |
-|------|------|--------|------|
-| todo_write | mutation | auto | 创建/更新结构化任务列表，用于多步任务跟踪 |
-
-- 输入：tasks 数组 `[{id, content, status}]`
-- 输出：当前完整任务列表
-- 纯内存存储，per-turn 生命周期
+`packages/tool/src/builtin/todo-tool.ts`：`todo_write` 维护结构化任务列表，用于多步任务跟踪。
 
 ---
 
 ## Phase 4: 高级能力
 
-### 4.1 实现 LSP 集成
+### 4.1 LSP 集成 ⛔
 
-**修改文件**: `packages/agent/src/tool/builtin/lsp-tool.ts`
+未实现。当前代码理解能力由 `fs-tool`（read/glob/grep）+ `bash`（tsc/eslint/vitest 等）承担。
 
-- 新增 `lsp_start` 子命令：启动语言服务器进程（通过 `spawn`），管理与 LSP 进程的 JSON-RPC 通信
-- 实现 `diagnostics` action：发送 `textDocument/didOpen` + `textDocument/diagnostic` 请求
-- 实现 `go_to_definition` action：发送 `textDocument/definition` 请求
-- 实现 `completions` action：发送 `textDocument/completion` 请求
-- LSP 进程按文件语言自动选择（从 workspace 的 `lsp` 配置读取映射表）
-- 用作 `execSync`/`spawn` 的子进程管理
+### 4.2 Skill 脚本执行 ⛔（方案变更）
 
-### 4.2 Skill 脚本执行
+技能体系整体换掉了：不再是 `manifest.json + tools.ts` 的可执行插件，而是 **`SKILL.md` 文档 + 渐进披露**（见 `packages/skill`）：
 
-**新增文件**: `packages/agent/src/skill/tool/skill-execute.ts`
+- 提示词里只注入技能名与描述，模型按需调用 `skill_read` 读正文、`skill_list` 列举；
+- 技能目录可带 `scripts/`，需要执行时走 `bash` 工具，天然复用审批策略，不再单开 `skill_execute`。
 
-| 工具 | kind | policy | 功能 |
-|------|------|--------|------|
-| skill_execute | command | on-request | 执行 skill scripts 目录下的脚本 |
+### 4.3 子 Agent / 委托 ✅
 
-- 输入：skillName + scriptName + args
-- 在 workspace 中执行，使用 bash 执行
-- 限制只能执行 Skill.scripts 中列出的文件
+`packages/agent/src/tools/delegate-tool.ts`（含 `delegate-prompts.ts`）：子 Agent 继承父级模型与 workspace 等配置，使用受限工具集，结果回传父 Agent。
 
-### 4.3 子 Agent / 委托机制
+### 4.4 浏览器工具 ✅
 
-**修改文件**: `packages/agent/src/tool/tool-broker.ts` + 新增 delegate 工具
-
-- 创建 `DelegateTool`（kind: `delegate`）：可创建子 agent 执行独立子任务
-- 子 agent 继承父 agent 的部分配置（model、workspace），但可使用更受限的工具集
-- ToolBroker 中 delegate 类型工具按顺序执行（与 mutation 同级）
-- 子 agent 的 conversation 回传给父 agent
-
-### 4.4 浏览器工具
-
-**新增文件**: `packages/agent/src/tool/builtin/browser-tool.ts`
-
-| 工具 | kind | policy | 功能 |
-|------|------|--------|------|
-| browser_navigate | command | on-request | 导航到 URL |
-| browser_snapshot | readonly | auto | 获取页面 accessibility snapshot |
-| browser_click | command | on-request | 点击页面元素 |
-
-- 基于 Playwright，需按需安装 `playwright` 依赖
-- 浏览器实例按 session 管理
+`packages/browser-tool/`：`browser_navigate` / `browser_snapshot` / `browser_click`，基于 Playwright，浏览器实例按会话管理。
 
 ---
 
-## 实施顺序
+## 后续待办（按当前架构重排）
 
-```
-Phase 1 (基础修复) → Phase 2 (核心工具) → Phase 3 (高级工具) → Phase 4 (高级能力)
-```
-
-每个 Phase 内部的工具可并行开发。
+1. **LSP 轻量版**：只做 `diagnostics`（打开文件→取诊断），不做补全/跳转。落在新包 `@vico/lsp-tool`，由 boot 按配置装配。
+2. **Git 只读工具**（可选）：`git_status` / `git_diff` / `git_log` 三个只读工具，减少模型解析自由文本的错误率；写操作仍走 `bash` + 审批。
+3. **bash 流式输出**：若需要长命令实时回显，复用 `@vico/terminal` 的会话回放机制，而不是在工具里加轮询。
