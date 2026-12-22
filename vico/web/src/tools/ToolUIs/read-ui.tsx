@@ -104,6 +104,7 @@ export const ReadRenderer: ToolCallMessagePartComponent<ReadArgs, ReadResult> = 
       resume={resume}
       addResult={addResult}
       respondToApproval={respondToApproval}
+      runningLabel={t('tool.fileRead.running')}
     >
       {result && args && <ReadView result={result} args={args} />}
     </ToolCard>

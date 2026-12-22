@@ -130,6 +130,7 @@
         "glob": "查找檔案",
         "grep": "搜尋內容"
       },
+      "running": "正在讀取檔案...",
       "noMatch": "未找到符合項目",
       "copy": "複製檔案內容",
       "startLine": "起始行 {{line}}"
@@ -139,6 +140,7 @@
         "write": "寫入檔案",
         "edit": "編輯檔案"
       },
+      "running": "正在套用修改...",
       "created": "已建立",
       "updated": "已更新",
       "lines": "{{n}} 行",

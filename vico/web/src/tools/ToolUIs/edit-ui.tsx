@@ -71,6 +71,7 @@ export const EditRenderer: ToolCallMessagePartComponent<EditArgs, EditResult> = 
       resume={resume}
       addResult={addResult}
       respondToApproval={respondToApproval}
+      runningLabel={t('tool.fileWrite.running')}
     >
       {result && <EditView result={result} />}
     </ToolCard>

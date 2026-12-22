@@ -135,6 +135,7 @@
         "glob": "查找文件",
         "grep": "搜索内容"
       },
+      "running": "正在读取文件...",
       "noMatch": "未找到匹配",
       "copy": "复制文件内容",
       "startLine": "起始行 {{line}}"
@@ -144,6 +145,7 @@
         "write": "写入文件",
         "edit": "编辑文件"
       },
+      "running": "正在应用修改...",
       "created": "已创建",
       "updated": "已更新",
       "lines": "{{n}} 行",

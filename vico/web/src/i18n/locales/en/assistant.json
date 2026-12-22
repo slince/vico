@@ -130,6 +130,7 @@
         "glob": "Find Files",
         "grep": "Search Content"
       },
+      "running": "Reading file...",
       "noMatch": "No matches found",
       "copy": "Copy file content",
       "startLine": "Line {{line}}"
@@ -139,6 +140,7 @@
         "write": "Write File",
         "edit": "Edit File"
       },
+      "running": "Applying changes...",
       "created": "Created",
       "updated": "Updated",
       "lines": "{{n}} lines",
