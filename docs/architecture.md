@@ -243,7 +243,7 @@ interface Tool {
 
 ### 13.2 路由模块（`src/api/router.ts`）
 
-`auth` `agents` `skills` `knowledge` `models` `users` `dashboard` `chat` `threads` `exec-approvals` `observability` `fs` `agent-home-fs` `providers` `terminal` `apps` `scheduled-tasks` `voice` `cards`；WebSocket 路由单独在 `src/api/ws/`，由 `app.ts` 用 `upgradeWebSocket` 注册（终端：`/api/v1/threads/:threadId/terminal/:terminalId`）。
+`auth` `agents` `skills` `knowledge` `models` `users` `roles` `dashboard` `chat` `threads` `exec-approvals` `observability` `fs` `agent-home-fs` `providers` `terminal` `apps` `scheduled-tasks` `voice` `cards`；WebSocket 路由单独在 `src/api/ws/`，由 `app.ts` 用 `upgradeWebSocket` 注册（终端：`/api/v1/threads/:threadId/terminal/:terminalId`）。
 
 关键端点：
 
@@ -261,10 +261,12 @@ interface Tool {
 | `/app-static/:appId/*` | 轻应用前端静态托管（iframe 用） |
 | `GET /api/v1/cards/:id/bundle.js`、`/data` | 卡片前端包与数据 |
 | `GET/PATCH /api/v1/scheduled-tasks…` | 定时任务 CRUD、暂停、立即运行、运行记录 |
+| `GET/POST/PATCH/DELETE /api/v1/roles…` | 自定义角色 CRUD；被成员绑定的角色禁止删除 |
+| `GET/POST/PATCH/DELETE /api/v1/users…` | 成员列表（带角色）、新增、编辑（姓名/邮箱/密码/角色）、删除；`GET /api/v1/auth/me` 返回可见权限 |
 
 ## 十四、数据表
 
-**业务表（17 张，`src/db/schema.ts`）**
+**业务表（19 张，`src/db/schema.ts`）**
 
 | 表 | 职责 |
 |---|---|
@@ -279,6 +281,7 @@ interface Tool {
 | `light_apps` | 轻应用安装与启用状态 |
 | `scheduled_tasks` / `scheduled_task_runs` | 定时任务定义与运行记录 |
 | `conversations` / `messages` | **早期会话模型，已不被当前链路使用**，保留以兼容历史数据 |
+| `roles` / `user_roles` | 自定义角色（菜单权限 JSON）与用户↔角色多对多关联；内建 admin 由 `user.role` 特判，不落此表 |
 
 **认证表（4 张，`auth-schema.ts`，better-auth 管理）**：`user`（含 `role`）、`session`、`account`、`verification`。
 
@@ -295,7 +298,7 @@ interface Tool {
 | `/apps`、`/apps/:appId` | AppCenter / LightApp | 轻应用中心与 iframe 运行页 |
 | `/tasks`、`/tasks/:id` | ScheduledTasks | 定时任务列表与详情 |
 | `/knowledge/:id` | KnowledgeDetail | 知识库详情（嵌在设置布局里） |
-| `/settings?section=` | Settings | `general` / `users` / `models` / `threads` / `skills` / `knowledge` 分组，deep-link |
+| `/settings?section=` | Settings | `general` / `users`（成员 + 角色 Tab）/ `models` / `threads` / `skills` / `knowledge` 分组，按权限过滤，deep-link |
 | `*` | NotFound | 含已下线的 `/agents`、`/agents/:id/config` |
 
 ### 15.2 数据流

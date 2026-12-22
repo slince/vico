@@ -49,7 +49,7 @@ const THREAD_LIST_SCROLL_OPTIONS: PartialOptions = {
 };
 
 export function Sidebar() {
-  const { user, logout } = useAuth();
+  const { user, logout, permissions } = useAuth();
   const { t } = useTranslation('sidebar');
   const location = useLocation();
   const { t: tSettings } = useTranslation('settings');
@@ -79,12 +79,12 @@ export function Sidebar() {
   const isAdmin = (user as { role?: string } | null)?.role === 'admin';
 
   const navItems = useMemo(() => [
-    { to: '/dashboard', label: t('dashboard'), icon: LayoutDashboard },
-    { to: '/apps', label: t('apps'), icon: AppWindow },
-    { to: '/tasks', label: t('tasks'), icon: CalendarClock },
-    { to: '/agents', label: t('agents'), icon: Bot },
-    { to: '/chat', label: t('chat'), icon: MessageCircle },
-  ], [t]);
+    { to: '/dashboard', label: t('dashboard'), icon: LayoutDashboard, permission: 'dashboard' },
+    { to: '/apps', label: t('apps'), icon: AppWindow, permission: 'apps' },
+    { to: '/tasks', label: t('tasks'), icon: CalendarClock, permission: 'tasks' },
+    { to: '/agents', label: t('agents'), icon: Bot, permission: 'agents' },
+    { to: '/chat', label: t('chat'), icon: MessageCircle, permission: 'chat' },
+  ].filter((i) => permissions.includes(i.permission)), [t, permissions]);
 
   // Agent 一级菜单下的二级列表 — 进入 /agents 路由时自动展开
   // /agents 已下线（落到 404），只有 /agents/:id 才算在 Agent 路由内
@@ -106,15 +106,15 @@ export function Sidebar() {
     staleTime: 30_000,
   });
 
-  // 设置子项列表，与 Settings 页左侧 nav 保持一致，admin 项按角色过滤
+  // 设置子项列表，与 Settings 页左侧 nav 保持一致，按当前用户权限过滤
   const settingsItems = useMemo(() => [
-    { value: 'general', label: tSettings('general.tab'), icon: SettingsIcon, adminOnly: false },
-    { value: 'users', label: tSettings('users.tab'), icon: Users, adminOnly: true },
-    { value: 'models', label: tSettings('llm.tab'), icon: Cpu, adminOnly: false },
-    { value: 'threads', label: tSettings('threads.tab'), icon: MessageSquare, adminOnly: true },
-    { value: 'skills', label: tSettings('skills.tab'), icon: Puzzle, adminOnly: true },
-    { value: 'knowledge', label: tSettings('knowledge.tab'), icon: Database, adminOnly: true },
-  ].filter((i) => !i.adminOnly || isAdmin), [tSettings, isAdmin]);
+    { value: 'general', label: tSettings('general.tab'), icon: SettingsIcon, permission: 'settings.general' },
+    { value: 'users', label: tSettings('users.tab'), icon: Users, permission: 'settings.users' },
+    { value: 'models', label: tSettings('llm.tab'), icon: Cpu, permission: 'settings.models' },
+    { value: 'threads', label: tSettings('threads.tab'), icon: MessageSquare, permission: 'settings.threads' },
+    { value: 'skills', label: tSettings('skills.tab'), icon: Puzzle, permission: 'settings.skills' },
+    { value: 'knowledge', label: tSettings('knowledge.tab'), icon: Database, permission: 'settings.knowledge' },
+  ].filter((i) => permissions.includes(i.permission)), [tSettings, permissions]);
 
   // 会话列表仅在 Chat 路由且未折叠时展示
   const showChatSection = isChatRoute && !collapsed;

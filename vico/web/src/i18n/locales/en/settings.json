@@ -32,7 +32,16 @@
     "usernamePlaceholder": "Login username",
     "namePlaceholder": "Member name",
     "emailPlaceholder": "name@example.com",
-    "passwordPlaceholder": "At least 8 characters"
+    "passwordPlaceholder": "At least 8 characters",
+    "tabMembers": "Members",
+    "tabRoles": "Roles",
+    "memberTitle": "Members",
+    "memberDescription": "Manage platform member accounts and role assignments",
+    "editMemberTitle": "Edit Member",
+    "editMemberDesc": "Update member profile, password and roles",
+    "roles": "Roles",
+    "resetPasswordPlaceholder": "Leave blank to keep the current password",
+    "noRolesAvailable": "No roles available"
   },
   "threads": {
     "tab": "Threads"
@@ -110,5 +119,26 @@
     "speedLabel": "Speed",
     "localeLabel": "Language",
     "voiceParamsLabel": "Speech params"
+  },
+  "roles": {
+    "title": "Role Management",
+    "description": "Create custom roles and assign menu permissions to members",
+    "addRole": "Add Role",
+    "addTitle": "New Role",
+    "editTitle": "Edit Role",
+    "dialogDesc": "Choose the menus this role can access",
+    "name": "Role name",
+    "namePlaceholder": "Enter role name",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "Optional, describe the role",
+    "mainMenu": "Main menu",
+    "settingsMenu": "Settings menu",
+    "emptyTitle": "No roles",
+    "emptyDescription": "Create your first custom role",
+    "permissionCount": "{{count}} permissions",
+    "boundUsers": "{{count}} members",
+    "noDescription": "No description",
+    "confirmDeleteTitle": "Confirm Delete",
+    "confirmDeleteDesc": "Delete role \"{{name}}\"? It cannot be deleted while assigned to members."
   }
 }

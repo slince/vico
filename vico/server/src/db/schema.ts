@@ -262,6 +262,29 @@ export const thread_titles = sqliteTable('vico_threads', {
  * `scheduled_tasks` 上只留最近一次的快照字段；完整历史在这里。
  * `thread_id` 不设外键：会话被删除后执行记录仍需保留（详情里显示为「会话已删除」）。
  */
+/**
+ * 自定义角色表 — 角色勾选菜单权限，再授予用户（多对多）。
+ * 内置超级管理员不落本表：`user.role = 'admin'` 在代码层特判为全权限。
+ */
+export const roles = sqliteTable('roles', {
+  id: text('id').primaryKey(),
+  /** 角色名，如「只读成员」「运营」 */
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  /** 菜单权限 key 数组（JSON 字符串），如 ["dashboard", "chat", "settings.general"] */
+  permissions: text('permissions').notNull().default('[]'),
+  created_at: integer('created_at').notNull(),
+  updated_at: integer('updated_at').notNull(),
+});
+
+/** 用户 ↔ 角色 多对多关联表（一个用户可叠加多个角色，权限取并集） */
+export const user_roles = sqliteTable('user_roles', {
+  user_id: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  role_id: text('role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.user_id, table.role_id] }),
+}));
+
 export const scheduled_task_runs = sqliteTable('scheduled_task_runs', {
   id: text('id').primaryKey(),
   task_id: text('task_id').notNull().references(() => scheduled_tasks.id, { onDelete: 'cascade' }),

@@ -31,6 +31,7 @@ import type { ServerServiceProvider } from '../tokens.js';
 import { AppManager } from '../apps/app-manager.js';
 import {  CardCompiler } from '../cards/compiler.js';
 import { CardRegistry } from '../cards/registry.js';
+import { AuthorizationManager } from '../services/authorization/authorization-manager.js';
 import { appsSchema, cardsSchema } from '../config/schemas.js';
 
 export const servicesProvider: ServerServiceProvider = {
@@ -112,6 +113,9 @@ export const servicesProvider: ServerServiceProvider = {
       new CardRegistry(getConfig('cards'), get('logger')));
     c.register('cardCompiler', ({ get, getConfig }) =>
       new CardCompiler(getConfig('cards'), get('logger')));
+
+    // 授权服务：角色/成员角色绑定/成员资料密码更新/权限并集
+    c.register('authorizationManager', ({ get }) => new AuthorizationManager(get('db')));
 
     // 打 agent.tool 标签：由 boot 的 tool-provider 收集进容器 tools 的 extraTools
     c.register('weatherTool', () => weatherTool, { tags: [AGENT_TOOL_TAG] });

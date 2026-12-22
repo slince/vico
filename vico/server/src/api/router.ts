@@ -6,6 +6,7 @@ import { skillRoutes } from './skills.js';
 import { knowledgeRoutes } from './knowledge.js';
 import { modelRoutes } from './models.js';
 import { userRoutes } from './users.js';
+import { roleRoutes } from './roles.js';
 import { dashboardRoutes } from './dashboard.js';
 import { chatRoutes } from './chat.js';
 import { threadRoutes } from './threads.js';
@@ -26,6 +27,7 @@ export function registerRoutes(app: Hono<{ Variables: Variables }>) {
   knowledgeRoutes(app);
   modelRoutes(app);
   userRoutes(app);
+  roleRoutes(app);
   dashboardRoutes(app);
   chatRoutes(app);
   threadRoutes(app);

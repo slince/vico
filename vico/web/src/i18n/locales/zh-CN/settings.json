@@ -32,7 +32,16 @@
     "usernamePlaceholder": "登录用户名",
     "namePlaceholder": "成员姓名",
     "emailPlaceholder": "name@example.com",
-    "passwordPlaceholder": "至少 8 位"
+    "passwordPlaceholder": "至少 8 位",
+    "tabMembers": "成员",
+    "tabRoles": "角色",
+    "memberTitle": "成员列表",
+    "memberDescription": "管理平台成员账号与角色分配",
+    "editMemberTitle": "编辑成员",
+    "editMemberDesc": "修改成员资料、密码与角色",
+    "roles": "角色",
+    "resetPasswordPlaceholder": "留空则不修改密码",
+    "noRolesAvailable": "暂无可用角色"
   },
   "threads": {
     "tab": "对话记录"
@@ -110,5 +119,26 @@
     "speedLabel": "语速",
     "localeLabel": "识别语言",
     "voiceParamsLabel": "语音参数"
+  },
+  "roles": {
+    "title": "角色管理",
+    "description": "创建自定义角色并勾选菜单权限，授予成员使用",
+    "addRole": "添加角色",
+    "addTitle": "新建角色",
+    "editTitle": "编辑角色",
+    "dialogDesc": "配置该角色可访问的菜单",
+    "name": "角色名称",
+    "namePlaceholder": "输入角色名称",
+    "descriptionLabel": "描述",
+    "descriptionPlaceholder": "选填，描述角色用途",
+    "mainMenu": "主菜单",
+    "settingsMenu": "设置菜单",
+    "emptyTitle": "暂无角色",
+    "emptyDescription": "创建第一个自定义角色",
+    "permissionCount": "{{count}} 项权限",
+    "boundUsers": "{{count}} 名成员",
+    "noDescription": "暂无描述",
+    "confirmDeleteTitle": "确认删除",
+    "confirmDeleteDesc": "确定删除角色「{{name}}」吗？已分配给成员时不可删除。"
   }
 }

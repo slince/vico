@@ -26,16 +26,17 @@ export interface SettingsSection {
   value: string;
   labelKey: string;
   icon: LucideIcon;
-  adminOnly: boolean;
+  /** 可见所需的菜单权限 key（内置 admin 为全量） */
+  permission: string;
 }
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
-  { value: 'general', labelKey: 'general.tab', icon: SettingsIcon, adminOnly: false },
-  { value: 'users', labelKey: 'users.tab', icon: Users, adminOnly: true },
-  { value: 'models', labelKey: 'llm.tab', icon: Cpu, adminOnly: false },
-  { value: 'threads', labelKey: 'threads.tab', icon: MessageSquare, adminOnly: true },
-  { value: 'skills', labelKey: 'skills.tab', icon: Puzzle, adminOnly: true },
-  { value: 'knowledge', labelKey: 'knowledge.tab', icon: Database, adminOnly: true },
+  { value: 'general', labelKey: 'general.tab', icon: SettingsIcon, permission: 'settings.general' },
+  { value: 'users', labelKey: 'users.tab', icon: Users, permission: 'settings.users' },
+  { value: 'models', labelKey: 'llm.tab', icon: Cpu, permission: 'settings.models' },
+  { value: 'threads', labelKey: 'threads.tab', icon: MessageSquare, permission: 'settings.threads' },
+  { value: 'skills', labelKey: 'skills.tab', icon: Puzzle, permission: 'settings.skills' },
+  { value: 'knowledge', labelKey: 'knowledge.tab', icon: Database, permission: 'settings.knowledge' },
 ];
 
 interface SettingsLayoutProps {
@@ -48,18 +49,16 @@ interface SettingsLayoutProps {
  * 设置页布局壳：左侧分组导航 + 右侧内容。
  *
  * 供 Settings 页及 Agent/Knowledge 详情页复用，保证详情页左侧也渲染设置菜单。
+ * 菜单按当前用户权限过滤：内置 admin 全量，普通用户取角色权限并集。
  */
 export default function SettingsLayout({ activeSection, children }: SettingsLayoutProps) {
   const { t } = useTranslation('settings');
-  const { user } = useAuth();
+  const { permissions } = useAuth();
   const navigate = useNavigate();
 
-  // role 为自增列，不在 better-auth 的 User 类型里，此处做窄化断言
-  const isAdmin = (user as { role?: string } | null)?.role === 'admin';
-
   const navItems = useMemo(
-    () => SETTINGS_SECTIONS.filter((i) => !i.adminOnly || isAdmin),
-    [isAdmin],
+    () => SETTINGS_SECTIONS.filter((i) => permissions.includes(i.permission)),
+    [permissions],
   );
 
   return (
