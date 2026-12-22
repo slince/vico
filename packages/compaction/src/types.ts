@@ -4,7 +4,13 @@ import type {AgentMessage, ModelClient, ModelConfig} from '@vico/model';
 import type {CompactionSettings} from './compaction-config.js';
 
 /** 压缩触发类型：pressure（窗口压力）/ context-overflow（模型报错超限） */
-export type CompactionTrigger = 'pressure' | 'context-overflow';
+/**
+ * 压缩触发来源：
+ * - `pressure`：turn 前的阈值巡检（按窗口比例保留尾部）
+ * - `context-overflow`：模型报超限后的兜底（retainTokens=0，清空式）
+ * - `manual`：用户主动压缩（保留最近 1 个完结 turn，其余全归档；不看阈值、不需要窗口配置）
+ */
+export type CompactionTrigger = 'pressure' | 'context-overflow' | 'manual';
 
 /** 手动压缩失败分类（仅列出实际会抛出的 code） */
 export type ManualCompactionErrorCode = 'busy' | 'summary' | 'no-final-turn';

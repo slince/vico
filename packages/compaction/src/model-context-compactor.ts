@@ -85,7 +85,7 @@ export class ModelContextCompactor implements ContextCompactor {
       if (candidate.length === 0) {
         throw new ManualCompactionError('no-final-turn', 'no completed/failed/aborted turn to attach summary');
       }
-      return this.compactLocked(thread, modelClient, 'pressure', signal, candidate, { skipThreshold: true });
+      return this.compactLocked(thread, modelClient, 'manual', signal, candidate, { skipThreshold: true });
     });
   }
 
@@ -134,7 +134,7 @@ export class ModelContextCompactor implements ContextCompactor {
     try {
       if (candidate.length === 0) return null;
 
-      const { retainTokens, thresholdTokens } = this.resolveSpec(trigger);
+      const { retainTokens, thresholdTokens } = this.resolveSpec(trigger, candidate);
       const allMessages = candidate.flatMap((t) => t.messages);
       const totalTokens = measure(allMessages);
 
@@ -199,10 +199,24 @@ export class ModelContextCompactor implements ContextCompactor {
     }
   }
 
-  /** 解析 retainTokens / thresholdTokens（context-overflow 强制 retainTokens=0，bypass 阈值） */
-  private resolveSpec(trigger: CompactionTrigger): { retainTokens: number; thresholdTokens: number } {
+  /**
+   * 解析 retainTokens / thresholdTokens。
+   *
+   * - `context-overflow`：retainTokens=0（清空式），bypass 阈值
+   * - `manual`：保留最近 1 个完结 turn（其余全归档）。刻意不用窗口比例——按比例算出的保留量
+   *   在短会话里往往大于整段历史，导致「用户点了压缩却切不出 head」而提示无需压缩
+   * - `pressure`：阈值巡检，保留窗口的 retainRatio
+   */
+  private resolveSpec(
+    trigger: CompactionTrigger,
+    candidate: CandidateTurn[],
+  ): { retainTokens: number; thresholdTokens: number } {
     if (trigger === 'context-overflow') {
       return { retainTokens: 0, thresholdTokens: 0 };
+    }
+    if (trigger === 'manual') {
+      const lastTurn = candidate.at(-1);
+      return { retainTokens: lastTurn ? estimateMessages(lastTurn.messages) : 0, thresholdTokens: 0 };
     }
     if (this.modelConfig?.contextWindow === undefined) {
       throw new TargetPressureConfigError();

@@ -63,16 +63,20 @@ describe('ModelContextCompactor', () => {
     )).rejects.toThrow(TargetPressureConfigError);
   });
 
-  it('compactNow 无 contextWindow 时抛 TargetPressureConfigError（HTTP 层据此映射 400 而非 500）', async () => {
+  it('compactNow 不要求 contextWindow：缺窗口配置也能手动压缩（保留最近 1 轮）', async () => {
     const store = new InMemoryThreadStore();
-    await seed(store, ['hello']);
+    await seed(store, ['a'.repeat(600), 'b'.repeat(600)]);
+    // 刻意不传 modelConfig：手动压缩只看「有没有更早的 turn」，与模型窗口无关
     const c = new ModelContextCompactor({ thread: store });
-    await expect(c.compactNow(
+    const result = await c.compactNow(
       (await store.getThread('thread-1'))!,
       await getMessages(store, 'thread-1'),
       fakeClient(),
       new AbortController().signal,
-    )).rejects.toThrow(TargetPressureConfigError);
+    );
+    expect(result).not.toBeNull();
+    expect(result!.archivedTurnIds).toHaveLength(1);
+    expect(result!.limitTokens).toBeUndefined();
   });
 
   it('配置独立摘要模型但无 modelConfig 时抛 ManualCompactionError(summary)', async () => {
@@ -91,6 +95,31 @@ describe('ModelContextCompactor', () => {
 });
 
 describe('ModelContextCompactor 集成', () => {
+  it('短会话手动压缩也能折叠历史：不受窗口比例保留区限制（保留最近 1 轮）', async () => {
+    const store = new InMemoryThreadStore();
+    // 3 个 turn 各约 150 token，远小于 200k 窗口的 16%（≈32k 保留区）
+    await seed(store, ['a'.repeat(600), 'b'.repeat(600), 'c'.repeat(600)]);
+    const c = new ModelContextCompactor({
+      thread: store,
+      modelConfig: { provider: 'openai', model: 'gpt', apiKey: 'k', contextWindow: 200000 },
+    });
+
+    // 旧实现复用 pressure 的 retainTokens（窗口 16%）→ 整段历史都落在保留区 → 返回 null，
+    // 前端因此提示「本次无需压缩」。手动压缩应保留最近 1 轮、压掉更早的全部。
+    const result = await c.compactNow(
+      (await store.getThread('thread-1'))!,
+      await getMessages(store, 'thread-1'),
+      fakeClient(),
+      new AbortController().signal,
+    );
+    expect(result).not.toBeNull();
+    expect(result!.archivedTurnIds).toHaveLength(2);
+
+    const active = await store.getEntries('thread-1', { includeArchived: false });
+    const nonSummary = active.filter((m) => m.role !== 'summary');
+    expect(nonSummary.map((m) => m.content)).toEqual(['c'.repeat(600)]);
+  });
+
   it('compactNow 压缩除保留尾部外的 completed turn，历史只含摘要+尾部', async () => {
     const store = new InMemoryThreadStore();
     // 长文本保证 head token（约 516）明显大于摘要（约 42），shrink check 通过
