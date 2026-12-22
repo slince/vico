@@ -199,6 +199,8 @@
     "empty": "No cards yet — drop one into the cards directory",
     "size": "Width",
     "sizeFull": "Full width",
-    "sizeHalf": "Half width"
+    "sizeHalf": "Half width",
+    "resize": "Drag to resize",
+    "resetHeight": "Fit to content"
   }
 }

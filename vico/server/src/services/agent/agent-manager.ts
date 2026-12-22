@@ -277,6 +277,7 @@ export class AgentManager {
       type: card.type,
       config: card.config ?? {},
       ...(card.size ? { size: card.size } : {}),
+      ...(card.height ? { height: card.height } : {}),
     })) as AgentCardInstance[];
 
     await db.update(agents)

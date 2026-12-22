@@ -18,12 +18,17 @@ export interface AgentCardInstance {
   config: Record<string, unknown>;
   /** 宽度覆盖：不填则用 `card.json` 的 `size` */
   size?: 'half' | 'full';
+  /** 高度覆盖（px）：不填则随内容自适应；填了就固定高度、内容超高内部滚动 */
+  height?: number;
 }
 
 /** 单个 Agent 最多卡片数 */
 export const MAX_AGENT_CARDS = 12;
 /** 单张卡片配置序列化后的字节上限 */
 export const MAX_CARD_CONFIG_BYTES = 4096;
+/** 卡片高度可调范围（px） */
+export const CARD_MIN_HEIGHT = 96;
+export const CARD_MAX_HEIGHT = 900;
 
 const cardInstanceSchema = z.object({
   id: z.string().min(1).max(64),
@@ -31,6 +36,8 @@ const cardInstanceSchema = z.object({
   config: z.record(z.string(), z.unknown()).optional().default({}),
   // 非法宽度不连累整条实例：catch 成 undefined，宽度回落到清单默认值
   size: z.enum(['half', 'full']).optional().catch(undefined),
+  // 高度同理会容错：越界或非法值只是丢掉高度，卡片回到自适应
+  height: z.number().int().min(CARD_MIN_HEIGHT).max(CARD_MAX_HEIGHT).optional().catch(undefined),
 });
 
 /** 写入校验：整体替换该 Agent 的卡片列表 */
@@ -64,8 +71,9 @@ export function parseAgentCards(raw: string | null | undefined): AgentCardInstan
       id: result.data.id,
       type: result.data.type,
       config: result.data.config ?? {},
-      // 只在实例真的覆盖过宽度时才落这个字段，保持存量数据结构不变
+      // 只在实例真的覆盖过宽度/高度时才落这些字段，保持存量数据结构不变
       ...(result.data.size ? { size: result.data.size } : {}),
+      ...(result.data.height ? { height: result.data.height } : {}),
     });
   }
   return cards;

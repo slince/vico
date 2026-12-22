@@ -19,7 +19,13 @@ export interface AgentCardInstance {
   config: Record<string, unknown>;
   /** 宽度覆盖：不填则用 `card.json` 的 `size`（`half` | `full`） */
   size?: CardSize;
+  /** 高度覆盖（px）：不填随内容自适应；填了固定高度，内容超出内部滚动 */
+  height?: number;
 }
+
+/** 卡片高度可调范围（与服务端 CARD_MIN_HEIGHT / CARD_MAX_HEIGHT 对齐） */
+export const CARD_MIN_HEIGHT = 96;
+export const CARD_MAX_HEIGHT = 900;
 
 /** 单个 Agent 最多卡片数（与服务端 MAX_AGENT_CARDS 对齐） */
 export const MAX_AGENT_CARDS = 12;

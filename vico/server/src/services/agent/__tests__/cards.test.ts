@@ -53,6 +53,22 @@ describe('parseAgentCards', () => {
     expect(cards[2]).toEqual({ id: 'bad', type: 'weather', config: {} });
   });
 
+  it('高度覆盖随实例保存，越界/非法高度丢弃该字段', () => {
+    const cards = parseAgentCards(
+      JSON.stringify([
+        { id: 'tall', type: 'weather', config: {}, size: 'full', height: 320 },
+        { id: 'none', type: 'weather', config: {} },
+        { id: 'low', type: 'weather', config: {}, height: 10 },
+        { id: 'bad', type: 'weather', config: {}, height: 'auto' },
+      ]),
+    );
+    expect(cards[0]).toEqual({ id: 'tall', type: 'weather', config: {}, size: 'full', height: 320 });
+    expect(cards[1]).not.toHaveProperty('height');
+    // 越界高度只是回到自适应，实例本身保留
+    expect(cards[2]).toEqual({ id: 'low', type: 'weather', config: {} });
+    expect(cards[3]).toEqual({ id: 'bad', type: 'weather', config: {} });
+  });
+
   it('缺省 config 补成空对象', () => {
     const cards = parseAgentCards(JSON.stringify([{ id: 'c1', type: 'weather' }]));
     expect(cards[0].config).toEqual({});

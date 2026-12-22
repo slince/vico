@@ -199,6 +199,8 @@
     "empty": "还没有可用的卡片，放一张到 cards 目录即可出现",
     "size": "宽度",
     "sizeFull": "全宽",
-    "sizeHalf": "半宽"
+    "sizeHalf": "半宽",
+    "resize": "拖拽调整高度",
+    "resetHeight": "高度自适应"
   }
 }

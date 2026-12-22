@@ -32,6 +32,7 @@ import {
   MoreHorizontal,
   Plus,
   RectangleHorizontal,
+  Rows3,
   Settings2,
   Trash2,
 } from 'lucide-react';
@@ -57,6 +58,8 @@ import {cn} from '@/lib/utils';
 
 import {CardPickerDialog} from './CardPickerDialog';
 import {
+  CARD_MAX_HEIGHT,
+  CARD_MIN_HEIGHT,
   MAX_AGENT_CARDS,
   resolveLocalizedText,
   type AgentCardInstance,
@@ -84,19 +87,81 @@ class CardErrorBoundary extends Component<{children: ReactNode; fallback: ReactN
   }
 }
 
+/** 高度夹到允许区间并取整，避免拖出离谱值 */
+function clampHeight(height: number): number {
+  return Math.min(CARD_MAX_HEIGHT, Math.max(CARD_MIN_HEIGHT, Math.round(height)));
+}
+
 interface SortableCardProps {
   card: AgentCardInstance;
   entry: CardRegistryEntry;
   onConfigure: () => void;
   onSizeChange: (size: CardSize) => void;
+  onHeightChange: (height: number | undefined) => void;
   onRemove: () => void;
 }
 
-function SortableCard({card, entry, onConfigure, onSizeChange, onRemove}: SortableCardProps) {
+function SortableCard({
+  card,
+  entry,
+  onConfigure,
+  onSizeChange,
+  onHeightChange,
+  onRemove,
+}: SortableCardProps) {
   const {t} = useTranslation('agents');
   const locale = useCardLocale();
   const {attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging} =
     useSortable({id: card.id});
+  const nodeRef = useRef<HTMLDivElement | null>(null);
+  /** 未设置高度时跟随内容；设置后固定高度、内部滚动 */
+  const [draftHeight, setDraftHeight] = useState<number | undefined>(card.height);
+  const height = draftHeight;
+
+  // 外部（回滚、切换 Agent）改了高度就同步回来
+  useEffect(() => {
+    setDraftHeight(card.height);
+  }, [card.height]);
+
+  /**
+   * 底部横向把手拖拽改高度：拖动期间只更新本地 draft（不请求），
+   * 抬手才 onHeightChange 落库，避免一次拖拽打几十个 PUT。
+   */
+  const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const node = nodeRef.current;
+    if (!node) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const startY = event.clientY;
+    const startHeight = node.getBoundingClientRect().height;
+    let latest = clampHeight(startHeight);
+    const onMove = (moveEvent: PointerEvent) => {
+      latest = clampHeight(startHeight + moveEvent.clientY - startY);
+      setDraftHeight(latest);
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+      onHeightChange(latest);
+    };
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'ns-resize';
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  };
+
+  // 键盘也能调：上下箭头 ±16px，保持可访问性
+  const nudgeHeight = (delta: number) => {
+    const base = height ?? nodeRef.current?.getBoundingClientRect().height ?? CARD_MIN_HEIGHT;
+    const next = clampHeight(base + delta);
+    setDraftHeight(next);
+    onHeightChange(next);
+  };
   const Icon = cardIcon(entry.icon);
   const title = resolveLocalizedText(entry.title, locale, entry.id);
   // 实例上的 size 优先，未覆盖则用卡片清单声明的默认宽度
@@ -114,10 +179,19 @@ function SortableCard({card, entry, onConfigure, onSizeChange, onRemove}: Sortab
 
   return (
     <div
-      ref={setNodeRef}
-      style={{transform: CSS.Transform.toString(transform), transition}}
+      ref={(node) => {
+        setNodeRef(node);
+        nodeRef.current = node;
+      }}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        // 只有用户拖过高度才固定，否则完全随内容
+        height: height ? `${height}px` : undefined,
+      }}
       className={cn(
-        'group relative flex min-h-[92px] flex-col rounded-xl border bg-card p-2.5 transition-shadow',
+        'group relative flex flex-col rounded-xl border bg-card p-2.5 transition-shadow',
+        !height && 'min-h-[92px]',
         size === 'half' ? 'col-span-2 @min-[22rem]:col-span-1' : 'col-span-2',
         isDragging && 'z-10 opacity-70 shadow-lg',
       )}
@@ -143,14 +217,17 @@ function SortableCard({card, entry, onConfigure, onSizeChange, onRemove}: Sortab
           <CardMenu
             size={size}
             hasConfig={entry.config.length > 0}
+            hasHeight={height !== undefined}
             onSizeChange={onSizeChange}
+            onResetHeight={() => onHeightChange(undefined)}
             onConfigure={onConfigure}
             onRemove={onRemove}
           />
         </div>
       </div>
 
-      <div className="min-h-0 flex-1">
+      {/* 设了高度后内容超出就内部滚动，卡片本身不撑高 */}
+      <div className={cn('min-h-0 flex-1', height && 'overflow-y-auto overscroll-contain pe-0.5')}>
         <CardErrorBoundary
           fallback={
             <p className="py-3 text-center text-xs text-muted-foreground">{t('cards.renderFailed')}</p>
@@ -168,6 +245,28 @@ function SortableCard({card, entry, onConfigure, onSizeChange, onRemove}: Sortab
           )}
         </CardErrorBoundary>
       </div>
+
+      {/* 底部高度把手：悬浮/聚焦才显现，与排序手柄分开避免手势抢占 */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={t('cards.resize')}
+        tabIndex={0}
+        onPointerDown={startResize}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            nudgeHeight(-16);
+          } else if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            nudgeHeight(16);
+          }
+        }}
+        title={t('cards.resize')}
+        className="absolute inset-x-0 bottom-0 flex h-2.5 cursor-ns-resize touch-none items-center justify-center rounded-b-xl opacity-0 transition-opacity hover:bg-muted/60 focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100"
+      >
+        <span className="h-0.5 w-8 rounded-full bg-border" />
+      </div>
     </div>
   );
 }
@@ -175,13 +274,17 @@ function SortableCard({card, entry, onConfigure, onSizeChange, onRemove}: Sortab
 function CardMenu({
   size,
   hasConfig,
+  hasHeight,
   onSizeChange,
+  onResetHeight,
   onConfigure,
   onRemove,
 }: {
   size: CardSize;
   hasConfig: boolean;
+  hasHeight: boolean;
   onSizeChange: (size: CardSize) => void;
+  onResetHeight: () => void;
   onConfigure: () => void;
   onRemove: () => void;
 }) {
@@ -223,6 +326,12 @@ function CardMenu({
             {t('cards.sizeFull')}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
+        {hasHeight && (
+          <DropdownMenuItem onSelect={onResetHeight}>
+            <Rows3 className="size-4" />
+            {t('cards.resetHeight')}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={onRemove}>
           <Trash2 className="size-4" />
@@ -353,6 +462,19 @@ export function AgentCardsSection({agentId, initialCards}: AgentCardsSectionProp
                   onConfigure={() => setConfiguringId(card.id)}
                   onSizeChange={(size) =>
                     persist(cards.map((item) => (item.id === card.id ? {...item, size} : item)))
+                  }
+                  onHeightChange={(height) =>
+                    persist(
+                      cards.map((item) => {
+                        if (item.id !== card.id) return item;
+                        // undefined 代表回到「跟随内容」，要把字段真正删掉
+                        if (height === undefined) {
+                          const {height: _drop, ...rest} = item;
+                          return rest;
+                        }
+                        return {...item, height};
+                      }),
+                    )
                   }
                   onRemove={() => removeCard(card.id)}
                 />
