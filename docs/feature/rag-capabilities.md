@@ -47,14 +47,16 @@
 
 | 能力 | 用途 | Mastra | Vico |
 |---|---|---|---|
-| 本地嵌入 | ONNX 本地推理，零 API 成本，适合脱敏场景 | fastembed | fastembed |
+| 本地嵌入 | ONNX 本地推理，零 API 成本，适合脱敏场景 | fastembed | ❌ 已下线（需本地推理请自起 OpenAI 兼容嵌入服务） |
 | 云端嵌入 | 调用 OpenAI/Cohere 等云端嵌入 API | ModelRouterEmbeddingModel | OpenAI text-embedding-3-small |
 | 批量嵌入 | 单次 API 调用嵌入多个文本块，节省延迟和费用 | ✅ doEmbed(values[]) | ✅ |
 | 多模型切换 | 不同 KB 使用不同嵌入模型 | — | — |
 | 嵌入缓存 | 相同文本不重复嵌入 | — | — |
 | 稀疏向量 | BM25 / SPLADE 稀疏向量支持，用于混合搜索 | ✅ (Pg/Pinecone) | — |
 
-**Vico 现状**：已实现单模型批量嵌入，但无多模型选择、无嵌入缓存、无稀疏向量。
+**Vico 现状**：仅保留 OpenAI 兼容嵌入（单模型批量）。原 `fastembed` 本地 ONNX 提供方已下线——
+它会把 `@huggingface/transformers` + `onnxruntime-node`（约 200MB 原生包）拖进整条依赖链。
+无多模型选择、无嵌入缓存、无稀疏向量。
 
 ---
 

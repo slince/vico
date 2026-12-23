@@ -16,14 +16,16 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
-    "@huggingface/transformers": "^3",
     "mammoth": "^1",
     "pdf-parse": "^1"
   },
   "peerDependenciesMeta": {
-    "@huggingface/transformers": { "optional": true },
-    "mammoth": { "optional": true },
-    "pdf-parse": { "optional": true }
+    "mammoth": {
+      "optional": true
+    },
+    "pdf-parse": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "catalog:",

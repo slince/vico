@@ -38,7 +38,6 @@ packages/rag/
     │
     ├── embedding/                  # 嵌入器
     │   ├── index.ts                # 创建/解析 embedder 的工厂
-    │   ├── fastembed.ts            # 本地 ONNX embedder
     │   └── openai.ts               # OpenAI-compatible embedder
     │
     ├── vector-store/               # 内置向量存储
@@ -259,7 +258,7 @@ export interface RetrievalPipeline {
 - 实现 chunking（recursive 优先，取替 @mastra/rag MDocument）
 - 迁移 InMemoryVectorStore
 - 迁移 ParserRegistry + 各地 parser
-- 迁移 Embedder 接口和 fastembed/openai 实现
+- 迁移 Embedder 接口和 openai 实现（fastembed 本地 ONNX 方案已废弃，避免引入 onnxruntime-node）
 
 ### 阶段 2：实现检索管道
 - RetrievalPipeline 编排器

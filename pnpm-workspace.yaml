@@ -27,7 +27,6 @@ allowBuilds:
   electron: true
   electron-winstaller: true
   esbuild: true
-  onnxruntime-node: true
   protobufjs: true
   sharp: true
   ssh2: true
