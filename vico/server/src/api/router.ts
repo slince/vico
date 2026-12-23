@@ -20,6 +20,7 @@ import { appRoutes } from './apps.js';
 import { scheduledTaskRoutes } from './scheduled-tasks.js';
 import { voiceRoutes } from './voice.js';
 import { cardRoutes } from './cards.js';
+import { mcpRoutes } from './mcp.js';
 export function registerRoutes(app: Hono<{ Variables: Variables }>) {
   authRoutes(app);
   agentRoutes(app);
@@ -41,4 +42,5 @@ export function registerRoutes(app: Hono<{ Variables: Variables }>) {
   scheduledTaskRoutes(app);
   voiceRoutes(app);
   cardRoutes(app);
+  mcpRoutes(app);
 }

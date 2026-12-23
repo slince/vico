@@ -78,12 +78,18 @@ export class ToolRegistry {
    * clone 用于「以现有集合为起点、追加属于自己作用域的工具而不回写父注册表」，
    * 例如每个 Agent 在容器级工具集之上追加各自的 skill 工具。
    *
+   * @param extraLoaders - 仅属于副本的追加加载器（父注册表的 `entries` 数组不被修改，
+   *   因此环境级注册表不会看到这些加载器）
    * @returns 新的注册表（loader 仍按各自 dynamic 策略刷新）
    */
-  clone(): ToolRegistry {
+  clone(extraLoaders: ToolLoader | ToolLoader[] = []): ToolRegistry {
     const copy = new ToolRegistry();
     copy.base = new Map(this.base);
-    copy.entries = this.entries;
+    const extra = Array.isArray(extraLoaders) ? extraLoaders : [extraLoaders];
+    copy.entries =
+      extra.length > 0
+        ? [...this.entries, ...extra.map((loader) => ({ loader, snapshot: [], loaded: false }))]
+        : this.entries;
     copy.view = new Map(this.view);
     return copy;
   }

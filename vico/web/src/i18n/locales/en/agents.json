@@ -180,7 +180,13 @@
     "voiceInherit": "Use default",
     "voiceTimbre": "Voice",
     "voiceTimbrePlaceholder": "Leave empty to use the model default voice",
-    "voiceTimbreHint": "Provider voice ID; overrides the model default"
+    "voiceTimbreHint": "Provider voice ID; overrides the model default",
+    "mcp": "MCP tools",
+    "mcpAll": "All servers",
+    "mcpPartial": "{{n}} of {{total}} selected",
+    "mcpAllOption": "All servers (default)",
+    "mcpDisabled": "disabled",
+    "mcpEmpty": "Add an MCP server in Settings first"
   },
   "cards": {
     "add": "Add card",

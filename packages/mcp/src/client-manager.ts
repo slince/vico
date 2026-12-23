@@ -59,6 +59,10 @@ export interface McpServerTools {
 export class McpClientManager {
   private readonly options: McpClientManagerOptions;
   private readonly logger: McpLogger;
+  /** 当前 server 清单（`reconfigure` 会整体替换） */
+  private servers: McpServerConfig[];
+  /** 重配串行队列：连续保存时按调用顺序逐个生效 */
+  private reconfigureQueue: Promise<void> = Promise.resolve();
   private readonly handles = new Map<string, ServerHandle>();
   private readonly statuses = new Map<string, McpServerStatus>();
   private startPromise?: Promise<void>;
@@ -66,6 +70,7 @@ export class McpClientManager {
   constructor(options: McpClientManagerOptions) {
     this.options = options;
     this.logger = options.logger ?? silentMcpLogger;
+    this.servers = options.servers;
     for (const server of options.servers) {
       if (server.enabled === false) continue;
       this.statuses.set(server.name, {
@@ -117,14 +122,76 @@ export class McpClientManager {
   }
 
   /**
+   * 用新清单替换当前 server 集合（运行时增删改）。
+   *
+   * 按 name 做增量：只断开消失或停用的、只重连新增或传输配置变更的，其余连接原样保留。
+   * 串行化执行，避免连续保存时两个重配互相踩掉对方刚建立的连接。
+   *
+   * 注意工具集变化不会自动刷新已构建的注册表：调用方需让 MCP loader 以
+   * `dynamic: true` 装配（每 turn 读内存快照），或在重配后重建注册表。
+   *
+   * @param servers - 完整的新清单（不是增量）
+   * @returns 全部连接动作结束后的 promise
+   */
+  reconfigure(servers: McpServerConfig[]): Promise<void> {
+    this.reconfigureQueue = this.reconfigureQueue.then(() => this.applyServers(servers));
+    return this.reconfigureQueue;
+  }
+
+  private async applyServers(next: McpServerConfig[]): Promise<void> {
+    const prevByName = new Map(this.servers.map((server) => [server.name, server]));
+    const nextByName = new Map(next.map((server) => [server.name, server]));
+    this.servers = next;
+
+    // 1. 从清单里消失的：断开并清掉状态行
+    for (const name of prevByName.keys()) {
+      if (nextByName.has(name)) continue;
+      this.statuses.delete(name);
+      await this.disconnect(name);
+      this.logger.debug({server: name}, 'MCP server 已移除');
+    }
+
+    // 2. 保留 / 新增：补齐状态行，算出需要（重）连的
+    const toConnect: McpServerConfig[] = [];
+    for (const [name, server] of nextByName) {
+      const prev = prevByName.get(name);
+      if (!this.statuses.has(name)) {
+        this.statuses.set(name, {
+          name,
+          state: 'idle',
+          transport: server.transport.type,
+          toolCount: 0,
+        });
+      }
+
+      if (server.enabled === false) {
+        // 由启用变停用：断开连接但保留状态行，UI 上显示为「已停用」而非消失
+        if (prev?.enabled !== false) await this.disconnect(name);
+        this.patchStatus(name, {state: 'idle', toolCount: 0, error: undefined});
+        continue;
+      }
+
+      const transportChanged =
+        prev !== undefined &&
+        JSON.stringify(prev.transport) !== JSON.stringify(server.transport);
+      const reEnabled = prev?.enabled === false;
+      if (transportChanged || reEnabled || !this.handles.has(name)) {
+        toConnect.push(server);
+      }
+    }
+
+    await Promise.all(toConnect.map((server) => this.connect(server)));
+  }
+
+  /**
    * 重新拉取某个 server（或全部）的工具列表。
    *
    * 连接断了会重连；连接还在就只刷新 `tools/list`。
    */
   async refresh(serverName?: string): Promise<void> {
     const targets = serverName
-      ? this.options.servers.filter((s) => s.name === serverName)
-      : this.options.servers.filter((s) => s.enabled !== false);
+      ? this.servers.filter((s) => s.name === serverName)
+      : this.servers.filter((s) => s.enabled !== false);
     await Promise.all(targets.map((server) => this.connect(server)));
   }
 
@@ -157,7 +224,7 @@ export class McpClientManager {
   }
 
   private async connectAll(): Promise<void> {
-    const servers = this.options.servers.filter((s) => s.enabled !== false);
+    const servers = this.servers.filter((s) => s.enabled !== false);
     // 不 throw：任一 server 失败只影响它自己的工具
     await Promise.all(servers.map((server) => this.connect(server)));
   }

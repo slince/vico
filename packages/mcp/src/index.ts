@@ -2,6 +2,7 @@
 
 export {McpClientManager, type McpClientManagerOptions, type McpServerTools} from './client-manager.js';
 export {createMcpToolLoader, type McpToolLoaderOptions} from './loader.js';
+export {probeMcpServer, type McpProbeResult} from './probe.js';
 export {
   adaptMcpTool,
   adaptMcpTools,

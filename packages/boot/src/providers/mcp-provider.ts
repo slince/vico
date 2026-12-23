@@ -14,8 +14,9 @@ import type { VicoServiceProvider } from '../tokens.js';
  * - `boot` 用 `resolve('mcp')` 取出实例并 `start()`，把建连放到应用启动阶段完成，
  *   turn 起始只读内存快照。
  *
- * `mcp.enabled` 为 false 或 server 清单为空时 token 解析为 undefined，
- * `toolProvider` 据此跳过 loader，不产生任何连接。
+ * `mcp.enabled` 为 false 时 token 解析为 undefined，`toolProvider` 据此跳过 loader，
+ * 不产生任何连接；开启但清单为空时只建一个空连接池（零连接、零开销），
+ * 让 server 侧能把运行时配置（DB 里的 server 清单）热灌进来。
  */
 export const mcpProvider: VicoServiceProvider = {
   register(c) {
@@ -23,7 +24,7 @@ export const mcpProvider: VicoServiceProvider = {
 
     c.register('mcp', ({ get, getConfig }) => {
       const cfg = getConfig('mcp');
-      if (!cfg.enabled || cfg.servers.length === 0) return undefined;
+      if (!cfg.enabled) return undefined;
 
       // pino 的 debug(obj, msg) 与 McpLogger 语义一致，但参数类型是按 object 收窄的，
       // 这里包一层适配，避免把 pino 的 overload 泄漏进 @vico/mcp

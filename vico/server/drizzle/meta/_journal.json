@@ -190,6 +190,20 @@
       "when": 1797020000000,
       "tag": "0027_agent_ownership",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1798021409415,
+      "tag": "0028_mcp_servers",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798022000000,
+      "tag": "0029_agent_mcp_servers",
+      "breakpoints": true
     }
   ]
 }

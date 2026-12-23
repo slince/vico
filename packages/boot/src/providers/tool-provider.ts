@@ -1,7 +1,6 @@
 // @vico/boot - 工具领域 provider（内置 + fs + shell + 记忆 + skill 工具装配）
 
 import { ToolRegistry, type Tool, type ToolLoader } from '@vico/tool';
-import { createMcpToolLoader } from '@vico/mcp';
 import { buildTools } from '../lib/build-tools.js';
 import { AGENT_TOOL_TAG, TOOL_LOADER_TAG, type VicoServiceProvider } from '../tokens.js';
 
@@ -17,6 +16,10 @@ import { AGENT_TOOL_TAG, TOOL_LOADER_TAG, type VicoServiceProvider } from '../to
  * - 容器内打了 `TOOL_LOADER_TAG`（`tool.loader`）标签的服务，收集为 `ToolLoader` 后交给注册表，
  *   由引擎在每个 turn 起始 `resolve()`：`dynamic: true` 重新执行，否则只跑一次。
  *
+ * 刻意不在这里装配 MCP 工具：`mcp_servers` 是运行时数据，且每个 Agent 可见的 server 由
+ * `agent_mcp_servers` 决定，必须按 Agent 各自的绑定构造 loader（见 AgentFactory），
+ * 否则容器级单例会把全部 MCP 工具暴露给所有 Agent。
+ *
  * 刻意不在这里装配 skill 工具（`skill_list` / `skill_read`）：Skill 是 Agent 级绑定
  * 的子集，工具必须按 Agent 各自的 skills 构造，因此在 Agent 装配层用 `createSkillTools`
  * 追加，避免容器级单例工具把全局 Skill 暴露给只绑定了子集的 Agent。
@@ -30,10 +33,9 @@ import { AGENT_TOOL_TAG, TOOL_LOADER_TAG, type VicoServiceProvider } from '../to
 export const toolProvider: VicoServiceProvider = {
   register(c) {
     c.register('tools', async ({ get }) => {
-      const [tagTools, loaders, mcp] = await Promise.all([
+      const [tagTools, loaders] = await Promise.all([
         c.resolveByTag<Tool>(AGENT_TOOL_TAG),
         c.resolveByTag<ToolLoader>(TOOL_LOADER_TAG),
-        get('mcp'),
       ]);
 
       const staticTools = buildTools({
@@ -43,12 +45,8 @@ export const toolProvider: VicoServiceProvider = {
         extraTools: tagTools,
       });
 
-      // MCP server 的工具走 loader 而不是 staticTools：连接是懒建、可失败的，
-      // 工具清单也可能随 server 变化，交给注册表统一按快照管理
-      const allLoaders = mcp ? [...loaders, createMcpToolLoader(mcp)] : loaders;
-
       // loader 不在此处提前执行：交给注册表，按 dynamic 决定每 turn 刷新还是只跑一次
-      return new ToolRegistry(staticTools, allLoaders);
+      return new ToolRegistry(staticTools, loaders);
     });
   },
 };

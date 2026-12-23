@@ -1,7 +1,7 @@
 import {useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {ChevronRight, Puzzle} from 'lucide-react';
+import {Check, ChevronRight, Puzzle} from 'lucide-react';
 
 import {api} from '@/api/client';
 import {useAuth} from '@/hooks/use-auth';
@@ -87,6 +87,14 @@ interface KbItem {
   name: string;
 }
 
+/** GET /agents/:id/mcp-servers 的返回形状 */
+interface AgentMcpBindings {
+  /** true = 已显式绑定子集；false = 未绑定，可见全部 */
+  bound: boolean;
+  ids: string[];
+  servers: { id: string; name: string; enabled: boolean }[];
+}
+
 /**
  * 解析 `agent.voice_config`。
  *
@@ -113,6 +121,7 @@ type RowKey =
   | 'maxSteps'
   | 'ragMode'
   | 'kb'
+  | 'mcp'
   | 'voiceAsr'
   | 'voiceTts'
   | 'voiceTimbre';
@@ -163,6 +172,11 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
     queryFn: () => api('/knowledge-bases'),
     staleTime: 60_000,
   });
+  const {data: mcpBindings} = useQuery<AgentMcpBindings>({
+    queryKey: ['agent-mcp-servers', agent.id],
+    queryFn: () => api(`/agents/${agent.id}/mcp-servers`),
+    staleTime: 30_000,
+  });
 
   // 所有字段共用一次 PATCH，成功后刷新 agent 缓存
   const patch = useMutation({
@@ -181,6 +195,17 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
         body: JSON.stringify({kb_id: kbId, mode: 'auto'}),
       }),
     onSuccess: () => queryClient.invalidateQueries({queryKey: ['agent', agent.id]}),
+  });
+
+  // MCP 可见范围整体覆盖（PUT 全量 ids）；空数组 = 不限制 = 全部可见
+  const saveMcp = useMutation({
+    mutationFn: (ids: string[]) =>
+      api(`/agents/${agent.id}/mcp-servers`, {
+        method: 'PUT',
+        body: JSON.stringify({ids}),
+      }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({queryKey: ['agent-mcp-servers', agent.id]}),
   });
 
   const chatModels = useMemo(
@@ -212,6 +237,24 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
     chatModels.find((m) => m.id === agent.model_id)?.model_name ??
     (chatModels.length ? t('modelSelectPlaceholder') : t('noModelAvailable'));
   const kbLabel = (kbs ?? []).find((k) => k.id === agent.kb_id)?.name ?? t('panel.none');
+
+  // MCP 可见范围：bound=false 表示没绑定过 = 该 Agent 可见全部 server
+  const mcpServers = mcpBindings?.servers ?? [];
+  const mcpBound = mcpBindings?.bound === true;
+  const mcpChecked = (id: string) => !mcpBound || (mcpBindings?.ids ?? []).includes(id);
+  const mcpLabel = !mcpServers.length
+    ? t('panel.none')
+    : mcpBound
+      ? t('panel.mcpPartial', { n: mcpBindings?.ids.length ?? 0, total: mcpServers.length })
+      : t('panel.mcpAll');
+  // 勾满或勾空都折算成「不限制」（空数组），服务端据此恢复默认全可见
+  const toggleMcp = (id: string) => {
+    if (!canWrite) return;
+    const next = mcpServers
+      .filter((s) => (s.id === id ? !mcpChecked(s.id) : mcpChecked(s.id)))
+      .map((s) => s.id);
+    saveMcp.mutate(next.length === mcpServers.length ? [] : next);
+  };
 
   const toggleRow = (key: RowKey) => setOpenRow((cur) => (cur === key ? null : key));
 
@@ -513,6 +556,57 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
                 <p className="flex items-center gap-1.5 px-2 py-1.5 text-xs text-muted-foreground">
                   <Puzzle size={12} />
                   {t('panel.none')}
+                </p>
+              )}
+            </div>,
+          )}
+
+          {row(
+            'mcp',
+            t('panel.mcp'),
+            mcpLabel,
+            <div className="space-y-1">
+              <button
+                type="button"
+                disabled={!canWrite}
+                onClick={() => canWrite && saveMcp.mutate([])}
+                className={cn(
+                  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-black/5 dark:hover:bg-white/5 disabled:cursor-default',
+                  !mcpBound && 'font-medium text-foreground',
+                )}
+              >
+                {t('panel.mcpAllOption')}
+              </button>
+              {mcpServers.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={!canWrite}
+                  onClick={() => toggleMcp(s.id)}
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-black/5 dark:hover:bg-white/5 disabled:cursor-default',
+                    mcpChecked(s.id) && 'font-medium text-foreground',
+                  )}
+                >
+                  <Check
+                    size={12}
+                    className={cn(
+                      'shrink-0',
+                      mcpChecked(s.id) ? 'text-foreground' : 'text-transparent',
+                    )}
+                  />
+                  <span className="truncate">{s.name}</span>
+                  {!s.enabled && (
+                    <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
+                      {t('panel.mcpDisabled')}
+                    </span>
+                  )}
+                </button>
+              ))}
+              {mcpServers.length === 0 && (
+                <p className="flex items-center gap-1.5 px-2 py-1.5 text-xs text-muted-foreground">
+                  <Puzzle size={12} />
+                  {t('panel.mcpEmpty')}
                 </p>
               )}
             </div>,

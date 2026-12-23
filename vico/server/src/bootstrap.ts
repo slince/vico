@@ -60,6 +60,9 @@ const serverProvider: ServerServiceProvider = {
     // checkpoint 版本链 TTL 清理：启动一次 + 每小时一次
     c.get('checkpointPurge').start();
 
+    // MCP：DB 里的 server 清单覆盖 yaml 兜底配置并建连（无记录时保留 yaml 结果）
+    await c.resolve('mcpServerManager').then((manager) => manager.sync());
+
     logger.info('Vico agent framework initialized');
   },
 };

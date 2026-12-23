@@ -20,6 +20,7 @@ export const SETTINGS_PERMISSIONS = [
   'settings.models',
   'settings.threads',
   'settings.skills',
+  'settings.mcp',
   'settings.knowledge',
 ] as const;
 
@@ -60,6 +61,7 @@ export const SETTINGS_PERMISSION_BY_SECTION: Record<string, string> = {
   models: 'settings.models',
   threads: 'settings.threads',
   skills: 'settings.skills',
+  mcp: 'settings.mcp',
   knowledge: 'settings.knowledge',
 };
 

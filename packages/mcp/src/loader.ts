@@ -7,6 +7,13 @@ import type {McpClientManager} from './client-manager.js';
 export interface McpToolLoaderOptions {
   /** 只暴露这些 server 的工具；省略表示全部已连接 server */
   servers?: string[];
+  /**
+   * 是否每个 turn 重新读快照（默认 false）。
+   *
+   * 用 true 的场景：Agent 级装配（server 绑定可能在运行期变更）、
+   * server 热重载后要让新工具立刻可见。读取的是内存快照，开销可忽略。
+   */
+  dynamic?: boolean;
 }
 
 /**
@@ -23,8 +30,11 @@ export function createMcpToolLoader(
   manager: McpClientManager,
   options: McpToolLoaderOptions = {},
 ): ToolLoader {
-  return defineToolLoader(async () => {
-    await manager.ready();
-    return manager.tools(options.servers);
-  });
+  return defineToolLoader(
+    async () => {
+      await manager.ready();
+      return manager.tools(options.servers);
+    },
+    {dynamic: options.dynamic ?? false},
+  );
 }

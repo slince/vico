@@ -37,7 +37,7 @@ tool:
 
 # MCP 客户端：enabled 打开后按 servers 建连，工具以 mcp__{name}__{tool} 暴露给模型
 mcp:
-  enabled: false
+  enabled: true
   connect_timeout_ms: 15000
   servers: []
 

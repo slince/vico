@@ -8,6 +8,7 @@
 import { getAuth } from '../auth/get-auth.js';
 import { AgentFactory } from '../lib/agent-factory.js';
 import { AgentManager } from '../services/agent/agent-manager.js';
+import { McpServerManager } from '../services/mcp/mcp-server-manager.js';
 import { AgentMemoryService } from '../services/agent/agent-memory.js';
 import { ModelManager } from '../services/model/model-manager.js';
 import { ThreadManager } from '../services/thread/thread-manager.js';
@@ -85,6 +86,9 @@ export const servicesProvider: ServerServiceProvider = {
           tools: await resolve('tools'),
           // 按标签解析：处理器本身可能是异步服务，这里统一走 resolveByTag
           contextProcessors: await resolveByTag<ContextProcessor>('agent.context-processor'),
+          // MCP 未启用时 `mcp` token 为 undefined，Agent 装配就不挂 MCP loader
+          mcp: get('mcp'),
+          mcpServers: get('mcpServerManager'),
         },
         getConfig('memory'),
         getConfig('model'),
@@ -101,6 +105,10 @@ export const servicesProvider: ServerServiceProvider = {
         get('storageManager'),
         getConfig('upload'),
       ));
+
+    // MCP server 配置（DB 为准）：注入连接池，写操作后热灌 reconfigure
+    c.register('mcpServerManager', ({ get }) =>
+      new McpServerManager(get('db'), get('mcp'), get('logger')));
 
     c.register('terminalSessionManager', ({ get }) => new TerminalSessionManager(get('logger')));
 

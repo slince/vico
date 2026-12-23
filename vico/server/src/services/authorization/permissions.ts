@@ -20,6 +20,7 @@ export const SETTINGS_PERMISSIONS = [
   'settings.models',
   'settings.threads',
   'settings.skills',
+  'settings.mcp',
   'settings.knowledge',
 ] as const;
 

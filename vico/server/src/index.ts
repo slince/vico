@@ -22,6 +22,24 @@ async function main() {
   // 定时任务调度器（进程内轮询，30s 一次）
   startScheduler(logger);
 
+  // 优雅退出：stdio 型 MCP server 是本进程 fork 出来的子进程，父进程被信号杀掉时
+  // 它们不会自动回收，会残留成孤儿进程。这里显式关池再退出。
+  // （`@vico/di` 没有 shutdown 钩子，所以清理点放在进程入口，而不是容器生命周期）
+  let shuttingDown = false;
+  const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info({ signal }, 'Shutting down');
+    try {
+      await container.get('mcp')?.close();
+    } catch (e) {
+      logger.warn({ err: e }, 'Failed to close MCP client pool');
+    }
+    process.exit(0);
+  };
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+
   // websocket.server 注入 wss：@hono/node-server 在 HTTP upgrade 时把连接交给 WebSocketServer 处理
   serve({
     fetch: app.fetch,

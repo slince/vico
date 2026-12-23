@@ -180,7 +180,13 @@
     "voiceInherit": "跟随默认",
     "voiceTimbre": "音色",
     "voiceTimbrePlaceholder": "留空跟随模型默认音色",
-    "voiceTimbreHint": "填写供应商的音色 ID，覆盖模型里的默认音色"
+    "voiceTimbreHint": "填写供应商的音色 ID，覆盖模型里的默认音色",
+    "mcp": "MCP 工具",
+    "mcpAll": "全部服务",
+    "mcpPartial": "已选 {{n}}/{{total}}",
+    "mcpAllOption": "所有服务（默认）",
+    "mcpDisabled": "已停用",
+    "mcpEmpty": "先去设置页添加 MCP 服务"
   },
   "cards": {
     "add": "添加卡片",

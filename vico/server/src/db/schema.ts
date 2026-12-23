@@ -281,6 +281,39 @@ export const roles = sqliteTable('roles', {
   updated_at: integer('updated_at').notNull(),
 });
 
+/**
+ * MCP server 表 — 运行时配置的 MCP 服务清单。
+ *
+ * `transport` 存 JSON 字符串，结构见 `@vico/mcp` 的 `McpServerConfig['transport']`：
+ * `{ type: 'stdio', command, args?, env?, cwd? }` 或 `{ type: 'http', url, headers? }`。
+ * 存放为 JSON 而非拆列，是因为两种传输的字段集合不重叠，拆列会得到一堆恒为空的列。
+ *
+ * `mcp.enabled`（部署配置）是总开关；本表的行只在总开关打开时才会被连。
+ */
+export const mcp_servers = sqliteTable('mcp_servers', {
+  id: text('id').primaryKey(),
+  /** 唯一名，工具名前缀 `mcp__{name}__` 取自它 */
+  name: text('name').notNull(),
+  enabled: integer('enabled').notNull().default(1),
+  /** 传输配置（JSON 字符串） */
+  transport: text('transport').notNull(),
+  /** 归属用户；NULL = 全局（全员可见） */
+  owner_id: text('owner_id'),
+  created_at: integer('created_at').notNull(),
+  updated_at: integer('updated_at').notNull(),
+}, (table) => ({
+  nameUnq: unique('uq_mcp_servers_name').on(table.name),
+  ownerIdx: index('idx_mcp_servers_owner').on(table.owner_id),
+}));
+
+/** Agent ↔ MCP server 绑定：决定该 Agent 能看到哪些 MCP 工具（无记录 = 全部可见） */
+export const agent_mcp_servers = sqliteTable('agent_mcp_servers', {
+  agent_id: text('agent_id').notNull().references(() => agents.id, { onDelete: 'cascade' }),
+  server_id: text('server_id').notNull().references(() => mcp_servers.id, { onDelete: 'cascade' }),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.agent_id, table.server_id] }),
+}));
+
 /** 用户 ↔ 角色 多对多关联表（一个用户可叠加多个角色，权限取并集） */
 export const user_roles = sqliteTable('user_roles', {
   user_id: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),

@@ -208,4 +208,20 @@ describe('ToolRegistry clone（Agent 级独立副本）', () => {
     expect(agent.has('remote_2')).toBe(true);
     expect(agent.has('remote_1')).toBe(false); // 动态 loader 整体替换快照
   });
+
+  it('clone 可追加专属 loader，父注册表看不到也不执行它', async () => {
+    const base = new ToolRegistry([makeTool('container')]);
+    const extra = vi.fn(async () => [makeTool('mcp__echo__sum')]) as unknown as ToolLoader;
+
+    const agent = base.clone([extra]);
+    await agent.resolve();
+
+    expect(agent.has('mcp__echo__sum')).toBe(true);
+    expect(extra).toHaveBeenCalledTimes(1);
+
+    // 父注册表既没有该 loader 的条目，也不会执行它
+    await base.resolve();
+    expect(base.has('mcp__echo__sum')).toBe(false);
+    expect(extra).toHaveBeenCalledTimes(1);
+  });
 });

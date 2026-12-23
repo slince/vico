@@ -23,8 +23,13 @@ const httpTransportSchema = z.object({
 
 /** MCP 客户端配置：总开关 + 连接超时 + server 清单 */
 export const mcpSchema = z.object({
-  /** 关闭时整个 MCP 装配短路，不产生任何连接与工具 */
-  enabled: z.boolean().default(false),
+  /**
+   * MCP 能力总开关：关闭时整个装配短路，不产生连接与工具。
+   *
+   * 默认开启——server 清单是运行时数据（DB），不该逼用户先改部署配置再加 server；
+   * 清单为空时零连接零开销。
+   */
+  enabled: z.boolean().default(true),
   /** 单次连接（握手 + 首次 tools/list）超时 */
   connect_timeout_ms: z.number().default(15000),
   servers: z

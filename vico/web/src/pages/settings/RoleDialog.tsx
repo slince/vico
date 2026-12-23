@@ -33,6 +33,7 @@ const SETTINGS_LABEL_KEY: Record<string, string> = {
   'settings.models': 'llm.tab',
   'settings.threads': 'threads.tab',
   'settings.skills': 'skills.tab',
+  'settings.mcp': 'mcp.tab',
   'settings.knowledge': 'knowledge.tab',
 };
 

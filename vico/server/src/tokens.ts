@@ -18,6 +18,7 @@ import type { getAuth } from './auth/get-auth.js';
 import type { AgentManager } from './services/agent/agent-manager.js';
 import type { AgentMemoryService } from './services/agent/agent-memory.js';
 import type { AgentFactory } from './lib/agent-factory.js';
+import type { McpServerManager } from './services/mcp/mcp-server-manager.js';
 import type { ModelManager } from './services/model/model-manager.js';
 import type { ThreadManager } from './services/thread/thread-manager.js';
 import type { KnowledgeManager } from './services/knowledge/knowledge-manager.js';
@@ -47,6 +48,8 @@ export interface ServerTokens extends VicoTokens {
   /** Agent 语义记忆读写（面板手改记忆用） */
   agentMemory: AgentMemoryService;
   agentFactory: AgentFactory;
+  /** MCP server 运行时配置（DB）与连接池同步 */
+  mcpServerManager: McpServerManager;
   modelManager: ModelManager;
   threadManager: ThreadManager;
   knowledgeManager: KnowledgeManager;

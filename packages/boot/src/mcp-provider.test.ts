@@ -6,6 +6,8 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
 
+import {createMcpToolLoader} from '@vico/mcp';
+
 import {createVicoContainer} from './bootstrap.js';
 
 /** packages/mcp 的 stdio fixture server（复用同一份，避免两份假实现漂移） */
@@ -26,13 +28,26 @@ function cleanup(file: string): void {
 }
 
 describe('mcp provider', () => {
-  it('未启用时不创建连接池', async () => {
+  it('默认开启：清单为空时只有空连接池，不产生 MCP 工具', async () => {
     const c = await createVicoContainer();
     await c.boot();
-    expect(c.get('mcp')).toBeUndefined();
+    expect(c.get('mcp')).toBeDefined();
+    expect(c.get('mcp')?.tools()).toEqual([]);
+
+    const registry = await c.resolve('tools');
+    await registry.resolve();
+    expect(registry.list().filter((t) => t.name.startsWith('mcp__'))).toEqual([]);
   });
 
-  it('启用后 boot 阶段建连，MCP 工具并入工具注册表', async () => {
+  it('总开关关闭时不创建连接池', async () => {
+    const file = writeTempConfig('mcp:\n  enabled: false\n');
+    const c = await createVicoContainer({configPath: file});
+    await c.boot();
+    expect(c.get('mcp')).toBeUndefined();
+    cleanup(file);
+  });
+
+  it('启用后 boot 阶段建连，MCP 工具由 Agent 级 loader 追加（环境级注册表不含）', async () => {
     const file = writeTempConfig(
       [
         'mcp:',
@@ -53,11 +68,23 @@ describe('mcp provider', () => {
     expect(manager).toBeDefined();
     expect(manager?.status()[0].state).toBe('ready');
 
-    // tools 是懒构建的：解析时才执行 loader，MCP 工具走 loader 而非 staticTools
+    // 环境级注册表刻意不含 MCP 工具：可见 server 由每 Agent 的 agent_mcp_servers 决定，
+    // 容器级单例会把全部 MCP 工具暴露给所有 Agent
     const registry = await c.resolve('tools');
     await registry.resolve();
-    expect(registry.get('mcp__echo__echo')).toBeDefined();
-    expect(registry.get('mcp__echo__sum')?.kind).toBe('mutation');
+    expect(registry.list().filter((t) => t.name.startsWith('mcp__'))).toEqual([]);
+
+    // Agent 装配路径：clone 时追加各自的 MCP loader（不写回环境级注册表）
+    const all = registry.clone([createMcpToolLoader(manager!)]);
+    await all.resolve();
+    expect(all.get('mcp__echo__echo')).toBeDefined();
+    expect(all.get('mcp__echo__sum')?.kind).toBe('mutation');
+
+    // 绑定了不存在的 server 时，该 Agent 一个 MCP 工具都看不到
+    const none = registry.clone([createMcpToolLoader(manager!, {servers: ['nope']})]);
+    await none.resolve();
+    expect(none.list().filter((t) => t.name.startsWith('mcp__'))).toEqual([]);
+    expect(registry.list().filter((t) => t.name.startsWith('mcp__'))).toEqual([]);
 
     await manager?.close();
     cleanup(file);

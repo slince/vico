@@ -16,11 +16,13 @@ import type { CheckpointStore } from '@vico/checkpoint';
 import type { ContextProcessor } from '@vico/context';
 import type { CompactionSettings } from '@vico/compaction';
 import type { Filesystem } from '@vico/fs';
+import { createMcpToolLoader, type McpClientManager } from '@vico/mcp';
 import { createSkillTools, defineSkillLoader, type SkillRegistry } from '@vico/skill';
 import type { ThreadStore } from '@vico/thread';
 import type { ToolRegistry } from '@vico/tool';
 import { loadAgentSkills } from '../agent/agent-skill-loader.js';
 import type { AgentManager } from '../services/agent/agent-manager.js';
+import type { McpServerManager } from '../services/mcp/mcp-server-manager.js';
 import type { AgentRuntimeConfig } from '../services/agent/types.js';
 
 // server 未直接依赖 @vico/events / @vico/memory，这两个实例的类型从 token 映射取（同一来源）。
@@ -83,6 +85,10 @@ export interface AgentFactoryEnvironment {
   tools: ToolRegistry;
   /** 按 `agent.context-processor` 标签注入的上下文处理器 */
   contextProcessors: ContextProcessor[];
+  /** MCP 连接池（未启用 MCP 时为 undefined，此时不装配 MCP loader） */
+  mcp?: McpClientManager;
+  /** MCP 配置服务，用于解析该 Agent 可见的 server 绑定 */
+  mcpServers?: McpServerManager;
 }
 
 /**
@@ -146,7 +152,14 @@ export class AgentFactory {
 
     // 工具注册表：以环境级 `tools` 为起点克隆一份（共享 loader 状态，不把 Agent 级工具写回环境），
     // 再追加按该 Agent 技能视图构造的 skill 工具。
-    const tools = env.tools.clone();
+    //
+    // MCP loader 也在这里追加而不是装在环境级：`agent_mcp_servers` 决定每个 Agent 可见的
+    // server 子集，环境级单例会把全部 MCP 工具暴露给所有 Agent。`dynamic: true` 让绑定
+    // 变更和 server 重连后的工具变化在下一个 turn 就可见，读的是内存快照，开销可忽略。
+    const boundServers = env.mcpServers ? await env.mcpServers.serverNamesForAgent(agentId) : undefined;
+    const mcpLoaders =
+      env.mcp === undefined ? [] : [createMcpToolLoader(env.mcp, { servers: boundServers, dynamic: true })];
+    const tools = env.tools.clone(mcpLoaders);
     tools.registerAll(createSkillTools(skills, [], env.filesystem));
 
     // 上下文处理器：按 `agent.context-processor` 标签注入的扩展（如 fs-tool-selection）

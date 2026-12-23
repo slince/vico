@@ -8,6 +8,7 @@ import {useAuth} from '@/hooks/use-auth';
 import Threads from './Threads';
 import Skills from './Skills';
 import KnowledgeBases from './KnowledgeBases';
+import McpServers from './settings/McpServers';
 
 // 4. 页面子组件
 import GeneralSettings from './settings/GeneralSettings';
@@ -43,6 +44,7 @@ export default function Settings() {
       {section === 'models' && <ModelManagement isAdmin={isAdmin} />}
       {section === 'threads' && <Threads />}
       {section === 'skills' && <Skills />}
+      {section === 'mcp' && <McpServers />}
       {section === 'knowledge' && <KnowledgeBases />}
     </SettingsLayout>
   );

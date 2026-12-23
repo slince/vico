@@ -69,3 +69,66 @@ describe('MCP stdio 端到端', () => {
     ]);
   });
 });
+
+describe('MCP 运行时重配', () => {
+  const single = (name: string): McpServerConfig => ({
+    name,
+    transport: {type: 'stdio', command: process.execPath, args: [FIXTURE]},
+  });
+
+  it('新增 server 后工具集扩大，移除后收缩，状态同步', async () => {
+    const manager = new McpClientManager({servers: [single('alpha')], connectTimeoutMs: 20_000});
+    await manager.start();
+    expect(manager.tools().map((t) => t.name).sort()).toEqual([
+      'mcp__alpha__echo',
+      'mcp__alpha__sum',
+    ]);
+
+    // 加一个：只连新增，alpha 的连接保持
+    await manager.reconfigure([single('alpha'), single('beta')]);
+    expect(manager.status().map((s) => [s.name, s.state])).toEqual([
+      ['alpha', 'ready'],
+      ['beta', 'ready'],
+    ]);
+    expect(manager.tools()).toHaveLength(4);
+
+    // 减一个：beta 断开并从状态表消失
+    await manager.reconfigure([single('alpha')]);
+    expect(manager.status().map((s) => s.name)).toEqual(['alpha']);
+    expect(manager.tools().map((t) => t.name).every((n) => n.startsWith('mcp__alpha__'))).toBe(true);
+
+    await manager.close();
+  }, 40_000);
+
+  it('停用不删除：保留状态行但不再暴露工具', async () => {
+    const manager = new McpClientManager({servers: [single('alpha')], connectTimeoutMs: 20_000});
+    await manager.start();
+
+    await manager.reconfigure([{...single('alpha'), enabled: false}]);
+    expect(manager.status()[0].state).toBe('idle');
+    expect(manager.tools()).toHaveLength(0);
+
+    await manager.reconfigure([single('alpha')]);
+    expect(manager.status()[0].state).toBe('ready');
+    expect(manager.tools()).toHaveLength(2);
+
+    await manager.close();
+  }, 40_000);
+
+  it('单个 server 连失败只标记自己', async () => {
+    const manager = new McpClientManager({servers: [single('alpha')], connectTimeoutMs: 20_000});
+    await manager.start();
+
+    await manager.reconfigure([
+      single('alpha'),
+      {name: 'broken', transport: {type: 'stdio', command: '/nonexistent/mcp-server'}},
+    ]);
+    const status = new Map(manager.status().map((s) => [s.name, s]));
+    expect(status.get('alpha')?.state).toBe('ready');
+    expect(status.get('broken')?.state).toBe('error');
+    // 失败 server 的工具缺席，不污染 alpha
+    expect(manager.tools()).toHaveLength(2);
+
+    await manager.close();
+  }, 40_000);
+});

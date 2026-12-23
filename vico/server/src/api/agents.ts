@@ -221,4 +221,45 @@ export function agentRoutes(app: Hono<{ Variables: Variables }>) {
     }
     return c.json({ message: 'updated' });
   });
+
+  // ── Agent 可见的 MCP server 绑定 ──
+  // 无绑定（空数组）= 默认全部可见，故 GET 额外返回 bound 标志，让 UI 区分
+  // 「没配置过」与「明确只勾了这几个」。
+  app.get('/api/v1/agents/:id/mcp-servers', async (c) => {
+    const auth = await getAuthContext(c);
+    if (auth instanceof Response) return auth;
+    const agentId = c.req.param('id');
+    const mcpServers = getContainer().get('mcpServerManager');
+    const rows = await mcpServers.list();
+    const bound = await mcpServers.listForAgent(agentId);
+    return c.json({
+      bound: bound.length > 0,
+      ids: bound,
+      servers: rows.map((row) => ({ id: row.id, name: row.name, enabled: row.enabled })),
+    });
+  });
+
+  app.put('/api/v1/agents/:id/mcp-servers', async (c) => {
+    const auth = await getAuthContext(c);
+    if (auth instanceof Response) return auth;
+    const agentId = c.req.param('id');
+    const mcpServers = getContainer().get('mcpServerManager');
+    try {
+      const body = await c.req.json<{ ids?: unknown }>();
+      if (!Array.isArray(body?.ids) || body.ids.some((id) => typeof id !== 'string')) {
+        return c.json({ error: 'Invalid payload' }, 400);
+      }
+      const ids = body.ids as string[];
+      // 先校验存在性：绑定到已删除的 server 只会让该 Agent 静默少掉工具，很难排查
+      const existing = await mcpServers.existingIds(ids);
+      if (existing.length !== new Set(ids).size) {
+        return c.json({ error: 'Unknown MCP server' }, 400);
+      }
+      await mcpServers.setAgentServers(agentId, ids);
+    } catch (e: any) {
+      if (e instanceof ZodError) return c.json({ error: 'Invalid payload', issues: e.issues }, 400);
+      throw e;
+    }
+    return c.json({ message: 'updated' });
+  });
 }

@@ -12,6 +12,7 @@ import {
   Bot,
   Puzzle,
   Database,
+  Plug,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -36,6 +37,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { value: 'models', labelKey: 'llm.tab', icon: Cpu, permission: 'settings.models' },
   { value: 'threads', labelKey: 'threads.tab', icon: MessageSquare, permission: 'settings.threads' },
   { value: 'skills', labelKey: 'skills.tab', icon: Puzzle, permission: 'settings.skills' },
+  { value: 'mcp', labelKey: 'mcp.tab', icon: Plug, permission: 'settings.mcp' },
   { value: 'knowledge', labelKey: 'knowledge.tab', icon: Database, permission: 'settings.knowledge' },
 ];
 
