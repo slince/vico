@@ -1,6 +1,9 @@
+import {existsSync, readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {Hono} from 'hono';
 import {cors} from 'hono/cors';
 import {upgradeWebSocket} from '@hono/node-server';
+import {serveStatic} from '@hono/node-server/serve-static';
 import {WebSocketServer} from 'ws';
 
 import {registerRoutes} from './api/router.js';
@@ -29,8 +32,8 @@ export function createApp(): Hono<{ Variables: Variables }> {
     );
   });
 
-  /** CORS — 启用 credentials 以支持 session cookie */
-  app.use('*', cors({ origin: '*', credentials: true }));
+  /** CORS — 仅 API 需要（web 版走 Vite 代理、桌面版同源，静态资源不参与）；启用 credentials 以支持 session cookie */
+  app.use('/api/*', cors({ origin: '*', credentials: true }));
 
   /** 路径差异化限流（by IP）*/
   const rateMap = new Map<string, { count: number; resetAt: number; limit: number }>();
@@ -54,10 +57,11 @@ export function createApp(): Hono<{ Variables: Variables }> {
     return { limit: 100 };   // 默认 CRUD
   }
 
-  app.use('*', async (c, next) => {
+  /** 限流只覆盖 API — 静态资源与 /health 不计入配额（否则桌面首屏加载会被 429 打断） */
+  app.use('/api/*', async (c, next) => {
     const path = c.req.path;
-    // 跳过健康检查和 better-auth 内部路由
-    if (path === '/health' || path.startsWith('/api/auth/')) return next();
+    // 跳过 better-auth 内部路由
+    if (path.startsWith('/api/auth/')) return next();
 
     const ip = c.req.header('x-forwarded-for') || 'unknown';
     const now = Date.now();
@@ -85,11 +89,11 @@ export function createApp(): Hono<{ Variables: Variables }> {
   /** 健康检查 */
   app.get('/health', (c) => c.json({ status: 'ok' }));
 
-  /** Session 中间件 — 在每个请求上注入 user/session 信息 */
-  app.use('*', async (c, next) => {
-    // 跳过 better-auth 自身的处理路由和健康检查
+  /** Session 中间件 — 仅 API 请求注入 user/session，静态资源不回查数据库 */
+  app.use('/api/*', async (c, next) => {
     const path = c.req.path;
-    if (path === '/health' || path.startsWith('/api/auth/')) {
+    // 跳过 better-auth 自身的处理路由
+    if (path.startsWith('/api/auth/')) {
       return next();
     }
 
@@ -139,5 +143,35 @@ export function createApp(): Hono<{ Variables: Variables }> {
   /** 注册 WebSocket 路由（终端等） */
   registerWsRoutes(app, upgradeWebSocket);
 
+  /** 桌面模式静态托管（未设置 VICO_WEB_DIST 时为空操作） */
+  mountWebApp(app);
+
   return app;
+}
+
+/**
+ * 桌面模式：由 server 自己托管 web 产物，让页面与 API 同源。
+ *
+ * 同源是这套桌面方案的前提 —— session cookie、`/api/v1` 相对路径、SSE、终端 WebSocket
+ * 全部无需改造；代价是把静态资源纳入了 server 的路由，所以中间件在上层已按 `/api/*` 收窄。
+ */
+export function mountWebApp(app: Hono<{ Variables: Variables }>): void {
+  const webDist = process.env.VICO_WEB_DIST?.trim();
+  if (!webDist || !existsSync(join(webDist, 'index.html'))) return;
+
+  // 产物文件名带 hash，可长缓存；index.html 不缓存（保证升级后立刻拿到新入口）
+  app.use('/assets/*', async (c, next) => {
+    await next();
+    if (c.res.status === 200) {
+      c.res.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  });
+  app.use('*', serveStatic({root: webDist}));
+
+  const indexHtml = readFileSync(join(webDist, 'index.html'), 'utf-8');
+  // createBrowserRouter 是 history 模式：深链刷新必须回退 index.html
+  app.get('*', (c) => {
+    if (c.req.path.startsWith('/api')) return c.notFound();
+    return c.html(indexHtml);
+  });
 }

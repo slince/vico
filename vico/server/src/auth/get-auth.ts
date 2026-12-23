@@ -66,15 +66,50 @@ function createAuthOptions() {
       },
     },
 
-    /** 信任 Vite 开发服务器来源 */
-    trustedOrigins: ['http://localhost:5173'],
+    /** 信任来源：桌面壳注入 VICO_PUBLIC_ORIGIN；web 模式保留 Vite 开发域 */
+    trustedOrigins: resolveTrustedOrigins(),
 
-    /** 服务端基础 URL — 消除 "Base URL is not set" 警告 */
-    baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:3001',
+    /** 服务端基础 URL — 桌面下为 http://127.0.0.1:<port> */
+    baseURL: resolvePublicOrigin(),
 
     /** 密钥 — 替代原 jwt_secret */
     secret: process.env.BETTER_AUTH_SECRET || 'dev-secret-change-me-in-production',
   } satisfies BetterAuthOptions;
+}
+
+/**
+ * 对外访问地址。桌面壳以 VICO_PUBLIC_ORIGIN 注入实际监听地址（端口由主进程选定），
+ * 未注入时回落 web 版默认值，保持既有行为。
+ */
+function resolvePublicOrigin(): string {
+  const injected = process.env.VICO_PUBLIC_ORIGIN?.trim();
+  if (injected) return injected;
+  return process.env.BETTER_AUTH_URL || 'http://localhost:3001';
+}
+
+/**
+ * 可信来源列表。
+ *
+ * 桌面模式下同一服务会同时以 127.0.0.1 与 localhost 被访问，两者在浏览器语义里是
+ * 不同 origin，因此按端口一并放行；web 模式继续信任 Vite 开发服务器。
+ */
+function resolveTrustedOrigins(): string[] {
+  const origins = new Set<string>([resolvePublicOrigin()]);
+  const injected = process.env.VICO_PUBLIC_ORIGIN?.trim();
+  if (!injected) {
+    origins.add('http://localhost:5173');
+    return [...origins];
+  }
+  try {
+    const {protocol, port} = new URL(injected);
+    if (port) {
+      origins.add(`${protocol}//localhost:${port}`);
+      origins.add(`${protocol}//127.0.0.1:${port}`);
+    }
+  } catch {
+    // 非法 origin 交给 better-auth 自行校验，这里不吞掉后续启动
+  }
+  return [...origins];
 }
 
 /** better-auth 实例类型 — 由 options 字面量推导，api/handler 均为具体类型 */

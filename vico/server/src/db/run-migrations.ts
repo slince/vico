@@ -12,7 +12,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  */
 export async function runMigrations(logger: Logger) {
   const db = getDb();
-  const migrationsFolder = resolve(__dirname, '../../drizzle');
+  const migrationsFolder = process.env.VICO_MIGRATIONS_DIR?.trim() || resolve(__dirname, '../../drizzle');
   try {
     await migrate(db, { migrationsFolder });
   } catch (err: any) {

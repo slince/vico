@@ -1,3 +1,4 @@
+import {writeFileSync} from 'node:fs';
 import {serve} from '@hono/node-server';
 import {bootstrap} from './bootstrap.js';
 import {app, wss} from './app.js';
@@ -40,14 +41,25 @@ async function main() {
   process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
+  // 监听地址与端口：桌面壳通过 VICO_HOST / VICO_PORT 注入，未注入时沿用配置文件（web 版行为不变）
+  const hostname = process.env.VICO_HOST?.trim() || '0.0.0.0';
+  const envPort = process.env.VICO_PORT?.trim() ? Number(process.env.VICO_PORT) : undefined;
+  const port = Number.isFinite(envPort) ? (envPort as number) : serverConfig.port;
+
   // websocket.server 注入 wss：@hono/node-server 在 HTTP upgrade 时把连接交给 WebSocketServer 处理
   serve({
     fetch: app.fetch,
-    port: serverConfig.port,
-    hostname: '0.0.0.0',
+    port,
+    hostname,
     websocket: { server: wss }
   }, (info) => {
-    logger.info({ port: info.port, deployMode: serverConfig.deploy_mode }, 'Server started');
+    logger.info({ port: info.port, hostname, deployMode: serverConfig.deploy_mode }, 'Server started');
+
+    // 回写真实端口：VICO_PORT=0 时由系统分配，桌面壳靠这个文件拿到实际端口
+    const portFile = process.env.VICO_PORT_FILE?.trim();
+    if (portFile) {
+      writeFileSync(portFile, String(info.port), 'utf-8');
+    }
   });
 }
 

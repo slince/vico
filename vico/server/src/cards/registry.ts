@@ -16,8 +16,9 @@ import {
 } from './manifest.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-/** 相对路径解析基准：server 包根目录（与运行时 cwd 无关） */
-const SERVER_ROOT = resolve(__dirname, '../..');
+/** 相对路径解析基准：server 包根目录（与运行时 cwd 无关；桌面端由 VICO_SERVER_ROOT 覆盖） */
+const SERVER_ROOT =
+  process.env.VICO_SERVER_ROOT?.trim() || resolve(__dirname, '../..');
 
 /** 展开 `~` 前缀并按需解析为绝对路径 */
 export function expandPath(p: string): string {

@@ -24,6 +24,8 @@ minimumReleaseAgeExclude:
 # 允许运行 build scripts 的依赖（pnpm 默认禁止，这里批准项目实际使用的原生/二进制包）
 allowBuilds:
   cpu-features: true
+  electron: true
+  electron-winstaller: true
   esbuild: true
   onnxruntime-node: true
   protobufjs: true

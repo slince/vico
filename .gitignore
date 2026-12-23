@@ -14,3 +14,9 @@ tsconfig.tsbuildinfo
 vico/**/*.js
 
 .DS_Store
+
+# ── 桌面端构建产物 ──
+vico/desktop/out/
+vico/desktop/runtime/
+vico/desktop/release/
+vico/server/bundle/

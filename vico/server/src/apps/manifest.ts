@@ -10,8 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import type { LightAppManifest } from './types.js';
 
-/** 相对路径解析基准：server 包根目录（与运行时 cwd 无关） */
-export const SERVER_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+/** 相对路径解析基准：server 包根目录（与运行时 cwd 无关；桌面端由 VICO_SERVER_ROOT 覆盖） */
+export const SERVER_ROOT =
+  process.env.VICO_SERVER_ROOT?.trim() || resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** 后端入口候选顺序：优先清单声明，否则按常见文件名探测 */
 export const DEFAULT_SERVER_ENTRIES = ['server/index.ts', 'server/index.mjs', 'server/index.js'];
