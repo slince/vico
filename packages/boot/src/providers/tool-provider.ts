@@ -1,6 +1,7 @@
 // @vico/boot - 工具领域 provider（内置 + fs + shell + 记忆 + skill 工具装配）
 
 import { ToolRegistry, type Tool, type ToolLoader } from '@vico/tool';
+import { createMcpToolLoader } from '@vico/mcp';
 import { buildTools } from '../lib/build-tools.js';
 import { AGENT_TOOL_TAG, TOOL_LOADER_TAG, type VicoServiceProvider } from '../tokens.js';
 
@@ -29,9 +30,10 @@ import { AGENT_TOOL_TAG, TOOL_LOADER_TAG, type VicoServiceProvider } from '../to
 export const toolProvider: VicoServiceProvider = {
   register(c) {
     c.register('tools', async ({ get }) => {
-      const [tagTools, loaders] = await Promise.all([
+      const [tagTools, loaders, mcp] = await Promise.all([
         c.resolveByTag<Tool>(AGENT_TOOL_TAG),
         c.resolveByTag<ToolLoader>(TOOL_LOADER_TAG),
+        get('mcp'),
       ]);
 
       const staticTools = buildTools({
@@ -41,8 +43,12 @@ export const toolProvider: VicoServiceProvider = {
         extraTools: tagTools,
       });
 
+      // MCP server 的工具走 loader 而不是 staticTools：连接是懒建、可失败的，
+      // 工具清单也可能随 server 变化，交给注册表统一按快照管理
+      const allLoaders = mcp ? [...loaders, createMcpToolLoader(mcp)] : loaders;
+
       // loader 不在此处提前执行：交给注册表，按 dynamic 决定每 turn 刷新还是只跑一次
-      return new ToolRegistry(staticTools, loaders);
+      return new ToolRegistry(staticTools, allLoaders);
     });
   },
 };

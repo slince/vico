@@ -8,6 +8,7 @@ export { memoryProvider } from './providers/memory-provider.js';
 export { agentProvider } from './providers/agent-provider.js';
 export { fsProvider } from './providers/fs-provider.js';
 export { bashProvider } from './providers/bash-provider.js';
+export { mcpProvider } from './providers/mcp-provider.js';
 export { toolProvider } from './providers/tool-provider.js';
 
 export { buildTools, type BuildToolsOptions } from './lib/build-tools.js';
@@ -22,6 +23,7 @@ export {
   modelSchema,
   ragSchema,
   toolSchema,
+  mcpSchema,
   fsSchema,
   bashSchema,
   checkpointSchema,

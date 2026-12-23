@@ -6,6 +6,7 @@ import type {
   loggerSchema,
   memorySchema,
   modelSchema,
+  mcpSchema,
   ragSchema,
   skillsSchema,
   storageSchema,
@@ -29,6 +30,7 @@ export interface VicoConfigKeys {
   model: typeof modelSchema;
   rag: typeof ragSchema;
   tool: typeof toolSchema;
+  mcp: typeof mcpSchema;
   fs: typeof fsSchema;
   bash: typeof bashSchema;
   checkpoint: typeof checkpointSchema;

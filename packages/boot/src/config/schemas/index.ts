@@ -7,6 +7,7 @@ export { memoryCompactionSchema, memorySchema } from './memory.js';
 export { modelSchema } from './model.js';
 export { ragSchema } from './rag.js';
 export { toolSchema } from './tool.js';
+export { mcpSchema } from './mcp.js';
 export { fsSchema } from './fs.js';
 export { bashSchema } from './bash.js';
 export { checkpointSchema } from './checkpoint.js';

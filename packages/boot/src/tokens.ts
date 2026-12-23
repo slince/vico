@@ -8,6 +8,7 @@ import type { EventRecorder } from '@vico/events';
 import type { MemoryStore } from '@vico/memory';
 import type { Embedder, VectorStore } from '@vico/rag';
 import type { Filesystem } from '@vico/fs';
+import type { McpClientManager } from '@vico/mcp';
 import type { SkillRegistry } from '@vico/skill';
 import type { Tool, ToolRegistry } from '@vico/tool';
 import type { ThreadStore } from '@vico/thread';
@@ -47,8 +48,10 @@ export interface VicoTokens {
   fsToolSelectionProcessor: ContextProcessor;
   /** shell 命令执行工具（bash.backend 决定 local 自动选择 / ssh 远端执行） */
   shellTool: Tool;
-  /** 通用工具注册表（内置 + fs + shell + 浏览器 + 记忆 + 打 `agent.tool` 标签的应用层工具 + `tool.loader` 加载器；不含 Agent 级 skill 工具） */
+  /** 通用工具注册表（内置 + fs + shell + 浏览器 + 记忆 + 打 `agent.tool` 标签的应用层工具 + `tool.loader` 加载器 + MCP 工具；不含 Agent 级 skill 工具） */
   tools: ToolRegistry;
+  /** MCP 客户端连接池；`mcp.enabled` 为 false 或 server 清单为空时为 undefined */
+  mcp: McpClientManager | undefined;
   /** Agent 运行时（LRU 缓存） */
   agentRuntime: AgentRuntime;
   /** 持久化后端数据库连接（libsql/mysql 的 drizzle db），由使用方注入；memory 后端无需。token 名可由 storage.db_service 覆盖 */

@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "@vico/agent": "workspace:*",
-    "@vico/bash-tool": "workspace:*",
     "@vico/bash-ssh": "workspace:*",
+    "@vico/bash-tool": "workspace:*",
     "@vico/browser-tool": "workspace:*",
     "@vico/checkpoint": "workspace:*",
     "@vico/checkpoint-libsql": "workspace:*",
@@ -23,6 +23,7 @@
     "@vico/events": "workspace:*",
     "@vico/fs": "workspace:*",
     "@vico/fs-tool": "workspace:*",
+    "@vico/mcp": "workspace:*",
     "@vico/memory": "workspace:*",
     "@vico/memory-libsql": "workspace:*",
     "@vico/rag": "workspace:*",

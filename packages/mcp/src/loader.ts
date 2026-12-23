@@ -1,0 +1,30 @@
+// @vico/mcp - ToolLoader 适配
+
+import {defineToolLoader, type ToolLoader} from '@vico/tool';
+
+import type {McpClientManager} from './client-manager.js';
+
+export interface McpToolLoaderOptions {
+  /** 只暴露这些 server 的工具；省略表示全部已连接 server */
+  servers?: string[];
+}
+
+/**
+ * 把 MCP 工具包成 {@link ToolLoader}，供 `TOOL_LOADER_TAG` 注册。
+ *
+ * `dynamic` 刻意保持 false：工具集在一个 turn 内必须是稳定快照，
+ * 频繁变化会让上游 prompt cache 失效、也会让审批判定和执行查找错位。
+ * server 增删或工具变化通过 {@link McpClientManager.refresh} + 注册表重建触发，
+ * 那是 P1 接 `subscriptions/listen` 之后的事，不是每 turn 重扫。
+ *
+ * 首次加载会等连接就绪，避免把空快照缓存进 registry。
+ */
+export function createMcpToolLoader(
+  manager: McpClientManager,
+  options: McpToolLoaderOptions = {},
+): ToolLoader {
+  return defineToolLoader(async () => {
+    await manager.ready();
+    return manager.tools(options.servers);
+  });
+}

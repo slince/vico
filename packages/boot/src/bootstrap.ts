@@ -11,6 +11,7 @@ import {memoryProvider} from './providers/memory-provider.js';
 import {agentProvider} from './providers/agent-provider.js';
 import {fsProvider} from './providers/fs-provider.js';
 import {bashProvider} from './providers/bash-provider.js';
+import {mcpProvider} from './providers/mcp-provider.js';
 import {toolProvider} from './providers/tool-provider.js';
 import {configProvider} from './providers/config-provider.js';
 
@@ -88,7 +89,7 @@ export async function createVicoContainer<
  * 依赖拓扑（注册顺序的自然依据）：
  * logger → skills → thread/checkpointStore/vectorStore → embedder → memory
  * → events → agentRuntime → fs（workspace + filesystem）→ bash（shellTool）
- * → tools（filesystem + shellTool + memory + skills 装配）；
+ * → mcp（MCP 连接池，无外部依赖）→ tools（filesystem + shellTool + memory + skills + MCP 装配）；
  * `configProvider` 兜底声明纯配置段。
  */
 export const vicoProviders: VicoServiceProvider[] = [
@@ -98,6 +99,7 @@ export const vicoProviders: VicoServiceProvider[] = [
   agentProvider,
   fsProvider,
   bashProvider,
+  mcpProvider,
   toolProvider,
   configProvider,
 ];

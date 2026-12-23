@@ -352,6 +352,6 @@ describe('providers 真实装配', () => {
 
 describe('vicoProviders', () => {
   it('按声明顺序导出领域 provider', () => {
-    expect(vicoProviders).toHaveLength(8);
+    expect(vicoProviders).toHaveLength(9);
   });
 });
