@@ -6,6 +6,7 @@
     "build": "pnpm run --recursive build",
     "dev:server": "pnpm --filter @vico/server dev",
     "dev:web": "pnpm --filter @vico/web dev",
+    "dev:desktop": "pnpm --filter @vico/desktop dev",
     "db:migrate": "pnpm --filter @vico/server db:migrate",
     "skill:install": "pnpm --filter @vico/server skill:install",
     "app:build": "pnpm --filter @vico/server app:build",
