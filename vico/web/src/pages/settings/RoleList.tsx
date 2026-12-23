@@ -188,14 +188,19 @@ export default function RoleList() {
         </div>
       )}
 
-      {editingRole && (
-        <RoleDialog
-          role={editingRole}
-          isPending={saveMutation.isPending}
-          onClose={() => setEditingRole(null)}
-          onSubmit={(data) => saveMutation.mutate({ id: editingRole.id, data })}
-        />
-      )}
+      <Dialog
+        open={!!editingRole}
+        onOpenChange={(open) => { if (!open) setEditingRole(null); }}
+      >
+        {editingRole && (
+          <RoleDialog
+            role={editingRole}
+            isPending={saveMutation.isPending}
+            onClose={() => setEditingRole(null)}
+            onSubmit={(data) => saveMutation.mutate({ id: editingRole.id, data })}
+          />
+        )}
+      </Dialog>
     </div>
   );
 }

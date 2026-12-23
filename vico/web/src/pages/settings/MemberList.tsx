@@ -209,15 +209,20 @@ export default function MemberList() {
         </div>
       )}
 
-      {editingMember && (
-        <EditMemberDialog
-          member={editingMember}
-          roles={roles ?? []}
-          isPending={editMutation.isPending}
-          onClose={() => setEditingMember(null)}
-          onSubmit={(data) => editMutation.mutate({ id: editingMember.id, data })}
-        />
-      )}
+      <Dialog
+        open={!!editingMember}
+        onOpenChange={(open) => { if (!open) setEditingMember(null); }}
+      >
+        {editingMember && (
+          <EditMemberDialog
+            member={editingMember}
+            roles={roles ?? []}
+            isPending={editMutation.isPending}
+            onClose={() => setEditingMember(null)}
+            onSubmit={(data) => editMutation.mutate({ id: editingMember.id, data })}
+          />
+        )}
+      </Dialog>
     </div>
   );
 }
