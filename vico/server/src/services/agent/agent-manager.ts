@@ -2,6 +2,7 @@ import {count, desc, eq} from 'drizzle-orm';
 import {schema} from '../../db/db.js';
 import type {AppDb} from '../../db/db.js';
 import type {ModelManager} from '../model/model-manager.js';
+import type {ModelConfigRow} from '../model/types.js';
 import {allocateAgentId, isUniqueViolation} from './agent-id.js';
 import {
   type AgentCardInstance,
@@ -79,6 +80,17 @@ export class AgentManager {
       ...agent,
       is_owner: !!caller && agent.owner_id !== null && agent.owner_id === caller.userId,
     };
+  }
+
+  /**
+   * 解析当前默认对话（chat）模型：优先 `is_default=1` 的 chat，退化列表中第一个 chat。
+   * 环境内没有任何对话模型时返回 null，由调用方决定是否抛「未配置模型」。
+   */
+  private async resolveDefaultChatModel(): Promise<ModelConfigRow | null> {
+    const def = await this.modelManager.getDefaultByType('chat');
+    if (def) return def;
+    const list = await this.modelManager.list();
+    return list.find((m) => (m.model_type ?? 'chat') === 'chat') ?? null;
   }
 
   async list(caller: AgentCaller): Promise<AgentDetail[]> {
@@ -164,6 +176,10 @@ export class AgentManager {
     if (agent.model_id) {
       model = await this.modelManager.getById(agent.model_id);
     }
+    // 未绑定模型（含历史存量）时兜底解析默认对话模型；仍无可用模型才报错。
+    if (!model) {
+      model = await this.resolveDefaultChatModel();
+    }
     if (!model) throw new Error('未配置模型，请先在模型管理中至少添加一个模型');
 
     const instructions = agent.system_prompt || 'You are a helpful assistant.';
@@ -193,6 +209,13 @@ export class AgentManager {
     const db = this.db;
     const now = Date.now();
 
+    // 未显式指定模型时，绑定默认对话模型（is_default=1 的 chat，退化第一个 chat），
+    // 保证新建 Agent 即可用；环境内若没有任何对话模型则保持空，运行时按「未配置模型」报错。
+    let modelId = data.model_id;
+    if (!modelId) {
+      modelId = (await this.resolveDefaultChatModel())?.id ?? '';
+    }
+
     // id 由名称派生（汉字转拼音 slug），冲突时自动加序号后缀；
     // 并发下仍可能与唯一约束撞车，捕获后重新分配，最多重试 3 次。
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -209,7 +232,7 @@ export class AgentManager {
           avatar_icon: data.avatar_icon,
           avatar_color: data.avatar_color,
           system_prompt: data.system_prompt,
-          model_id: data.model_id,
+          model_id: modelId,
           temperature: data.temperature,
           max_steps: data.max_steps,
           rag_mode: data.rag_mode,

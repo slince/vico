@@ -10,5 +10,7 @@
   "agents": "Agent",
   "agentsEmpty": "暫無 Agent",
   "editAgent": "編輯 Agent",
-  "createAgent": "建立 Agent"
+  "createAgent": "建立 Agent",
+  "deleteAgent": "刪除 Agent",
+  "deleteAgentDesc": "確定要刪除 Agent「{{name}}」嗎？此操作不可復原，所有關聯的對話紀錄也將被清除。"
 }

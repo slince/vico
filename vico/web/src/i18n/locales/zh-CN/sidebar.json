@@ -10,5 +10,7 @@
   "agents": "Agent",
   "agentsEmpty": "暂无 Agent",
   "editAgent": "编辑 Agent",
-  "createAgent": "创建 Agent"
+  "createAgent": "创建 Agent",
+  "deleteAgent": "删除 Agent",
+  "deleteAgentDesc": "确定要删除 Agent「{{name}}」吗？此操作不可撤销，所有关联的对话记录也将被清除。"
 }
