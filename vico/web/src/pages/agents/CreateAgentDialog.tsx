@@ -34,7 +34,7 @@ interface CreateAgentDialogProps {
 /**
  * 创建 Agent 弹窗 — 头像（图标 + 底色）、名称、提示词。
  *
- * 表单项由 `AgentFormFields` 提供，与「编辑 Agent」弹窗共用同一套字段与布局。
+ * 表单项由 `AgentFormFields` 提供，与 Agent 设置面板保持同一套字段语义。
  * 侧边栏「Agent」菜单 hover 的 + 与 Agent 列表页的「创建 Agent」共用。
  */
 export default function CreateAgentDialog({ open, onOpenChange, onCreated }: CreateAgentDialogProps) {

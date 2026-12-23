@@ -137,6 +137,8 @@
     "paused": "Paused",
     "noActivity": "No chats yet",
     "deleteAgent": "Delete agent",
+    "editAgent": "Edit agent",
+    "changeAvatar": "Change avatar",
     "threadsSearch": "Search chats",
     "newThread": "New chat",
     "messagesCount": "{{n}} messages",

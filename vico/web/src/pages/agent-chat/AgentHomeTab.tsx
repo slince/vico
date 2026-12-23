@@ -1,13 +1,20 @@
 import {useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useNavigate} from 'react-router-dom';
-import {useQuery} from '@tanstack/react-query';
-import {CalendarClock, MoreHorizontal, Settings, Trash2} from 'lucide-react';
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {CalendarClock, MoreHorizontal, Pencil, Settings, Trash2} from 'lucide-react';
 
 import {api} from '@/api/client';
 import {useAuth} from '@/hooks/use-auth';
-import {AgentAvatar} from '@/components/agent-avatar';
+import {
+  AgentAvatar,
+  DEFAULT_AVATAR_COLOR,
+  DEFAULT_AVATAR_ICON,
+} from '@/components/agent-avatar';
+import {AgentAvatarPicker} from '@/components/agent-avatar-picker';
 import {Button} from '@/components/ui/button';
+import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
+import {cn} from '@/lib/utils';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -45,7 +52,17 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
   const {t} = useTranslation('agents');
   const {user} = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // 换头像弹窗：草稿本地暂存，点「保存」才提交，关掉弹窗即丢弃
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const savedAvatar = {
+    icon: agent.avatar_icon || DEFAULT_AVATAR_ICON,
+    color: agent.avatar_color || DEFAULT_AVATAR_COLOR,
+  };
+  const [avatarDraft, setAvatarDraft] = useState(savedAvatar);
+  const avatarDirty =
+    avatarDraft.icon !== savedAvatar.icon || avatarDraft.color !== savedAvatar.color;
   // 可写：admin 管所有，私有 Agent 仅归属人；系统全局仅 admin
   const canWrite = (user as {role?: string} | null)?.role === 'admin' || agent.is_owner === true;
 
@@ -58,8 +75,21 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
   // 稳定引用：避免每次渲染都给卡片区传新数组
   const cards = useMemo(() => agent.cards ?? [], [agent.cards]);
 
+  // 头像走独立 mutation：一次提交图标 + 配色两个字段，成功后关闭弹窗
+  const patchAvatar = useMutation({
+    mutationFn: (body: {avatar_icon: string; avatar_color: string}) =>
+      api(`/agents/${agent.id}`, {method: 'PATCH', body: JSON.stringify(body)}),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({queryKey: ['agent', agent.id]});
+      await queryClient.invalidateQueries({queryKey: ['agents']});
+      setAvatarOpen(false);
+    },
+  });
+
   const removeAgent = async () => {
     await api(`/agents/${agent.id}`, {method: 'DELETE'});
+    // 侧边栏 Agent 二级列表与 Chat 的 Agent 下拉都读 ['agents']，删完必须失效，否则仍显示已删项
+    await queryClient.invalidateQueries({queryKey: ['agents']});
     navigate('/chat');
   };
 
@@ -68,12 +98,54 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
       {/* 头部 — Agent 基础信息 + 齿轮 / 更多 */}
       <div className="shrink-0 border-b px-3 py-2.5">
         <div className="flex items-start gap-2.5">
-          <AgentAvatar
-            icon={agent.avatar_icon}
-            color={agent.avatar_color}
-            name={agent.name}
-            className="size-10"
-          />
+          <Popover
+            open={avatarOpen}
+            onOpenChange={(open) => {
+              setAvatarOpen(open);
+              // 关闭即丢弃未保存的草稿
+              if (!open) setAvatarDraft(savedAvatar);
+            }}
+          >
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                disabled={!canWrite}
+                title={canWrite ? t('panel.changeAvatar') : undefined}
+                className={cn(
+                  'shrink-0 rounded-full ring-offset-2 ring-offset-background transition',
+                  canWrite && 'cursor-pointer hover:ring-2 hover:ring-primary/40',
+                )}
+              >
+                <AgentAvatar
+                  icon={agent.avatar_icon}
+                  color={agent.avatar_color}
+                  name={agent.name}
+                  className="size-10"
+                />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-64 p-2.5">
+              <AgentAvatarPicker
+                icon={agent.avatar_icon}
+                color={agent.avatar_color}
+                disabled={!canWrite}
+                onChange={setAvatarDraft}
+              />
+              <Button
+                size="sm"
+                className="mt-2 w-full"
+                disabled={!canWrite || !avatarDirty || patchAvatar.isPending}
+                onClick={() =>
+                  patchAvatar.mutate({
+                    avatar_icon: avatarDraft.icon,
+                    avatar_color: avatarDraft.color,
+                  })
+                }
+              >
+                {t('common:save')}
+              </Button>
+            </PopoverContent>
+          </Popover>
           <div className="min-w-0 flex-1 pt-0.5">
             <p className="truncate text-sm font-semibold leading-5">{agent.name}</p>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -92,7 +164,7 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
                 <Settings className="size-4" />
               </Button>
             )}
-            {canWrite && agent.is_default !== 1 && (
+            {canWrite && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="size-7">
@@ -100,10 +172,17 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44">
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
-                    <Trash2 className="size-4" />
-                    {t('panel.deleteAgent')}
+                  <DropdownMenuItem onSelect={onEdit}>
+                    <Pencil className="size-4" />
+                    {t('panel.editAgent')}
                   </DropdownMenuItem>
+                  {/* 默认 Agent 不可删除，编辑项仍保留 */}
+                  {agent.is_default !== 1 && (
+                    <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                      <Trash2 className="size-4" />
+                      {t('panel.deleteAgent')}
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

@@ -1,13 +1,12 @@
 import {useEffect, useMemo, useState} from 'react';
 import {NavLink, useLocation, useNavigate} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useQuery} from '@tanstack/react-query';
 import {OverlayScrollbarsComponent} from 'overlayscrollbars-react';
 import type {PartialOptions} from 'overlayscrollbars';
 import {useAuth} from '@/hooks/use-auth';
 import {api} from '@/api/client';
 import {AgentAvatar} from '@/components/agent-avatar';
-import AgentEditDialog, {type EditableAgent} from '@/pages/agents/AgentEditDialog';
 import CreateAgentDialog from '@/pages/agents/CreateAgentDialog';
 import {AgentIconStrip} from '@/components/layout/agent-icon-strip';
 import {AgentRunningMark} from '@/components/layout/agent-running-mark';
@@ -29,22 +28,10 @@ import {
   CalendarClock,
   ChevronDown,
   Loader2,
-  Pencil,
   Plus,
   Share2,
-  Trash2,
   Users,
 } from 'lucide-react';
-import {toast} from 'sonner';
-import {Button} from '@/components/ui/button';
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import {Tooltip, TooltipContent, TooltipTrigger,} from '@/components/ui/tooltip';
 import {
   DropdownMenu,
@@ -73,23 +60,6 @@ export function Sidebar() {
   // 侧边栏折叠态持久化，下次进入沿用
   const [collapsed, setCollapsed] = usePersistedState<boolean>('sidebar_collapsed', false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const queryClient = useQueryClient();
-  // 二级列表中正在编辑的 Agent — 非空时弹出编辑弹窗
-  const [editingAgent, setEditingAgent] = useState<EditableAgent | null>(null);
-  // 待删除确认的 Agent
-  const [deleteTarget, setDeleteTarget] = useState<AgentMenuItem | null>(null);
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => api(`/agents/${id}`, { method: 'DELETE' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['agents'] });
-      setDeleteTarget(null);
-    },
-    onError: (err) => {
-      toast.error(err.message);
-      setDeleteTarget(null);
-    },
-  });
   // 「Agent」菜单 hover 的 + 快速创建
   const [createOpen, setCreateOpen] = useState(false);
   // 「Agent」二级列表是否展开 — 点击一级菜单可收起/展开
@@ -101,9 +71,6 @@ export function Sidebar() {
     setUserMenuOpen(false);
     logout();
   };
-
-  // role 为自增列，不在 better-auth 的 User 类型里，此处做窄化断言
-  const isAdmin = (user as { role?: string } | null)?.role === 'admin';
 
   const navItems = useMemo(() => [
     { to: '/dashboard', label: t('dashboard'), icon: LayoutDashboard, permission: 'dashboard' },
@@ -304,67 +271,34 @@ export function Sidebar() {
 
               {agentsOpen && (
                 <div className="mt-0.5 space-y-0.5">
-                  {(agentList ?? []).map((agent) => {
-                    // 可写：admin 管所有，私有 Agent 仅归属人
-                    const canManage = isAdmin || !!agent.is_owner;
-                    return (
-                      <div key={agent.id} className="group/agent relative flex items-center">
-                        <NavLink
-                          to={`/agents/${agent.id}`}
-                          className={cn(
-                            'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
-                            // hover 时给右侧操作按钮让位，避免盖住名字末尾 / 运行转圈
-                            canManage && 'group-hover/agent:pe-14',
-                            agent.id === currentAgentId
-                              ? 'bg-black/5 dark:bg-white/5 text-sidebar-accent-foreground font-medium'
-                              : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-sidebar-foreground',
-                          )}
-                        >
-                          <AgentAvatar
-                            icon={agent.avatar_icon}
-                            color={agent.avatar_color}
-                            name={agent.name}
-                            className="size-6"
-                          />
-                          <span className="truncate">{agent.name}</span>
-                          {/* 共享标识：已开放给其他成员 */}
-                          {agent.is_shared === 1 && (
-                            <Share2 size={10} className="shrink-0 text-muted-foreground" />
-                          )}
-                          {/* 有会话正在跑：与线程列表一致的转圈（需 runtime 上下文） */}
-                          {hasRuntime && <AgentRunningMark agentId={agent.id} />}
-                        </NavLink>
-                        {canManage && (
-                          <div className="absolute right-1 flex shrink-0 items-center gap-0.5">
-                            <button
-                              type="button"
-                              title={t('editAgent')}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setEditingAgent(agent);
-                              }}
-                              className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-black/5 hover:text-foreground group-hover/agent:opacity-100 dark:hover:bg-white/5"
-                            >
-                              <Pencil size={12} />
-                            </button>
-                            <button
-                              type="button"
-                              title={t('deleteAgent')}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setDeleteTarget(agent);
-                              }}
-                              className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-black/5 hover:text-destructive group-hover/agent:opacity-100 dark:hover:bg-white/5"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
+                  {(agentList ?? []).map((agent) => (
+                    // 列表项只负责跳转；编辑/删除入口收敛到 Agent 首页页签的三点菜单
+                    <div key={agent.id} className="flex items-center">
+                      <NavLink
+                        to={`/agents/${agent.id}`}
+                        className={cn(
+                          'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
+                          agent.id === currentAgentId
+                            ? 'bg-black/5 dark:bg-white/5 text-sidebar-accent-foreground font-medium'
+                            : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-sidebar-foreground',
                         )}
-                      </div>
-                    );
-                  })}
+                      >
+                        <AgentAvatar
+                          icon={agent.avatar_icon}
+                          color={agent.avatar_color}
+                          name={agent.name}
+                          className="size-6"
+                        />
+                        <span className="truncate">{agent.name}</span>
+                        {/* 共享标识：已开放给其他成员 */}
+                        {agent.is_shared === 1 && (
+                          <Share2 size={10} className="shrink-0 text-muted-foreground" />
+                        )}
+                        {/* 有会话正在跑：与线程列表一致的转圈（需 runtime 上下文） */}
+                        {hasRuntime && <AgentRunningMark agentId={agent.id} />}
+                      </NavLink>
+                    </div>
+                  ))}
                   {(agentList ?? []).length === 0 && (
                     <p className="text-muted-foreground px-2 py-1.5 text-xs">
                       {t('agentsEmpty')}
@@ -462,40 +396,6 @@ export function Sidebar() {
           navigate(`/agents/${created.id}`);
         }}
       />
-
-      <AgentEditDialog
-        agent={editingAgent}
-        open={!!editingAgent}
-        onOpenChange={(next) => {
-          if (!next) setEditingAgent(null);
-        }}
-      />
-
-      <AlertDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('deleteAgent')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('deleteAgentDesc', { name: deleteTarget?.name ?? '' })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)}>
-              {t('common:cancel')}
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={deleteMutation.isPending}
-              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
-            >
-              {deleteMutation.isPending ? t('common:deleting') : t('common:confirmDelete')}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </aside>
   );
 }

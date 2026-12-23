@@ -8,11 +8,8 @@ import {useAuth} from '@/hooks/use-auth';
 import {AgentPromptPanel} from './AgentPromptPanel';
 import {AgentMemoryPanel} from './AgentMemoryPanel';
 import type {AgentCardInstance} from './cards/types';
-import {
-  AGENT_AVATAR_COLORS,
-  AGENT_AVATAR_ICONS,
-  AgentAvatar,
-} from '@/components/agent-avatar';
+import {AgentAvatar} from '@/components/agent-avatar';
+import {AgentAvatarPicker} from '@/components/agent-avatar-picker';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {
@@ -138,6 +135,8 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
   const queryClient = useQueryClient();
   // 可写：admin 管所有，私有 Agent 仅归属人；系统全局仅 admin
   const canWrite = (user as {role?: string} | null)?.role === 'admin' || agent.is_owner === true;
+  // 系统全局 Agent（无归属人）不提供共享开关，仅归属订阅式 Agent 可设
+  const isSystemAgent = agent.owner_id == null;
   const [openRow, setOpenRow] = useState<RowKey | null>(null);
   // 提示词与技能都不在行内展开，点行进独立页
   const [showPrompt, setShowPrompt] = useState(false);
@@ -312,43 +311,16 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
                   if (e.key === 'Enter' && name.trim()) patch.mutate({name: name.trim()});
                 }}
               />
-              {/* 头像图标与配色 */}
-              <div className="flex flex-wrap gap-1.5">
-                {Object.keys(AGENT_AVATAR_ICONS).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    title={t(`avatar.icons.${key}`)}
-                    disabled={!canWrite}
-                    onClick={() => canWrite && patch.mutate({avatar_icon: key})}
-                    className={cn(
-                      'rounded-full ring-offset-2 ring-offset-background transition',
-                      agent.avatar_icon === key ? 'ring-2 ring-primary' : 'hover:opacity-80',
-                      !canWrite && 'disabled:cursor-default',
-                    )}
-                  >
-                    <AgentAvatar icon={key} color={agent.avatar_color} className="size-7" />
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {Object.keys(AGENT_AVATAR_COLORS).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    title={t(`avatar.colors.${key}`)}
-                    disabled={!canWrite}
-                    onClick={() => canWrite && patch.mutate({avatar_color: key})}
-                    className={cn(
-                      'rounded-full ring-offset-2 ring-offset-background transition',
-                      agent.avatar_color === key ? 'ring-2 ring-primary' : 'hover:opacity-80',
-                      !canWrite && 'disabled:cursor-default',
-                    )}
-                  >
-                    <AgentAvatar icon={agent.avatar_icon} color={key} className="size-5" />
-                  </button>
-                ))}
-              </div>
+              {/* 头像图标与配色 — 与首页头部点击头像的弹窗共用同一组件，此处点击即保存 */}
+              <AgentAvatarPicker
+                icon={agent.avatar_icon}
+                color={agent.avatar_color}
+                disabled={!canWrite}
+                preview={false}
+                onChange={(draft) =>
+                  patch.mutate({avatar_icon: draft.icon, avatar_color: draft.color})
+                }
+              />
               <Button
                 size="sm"
                 className="w-full"
@@ -445,6 +417,20 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
                 <SelectItem value="disabled">{t('ragModeDisabled')}</SelectItem>
               </SelectContent>
             </Select>,
+          )}
+
+          {/* 共享开关 — 系统全局 Agent（owner_id 为空）不展示，语义与原侧栏编辑弹窗一致 */}
+          {!isSystemAgent && (
+            <div className="flex items-center px-2 py-2 text-[13px]">
+              <span>{t('sharedToMembers')}</span>
+              <Switch
+                className="ml-auto"
+                size="sm"
+                checked={agent.is_shared === 1}
+                disabled={!canWrite}
+                onCheckedChange={(checked) => patch.mutate({is_shared: checked ? 1 : 0})}
+              />
+            </div>
           )}
 
           {/* 启用开关 — 直接操作，不展开 */}

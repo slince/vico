@@ -137,6 +137,8 @@
     "paused": "已暂停",
     "noActivity": "还没有对话",
     "deleteAgent": "删除 Agent",
+    "editAgent": "编辑 Agent",
+    "changeAvatar": "更换头像",
     "threadsSearch": "搜索会话",
     "newThread": "新建会话",
     "messagesCount": "{{n}} 条消息",
