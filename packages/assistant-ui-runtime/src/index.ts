@@ -16,6 +16,11 @@ export {agentMessagesToThreadMessages} from './history/agent-message-to-thread-m
 export {ChunkAccumulator, type AccumulatorSnapshot} from './accumulator/chunk-accumulator.js';
 export {collectApprovalResumes, markApprovalsSent, type SentApprovalIds} from './approval/resume.js';
 export {createVicoChatModelAdapter, type VicoChatModelAdapterOptions} from './runtime/chat-model-adapter.js';
+export {
+  createImageAttachmentAdapter,
+  DEFAULT_MAX_IMAGE_BYTES,
+  type ImageAttachmentAdapterOptions,
+} from './attachment/image-attachment-adapter.js';
 export {useVicoThreadRuntime} from './runtime/use-vico-thread-runtime.js';
 export {useVicoRuntime} from './use-vico-runtime.js';
 /** 协议层类型转出：宿主只依赖本包，无需再直接依赖 `@vico/stream` */

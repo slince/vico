@@ -67,6 +67,10 @@ function toDataFrame(chunk: DataChunkType): VicoDataFrame {
  *
  * 只取最后一条 user 消息：历史由服务端按 threadId 自行补全，客户端不回传全量消息链。
  *
+ * 图片来源有两处，都要读：`content` 里的 image part（助手侧/历史恢复），
+ * 以及 `attachments` 里嵌套的 image part（用户在输入框上传的图，
+ * assistant-ui 把它放在独立字段，不会并进 `content`）。
+ *
  * @param messages - 当前线程消息（adapter 入参）
  * @returns 本轮输入消息；无 user 消息时为 undefined
  */
@@ -79,6 +83,14 @@ function lastUserMessage(messages: readonly ThreadMessage[]): AgentMessage | und
       if (part.type === 'text') content.push({type: 'text', text: part.text});
       // 图片以 data URL 直接下发（原生 image part 结构）
       else if (part.type === 'image') content.push({type: 'image', image: part.image});
+    }
+    // 用户上传的图片：只取已完成（send 后已转成 data URL）的附件
+    // 类型上 attachments 必填，但历史/乐观消息可能没有这个字段，按空处理
+    for (const attachment of message.attachments ?? []) {
+      if (attachment.status.type !== 'complete') continue;
+      for (const part of attachment.content ?? []) {
+        if (part.type === 'image') content.push({type: 'image', image: part.image});
+      }
     }
     return {
       id: message.id,

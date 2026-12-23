@@ -50,7 +50,7 @@ function convertToLanguageModelMessage(message: ModelMessage): LanguageModelV4Me
         return { role: 'user', content: [{ type: 'text', text: message.content }], ...opts } as LanguageModelV4Message;
       }
       const content = message.content
-        .map((part) => (part.type === 'text' ? { type: 'text' as const, text: part.text, ...(part.providerOptions != null ? { providerOptions: part.providerOptions } : {}) } : part))
+        .map((part) => convertUserPart(part))
         .filter((part) => part.type !== 'text' || (part as { text?: string }).text !== '');
       return { role: 'user', content, ...opts } as LanguageModelV4Message;
     }
@@ -76,6 +76,77 @@ function convertToLanguageModelMessage(message: ModelMessage): LanguageModelV4Me
     default:
       throw new Error(`Invalid message role: ${String((message as { role: string }).role)}`);
   }
+}
+
+/** user 消息 part → provider part */
+function convertUserPart(part: ModelContentPart) {
+  switch (part.type) {
+    case 'text':
+      return { type: 'text' as const, text: part.text, ...(part.providerOptions != null ? { providerOptions: part.providerOptions } : {}) };
+    case 'image':
+      return convertImagePart(part);
+    default:
+      // file 等已符合 provider 结构的 part 原样透传
+      return part;
+  }
+}
+
+/** `data:<mediaType>[;base64],<payload>` 拆成媒体类型与 base64 载荷 */
+function parseBase64DataUrl(value: string): { mediaType: string; base64: string } | undefined {
+  const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(value);
+  if (!match) return undefined;
+  // 非 base64 的 data URL（多为百分号编码文本）在图片场景基本不会出现，交回 URL 分支处理
+  if (match[2] !== ';base64') return undefined;
+  return { mediaType: match[1] ?? 'image/png', base64: match[3] ?? '' };
+}
+
+/**
+ * image part → provider 认的 file part。
+ *
+ * provider 层（openai / openai-compatible / anthropic）只处理 `text` 与 `file`，
+ * 原生 image part 透传下去会直接报「不支持的 content part」，因此必须在这里转成
+ * `{type:'file', mediaType, data}`：base64 走 `data`，其余字符串按 URL 处理。
+ */
+function convertImagePart(part: Extract<ModelContentPart, { type: 'image' }>) {
+  const mediaType = part.mediaType ?? 'image/png';
+  const providerOptions = part.providerOptions != null ? { providerOptions: part.providerOptions } : {};
+  const image = part.image;
+
+  if (typeof image === 'string') {
+    const dataUrl = parseBase64DataUrl(image);
+    if (dataUrl) {
+      return {
+        type: 'file' as const,
+        mediaType: dataUrl.mediaType,
+        data: { type: 'data' as const, data: dataUrl.base64 },
+        ...providerOptions,
+      };
+    }
+    return {
+      type: 'file' as const,
+      mediaType,
+      data: { type: 'url' as const, url: new URL(image) },
+      ...providerOptions,
+    };
+  }
+
+  if (image instanceof URL) {
+    return {
+      type: 'file' as const,
+      mediaType,
+      data: { type: 'url' as const, url: image },
+      ...providerOptions,
+    };
+  }
+
+  // Uint8Array / ArrayBuffer → 原始字节
+  const bytes = image instanceof Uint8Array ? image : new Uint8Array(image as ArrayBuffer);
+  return {
+    type: 'file' as const,
+    mediaType,
+    data: { type: 'data' as const, data: bytes },
+    ...providerOptions,
+  };
 }
 
 /** assistant 消息 part → provider part */

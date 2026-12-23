@@ -9,6 +9,7 @@
  */
 import {useAui, useAuiState, useLocalRuntime, type AssistantRuntime} from '@assistant-ui/react';
 import {useMemo, useRef} from 'react';
+import {createImageAttachmentAdapter} from '../attachment/image-attachment-adapter.js';
 import {createHistoryAdapter, isRemoteThreadId} from '../history/history-adapter.js';
 import {createVicoChatModelAdapter} from './chat-model-adapter.js';
 import type {VicoRuntimeOptions} from '../types.js';
@@ -110,7 +111,9 @@ export function useVicoThreadRuntime(options: Omit<VicoRuntimeOptions, 'threadLi
     adapters: {
       history,
       ...(options.adapters?.dictation !== undefined && {dictation: options.adapters.dictation}),
-      ...(options.adapters?.attachments !== undefined && {attachments: options.adapters.attachments}),
+      // 默认支持图片：不注册 adapter 时 local runtime 会直接拒绝附件
+      // （`Attachments are not supported`），`+` 按钮点了就报错
+      attachments: options.adapters?.attachments ?? createImageAttachmentAdapter(),
     },
   });
 

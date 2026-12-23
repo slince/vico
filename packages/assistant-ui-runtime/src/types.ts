@@ -125,6 +125,7 @@ export interface VicoRuntimeOptions {
   /** 宿主扩展 adapters（history 与 chatModel 由包内提供） */
   adapters?: {
     dictation?: DictationAdapter;
+    /** 覆盖默认的图片附件适配器（默认 {@link createImageAttachmentAdapter}） */
     attachments?: AttachmentAdapter;
   };
   /**
