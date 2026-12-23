@@ -18,8 +18,11 @@ export interface ToolCallApproval {
  * tool-approval-response part 只有 approved/reason 两个可透传字段，
  * 无法直接携带 scope，故约定：客户端点「始终允许」时，把 reason 置为此值，
  * 服务端 extractApprovalResponses 识别后转为 scope: 'session' 并剥离，不进入模型上下文。
+ *
+ * 定义已下沉到叶子包 @vico/types（model / tool / stream-* 都需要它，放在这里会造成环），
+ * 此处仅原样转发，保持既有 `from '@vico/tool'` 导入路径不变。
  */
-export const SESSION_SCOPE_REASON = '__vico_scope_session__';
+export {SESSION_SCOPE_REASON} from '@vico/types';
 
 /** 单次工具审批在 turn 内的状态记录（session 级「始终允许」） */
 export interface ToolApproval {
