@@ -2,7 +2,7 @@ import {useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useNavigate} from 'react-router-dom';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {CalendarClock, MoreHorizontal, Pencil, Settings, Trash2} from 'lucide-react';
+import {CalendarClock, MoreHorizontal, Pencil, Trash2} from 'lucide-react';
 
 import {api} from '@/api/client';
 import {useAuth} from '@/hooks/use-auth';
@@ -153,17 +153,6 @@ export function AgentHomeTab({agent, subtitle, onEdit}: AgentHomeTabProps) {
             </p>
           </div>
           <div className="flex shrink-0 items-center">
-            {canWrite && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-7"
-                title={t('config')}
-                onClick={onEdit}
-              >
-                <Settings className="size-4" />
-              </Button>
-            )}
             {canWrite && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

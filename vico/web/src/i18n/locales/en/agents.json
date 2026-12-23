@@ -64,10 +64,7 @@
   "knowledgeEmptyTitle": "No Knowledge Bases Available",
   "knowledgeEmptyDesc": "Please create a knowledge base and upload documents first",
   "notFound": "Agent not found",
-  "config": "Settings",
   "editDialog": {
-    "title": "Edit agent",
-    "description": "Change the avatar, name and prompt.",
     "name": "Name",
     "icon": "Icon",
     "color": "Color"

@@ -64,10 +64,7 @@
   "knowledgeEmptyTitle": "暂无可用知识库",
   "knowledgeEmptyDesc": "请先创建知识库并上传文档",
   "notFound": "Agent 未找到",
-  "config": "配置",
   "editDialog": {
-    "title": "编辑 Agent",
-    "description": "修改头像、名称与提示词。",
     "name": "名称",
     "icon": "图标",
     "color": "底色"
