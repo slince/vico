@@ -49,14 +49,15 @@ export class AgentManager {
   }
 
   /**
-   * 可见性：系统全局（owner_id 为 NULL）/ 本人私有 / 已共享 / admin 全部可见。
+   * 可见性：系统全局（owner_id 为 NULL）/ 本人私有 / 已共享全员可见。
+   * 私有 Agent 仅归属人可见，admin 也不在列表/详情中看到他人私有；
+   * admin 的跨用户兜底管理能力保留在 canWrite，不通过可见性开放。
    */
   private canView(
     agent: Pick<AgentDetail, 'owner_id' | 'is_shared'>,
     caller: AgentCaller,
   ): boolean {
-    return caller.role === 'admin'
-      || agent.owner_id === null
+    return agent.owner_id === null
       || agent.owner_id === caller.userId
       || agent.is_shared === 1;
   }
