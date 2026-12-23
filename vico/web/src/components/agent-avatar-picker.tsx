@@ -21,14 +21,12 @@ interface AgentAvatarPickerProps {
   icon?: string | null;
   color?: string | null;
   disabled?: boolean;
-  /** 顶部大预览 — 快速换头像的弹窗里开启，设置面板内关闭以省纵向空间 */
-  preview?: boolean;
   /** 草稿变化时回调；父级可即时提交，也可暂存到「保存」时一次性提交 */
   onChange: (draft: AgentAvatarDraft) => void;
 }
 
 /**
- * Agent 头像选择器 — 图标网格 + 配色网格，头部点击头像的弹窗与完整设置面板共用。
+ * Agent 头像选择器 — 图标网格 + 配色网格，供首页头部点击头像的快速换头像弹窗使用。
  *
  * 内部维护草稿，点击后立刻高亮（不等服务端回填）；服务端值变化时自动对齐草稿，
  * 保证保存成功或外部刷新后显示的是真实值。
@@ -37,7 +35,6 @@ export function AgentAvatarPicker({
   icon,
   color,
   disabled,
-  preview = true,
   onChange,
 }: AgentAvatarPickerProps) {
   const {t} = useTranslation('agents');
@@ -62,11 +59,9 @@ export function AgentAvatarPicker({
 
   return (
     <div className="space-y-2">
-      {preview && (
-        <div className="flex justify-center py-1">
-          <AgentAvatar icon={draft.icon} color={draft.color} className="size-14" />
-        </div>
-      )}
+      <div className="flex justify-center py-1">
+        <AgentAvatar icon={draft.icon} color={draft.color} className="size-14" />
+      </div>
 
       {/* 图标 */}
       <div className="flex flex-wrap gap-1.5">

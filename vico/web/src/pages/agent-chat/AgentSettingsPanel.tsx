@@ -9,7 +9,6 @@ import {AgentPromptPanel} from './AgentPromptPanel';
 import {AgentMemoryPanel} from './AgentMemoryPanel';
 import type {AgentCardInstance} from './cards/types';
 import {AgentAvatar} from '@/components/agent-avatar';
-import {AgentAvatarPicker} from '@/components/agent-avatar-picker';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {
@@ -353,16 +352,6 @@ export function AgentSettingsPanel({agent, onBack}: AgentSettingsPanelProps) {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && name.trim()) patch.mutate({name: name.trim()});
                 }}
-              />
-              {/* 头像图标与配色 — 与首页头部点击头像的弹窗共用同一组件，此处点击即保存 */}
-              <AgentAvatarPicker
-                icon={agent.avatar_icon}
-                color={agent.avatar_color}
-                disabled={!canWrite}
-                preview={false}
-                onChange={(draft) =>
-                  patch.mutate({avatar_icon: draft.icon, avatar_color: draft.color})
-                }
               />
               <Button
                 size="sm"
