@@ -1,0 +1,42 @@
+appId: com.vico.desktop
+productName: Vico
+copyright: Copyright © 2026 Vico
+
+directories:
+  output: release
+  buildResources: build
+
+# main / preload 进 asar；server 运行时整目录外置，避免原生模块（node-pty / libsql / esbuild / ripgrep）
+# 被打进 asar 后无法加载
+files:
+  - out/**
+  - package.json
+
+# runtime 含 node_modules，extraResources 的过滤器一定会跳过它，改用 afterPack 自己复制
+afterPack: scripts/after-pack.cjs
+
+asar: true
+npmRebuild: false
+
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.icns
+  target:
+    - target: dmg
+      arch: [arm64]
+    - target: zip
+      arch: [arm64]
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+
+dmg:
+  title: Vico ${version}
+  contents:
+    - x: 140
+      y: 180
+    - x: 400
+      y: 180
+      type: link
+      path: /Applications

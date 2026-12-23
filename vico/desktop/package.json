@@ -1,0 +1,24 @@
+{
+  "name": "@vico/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Vico 桌面端（Electron 壳 + server 子进程 supervisor）",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "node scripts/prepare-dev.mjs && electron-vite dev",
+    "build": "node scripts/build-runtime.mjs && electron-vite build",
+    "typecheck": "tsc --noEmit",
+    "pack": "pnpm run build && electron-builder --dir",
+    "dist": "pnpm run build && electron-builder",
+    "dist:mac": "pnpm run build && electron-builder --mac"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "electron": "40.10.3",
+    "electron-builder": "^26.0.12",
+    "electron-vite": "^3.1.0",
+    "typescript": "catalog:",
+    "vite": "^6.0.0"
+  }
+}

@@ -1,0 +1,70 @@
+import {app} from 'electron';
+import {homedir} from 'node:os';
+import {dirname, join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+/** 开发态：out/main → vico/desktop → vico → 仓库根 */
+const repoRoot = resolve(here, '../../../..');
+
+export interface VicoPaths {
+  /** server 入口：开发态走仓库 TS 源码（tsx 运行），打包后走 esbuild 产物 */
+  serverEntry: string;
+  /** 以 tsx 方式启动（开发态） */
+  useTsx: boolean;
+  /** server 子进程 cwd（决定 tsx / node_modules 的解析基准） */
+  serverCwd: string;
+  /** web 构建产物目录，交给 server 静态托管 */
+  webDist: string;
+  /** drizzle 迁移目录 */
+  migrationsDir: string;
+  /** server 包根目录（apps/cards 相对路径解析基准） */
+  serverRoot: string;
+  /** 用户配置与状态目录（~/Library/Application Support/Vico） */
+  userData: string;
+  configFile: string;
+  logsDir: string;
+  logFile: string;
+  /** 与 web 版共享的数据根目录（skills / apps / cards / 数据库） */
+  sharedRoot: string;
+}
+
+export function resolvePaths(): VicoPaths {
+  const packaged = app.isPackaged;
+  const resources = process.resourcesPath;
+  const userData = app.getPath('userData');
+  const sharedRoot = join(homedir(), 'vico');
+  const logsDir = join(userData, 'logs');
+
+  if (packaged) {
+    const runtime = join(resources, 'vico-runtime');
+    return {
+      serverEntry: join(runtime, 'server.mjs'),
+      useTsx: false,
+      serverCwd: userData,
+      webDist: join(runtime, 'web'),
+      migrationsDir: join(runtime, 'drizzle'),
+      serverRoot: runtime,
+      userData,
+      configFile: join(userData, 'server.config.yaml'),
+      logsDir,
+      logFile: join(logsDir, 'server.log'),
+      sharedRoot,
+    };
+  }
+
+  return {
+    serverEntry: join(repoRoot, 'vico/server/src/index.ts'),
+    useTsx: true,
+    serverCwd: join(repoRoot, 'vico/server'),
+    webDist: join(repoRoot, 'vico/web/dist'),
+    migrationsDir: join(repoRoot, 'vico/server/drizzle'),
+    serverRoot: join(repoRoot, 'vico/server'),
+    userData,
+    configFile: join(userData, 'server.config.yaml'),
+    logsDir,
+    logFile: join(logsDir, 'server.log'),
+    sharedRoot,
+  };
+}
