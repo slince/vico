@@ -7,12 +7,15 @@
 ## 快速使用
 
 ```ts
+import { readFileSync } from 'node:fs';
 import { SshCommandExecutor } from '@vico/bash-ssh';
 
 const ssh = new SshCommandExecutor({
   host: '10.0.0.8',
   username: 'deploy',
-  privateKey: '/home/me/.ssh/id_ed25519',
+  // privateKey 是私钥内容（PEM / OpenSSH 字符串或 Buffer），不是路径；加密私钥配 passphrase，
+  // 或用 password 走密码认证
+  privateKey: readFileSync(`${process.env.HOME}/.ssh/id_ed25519`),
 });
 
 const result = await ssh.execute(parseCommand('ls -la', { cwd: '/www' }));

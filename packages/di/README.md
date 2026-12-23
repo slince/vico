@@ -15,24 +15,25 @@
 
 ## 依赖注入
 
+工厂上下文只有四样东西：`get`（同步解析）、`resolve`（异步解析）、`resolveByTag`、`getConfig`。
+容器本身不接收整份配置对象——**配置一律通过 `getConfig('段名')` 读取**。
+
 ```ts
 import { createContainer } from '@vico/di';
 
-interface AppConfig { storage: { type: 'local' | 's3'; root: string } }
 interface Tokens {
   db: Db;
   storage: Storage;
 }
 
-const container = createContainer<AppConfig, Tokens>(config);
+const container = createContainer<Tokens, {}>();
 
 container
-  .register('db', ({ config }) => initDb(config.database))
-  .register('storage', ({ config, get }) =>
-    config.storage.type === 's3'
-      ? new S3Storage(config.storage, get('db'))
-      : new LocalStorage(config.storage, get('db')),
-  );
+  .register('db', ({ getConfig }) => initDb(getConfig('storage').root))
+  .register('storage', ({ get, getConfig }) => {
+    const cfg = getConfig('storage');
+    return cfg.type === 's3' ? new S3Storage(cfg, get('db')) : new LocalStorage(cfg, get('db'));
+  });
 
 const storage = container.get('storage'); // 类型为 Storage
 ```
@@ -40,10 +41,7 @@ const storage = container.get('storage'); // 类型为 Storage
 异步工厂用 `resolve`：
 
 ```ts
-container.register('embedder', async ({ config, get }) => {
-  const db = get('db');
-  return loadEmbedder(config.rag.embedder);
-});
+container.register('embedder', async ({ getConfig }) => loadEmbedder(getConfig('rag').embedder));
 const embedder = await container.resolve('embedder');
 ```
 
@@ -60,8 +58,8 @@ container
   .register('b', () => new SvcB(), { tags: ['store'] })
   .register('c', () => new SvcC());   // 不打标签
 
-const stores = container.getByTag<Svc>('store');        // [SvcA, SvcB]，按注册顺序
-const asyncStores = await container.resolveByTag<Svc>('store');  // 兼容异步工厂
+const stores = container.getByTag<Svc>('store');                  // [SvcA, SvcB]，按注册顺序
+const asyncStores = await container.resolveByTag<Svc>('store');   // 兼容异步工厂
 ```
 
 - `getByTag` 同步解析（命中异步工厂会抛错），`resolveByTag` 兼容异步工厂
@@ -80,7 +78,7 @@ const memorySchema = z.object({
 
 interface ConfigKeys { memory: typeof memorySchema }
 
-const container = createContainer<AppConfig, Tokens, ConfigKeys>(config);
+const container = createContainer<Tokens, ConfigKeys>(); // 泛型即「token 映射」+「配置段映射」
 
 container
   .registerConfig('memory', memorySchema)
@@ -102,30 +100,32 @@ const memory = container.getConfig('memory'); // 类型为 { window_size: number
 ```ts
 const storageProvider = {
   register(c) {
-    c.registerConfig('storage', storageSchema).load('storage.yaml');
-    c.register('db', ({ config }) => initDb(config.database));
-    c.register('storage', ({ config, get }) =>
-      config.storage.type === 's3'
-        ? new S3Storage(config.storage, get('db'))
-        : new LocalStorage(config.storage, get('db')),
-    );
+    c.registerConfig('storage', storageSchema);
+    c.register('db', ({ getConfig }) => initDb(getConfig('storage')));
+    c.register('storage', ({ get, getConfig }) => {
+      const cfg = getConfig('storage');
+      return cfg.type === 's3' ? new S3Storage(cfg, get('db')) : new LocalStorage(cfg, get('db'));
+    });
   },
   async boot(c) {
     await c.get('db').migrate();   // 全部绑定完成后再统一初始化
   },
 };
 
-await container.bootstrap([storageProvider, memoryProvider]);
+await container.registerProvider(storageProvider);
+await container.registerProvider(memoryProvider);
+await container.boot();            // 按登记顺序执行各 provider 的 boot
 ```
 
-- `register` 与 `boot` 均可返回 Promise，由 `bootstrap` 依次等待
+- `register` 与 `boot` 均可返回 Promise，由 `registerProvider` / `boot` 依次等待
 - `register` 阶段只做绑定（register / registerConfig / load），副作用与初始化放 `boot`
+- `boot()` 完成后容器自动冻结，不能再注入 service
 
 ## API
 
 | 方法 | 说明 |
 |------|------|
-| `createContainer(config?)` | 创建容器，注入只读配置 |
+| `createContainer<TTokens, TConfigKeys>()` | 创建容器（无参数，配置通过 `registerConfig` + `load` 注入） |
 | `container.register(token, factory, options?)` | 注册工厂 Provider，`options.scope` 默认 `singleton`，`options.tags` 打服务标签 |
 | `container.registerValue(token, value, options?)` | 注册已构建好的实例 |
 | `container.get(token)` | 同步解析（异步工厂会抛错） |
@@ -136,7 +136,9 @@ await container.bootstrap([storageProvider, memoryProvider]);
 | `container.registerConfig(key, schema)` | 声明配置段及其 zod schema |
 | `container.load(path)` | 加载 yaml/json 配置文件，对已注册 key 立即验证 |
 | `container.getConfig(key)` | 获取已验证的配置段 |
-| `container.bootstrap(providers)` | 依序执行各 provider 的 `register` 再 `boot` |
+| `container.registerProvider(provider)` | 登记 provider 并立即执行其 `register` 阶段 |
+| `container.boot()` | 按登记顺序执行所有 provider 的 `boot`，完成后自动冻结 |
+| `container.freeze()` | 手动冻结，禁止后续注册 |
 
 ## 命令
 

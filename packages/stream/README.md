@@ -1,25 +1,28 @@
 # @vico/stream
 
-流式解析、用量计量与 turn 事件。
+引擎层的流式协议与用量计量。
 
-`ModelStreamReader` 消费 provider 原生 V4 流并转为引擎层 `TextStreamPart`；`usage` 系列提供用量累加与换算。
+三件事：
+
+1. **`ChunkType`** — 引擎输出的统一 chunk 联合类型（`text-delta` / `reasoning-delta` / `tool-call` / `tool-result` /
+   `tool-approval-request` / `finish` / `notice` …），带 `runId`；
+2. **`createModelStreamTransformer`** — 把 provider 原生 **V4 流**（`ModelStreamPart`）转成 `ChunkType` 的 `TransformStream`；
+3. **用量** — `emptyUsage` / `addUsage` / `addTokenCount` / `fromV4Usage` 做 `UsageMetrics` 的累加与换算。
 
 ## 快速使用
 
 ```ts
-import { emptyUsage, addUsage, fromV4Usage, ModelStreamReader } from '@vico/stream';
+import { addUsage, createModelStreamTransformer, emptyUsage, fromV4Usage } from '@vico/stream';
 
 // 用量累加 / 换算（UsageMetrics）
 const usage = addUsage(emptyUsage(), fromV4Usage(v4Usage));
 
-// 消费 provider V4 流，逐 chunk 转 TextStreamPart 并累积结果
-const reader = new ModelStreamReader({
-  controller, // ReadableStreamDefaultController<TextStreamPart>
-  emit: (event) => console.log(event), // TurnEvent 转发
-  request, // ModelRequest
-});
-const result = await reader.read(v4Stream); // { text, reasoning, toolCalls, usage }
+// provider V4 流 → 引擎 ChunkType 流
+const chunkStream = modelStream.pipeThrough(createModelStreamTransformer(runId));
 ```
+
+`stream-parts.ts` 另有一组构件助手（`createToolCall`、`toolResultPart`、`toolApprovalRequestPart`、
+`toolApprovalResponsePart`、`startStepPart`、`finishStepPart`、`finishPart` 等），供引擎自己拼装 chunk。
 
 ## 相关文档
 
