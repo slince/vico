@@ -2,13 +2,13 @@
  * 定时任务列表页（模块默认落地页）。
  *
  * 列表只回答三个问题：挂在哪个 Agent 上、下次什么时候跑、上次什么时候跑过。
- * 点击任意一行进入详情，详情里才提供编辑 / 暂停 / 立即运行。
+ * 点击任意一张卡片进入详情，详情里才提供编辑 / 暂停 / 立即运行。
  */
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, Plus, RefreshCw, AlertCircle, ChevronRight } from 'lucide-react';
+import { AlertCircle, Bot, CalendarClock, Plus, Repeat, RefreshCw } from 'lucide-react';
 
 import { api } from '@/api/client';
 import { cn } from '@/lib/utils';
@@ -16,14 +16,6 @@ import { formatDateTime, formatRelative } from '@/lib/date-format';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   Empty,
   EmptyDescription,
@@ -36,7 +28,6 @@ import { describeTaskSchedule, type ScheduledTask } from './types';
 
 export default function ScheduledTasksPage() {
   const { t } = useTranslation('scheduled-tasks');
-  const navigate = useNavigate();
 
   const [formOpen, setFormOpen] = useState(false);
 
@@ -69,10 +60,10 @@ export default function ScheduledTasksPage() {
         </div>
       </div>
 
-      {/* 加载态 */}
+      {/* 加载态：与真实卡片同尺寸，避免加载完的跳变 */}
       {isLoading && (
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 w-full rounded-xl" />)}
         </div>
       )}
 
@@ -89,69 +80,68 @@ export default function ScheduledTasksPage() {
         </Empty>
       )}
 
-      {/* 列表：不用外框和行分隔线，靠留白、hover 与状态点建立分组 */}
+      {/* 列表：一任务一张小卡片 */}
       {!isLoading && tasks.length > 0 && (
-        <div className="overflow-hidden rounded-xl bg-muted/25 p-1">
-          <Table>
-            <TableHeader className="[&_tr]:border-b [&_tr]:border-border/40">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="h-9 min-w-[220px] pl-3 text-xs font-normal text-muted-foreground">
-                  {t('columns.name')}
-                </TableHead>
-                <TableHead className="h-9 text-xs font-normal text-muted-foreground">
-                  {t('columns.agent')}
-                </TableHead>
-                <TableHead className="h-9 text-xs font-normal text-muted-foreground">
-                  {t('columns.schedule')}
-                </TableHead>
-                <TableHead className="h-9 text-xs font-normal text-muted-foreground">
-                  {t('columns.nextRun')}
-                </TableHead>
-                <TableHead className="h-9 text-xs font-normal text-muted-foreground">
-                  {t('columns.lastRun')}
-                </TableHead>
-                <TableHead className="h-9 pr-3 text-right text-xs font-normal text-muted-foreground">
-                  {t('columns.status')}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tasks.map((task) => {
-                const paused = task.status === 'paused';
-                return (
-                  <TableRow
-                    key={task.id}
-                    className="group cursor-pointer border-b-0! transition-colors hover:bg-background"
-                    onClick={() => navigate(`/tasks/${task.id}`)}
-                  >
-                    <TableCell className="py-3 pl-3">
-                      <Link
-                        to={`/tasks/${task.id}`}
-                        className={cn(
-                          'font-medium hover:underline',
-                          paused && 'text-muted-foreground',
-                        )}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {task.name}
-                      </Link>
-                      <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                        {task.prompt}
-                      </p>
-                    </TableCell>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {tasks.map((task) => {
+            const paused = task.status === 'paused';
 
-                    <TableCell className="py-3 text-sm text-muted-foreground">
-                      {task.agentName ?? task.agentId}
-                    </TableCell>
+            return (
+              <Link
+                key={task.id}
+                to={`/tasks/${task.id}`}
+                className="group flex flex-col gap-3 rounded-xl bg-muted/25 p-3.5 transition-colors hover:bg-muted/45"
+              >
+                {/* 标题 + 状态 */}
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={cn(
+                        'truncate text-sm font-medium',
+                        paused ? 'text-muted-foreground' : 'text-foreground',
+                      )}
+                    >
+                      {task.name}
+                    </p>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                      {task.prompt}
+                    </p>
+                  </div>
 
-                    <TableCell className="py-3 text-sm">
-                      <span className="text-foreground/90">{describeTaskSchedule(task, t)}</span>
-                      <span className="ml-2 font-mono text-[11px] text-muted-foreground/70">
-                        {task.cron}
-                      </span>
-                    </TableCell>
+                  <span className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 text-[11px]">
+                    <span
+                      className={cn(
+                        'size-1.5 rounded-full',
+                        paused ? 'bg-muted-foreground/40' : 'bg-emerald-500',
+                      )}
+                    />
+                    <span className={paused ? 'text-muted-foreground' : 'text-foreground/70'}>
+                      {paused ? t('status.paused') : t('status.active')}
+                    </span>
+                  </span>
+                </div>
 
-                    <TableCell className="py-3 text-sm">
+                {/* Agent + 运行时机 */}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1">
+                    <Bot className="size-3" />
+                    <span className="max-w-32 truncate">{task.agentName ?? task.agentId}</span>
+                  </span>
+                  <span className="text-muted-foreground/40">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Repeat className="size-3" />
+                    {describeTaskSchedule(task, t)}
+                  </span>
+                  <span className="font-mono text-[10px] text-muted-foreground/60">
+                    {task.cron}
+                  </span>
+                </div>
+
+                {/* 下次 / 上次：mt-auto 贴底，卡片等高时两列始终齐平 */}
+                <div className="mt-auto grid grid-cols-2 gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-muted-foreground/70">{t('columns.nextRun')}</p>
+                    <p className="mt-0.5 truncate text-xs">
                       {paused
                         ? <span className="text-muted-foreground">{t('status.pausedHint')}</span>
                         : task.nextRunAt
@@ -161,43 +151,33 @@ export default function ScheduledTasksPage() {
                             </span>
                           )
                           : <span className="text-muted-foreground">—</span>}
-                    </TableCell>
+                    </p>
+                  </div>
 
-                    <TableCell className="py-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-muted-foreground/70">{t('columns.lastRun')}</p>
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-xs">
                       {task.lastRunAt
                         ? (
-                          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                            <span title={formatDateTime(task.lastRunAt)}>
+                          <>
+                            <span
+                              className="text-muted-foreground"
+                              title={formatDateTime(task.lastRunAt)}
+                            >
                               {formatRelative(new Date(task.lastRunAt))}
                             </span>
                             {task.lastRunStatus === 'error' && (
-                              <AlertCircle className="size-3.5 text-destructive" />
+                              <AlertCircle className="size-3 shrink-0 text-destructive" />
                             )}
-                          </span>
+                          </>
                         )
                         : <span className="text-muted-foreground/70">{t('neverRun')}</span>}
-                    </TableCell>
-
-                    <TableCell className="py-3 pr-3 text-right">
-                      {/* 状态用圆点 + 文字，比色块 badge 更轻，满屏徽标会显得吵 */}
-                      <span className="inline-flex items-center gap-1.5 text-xs">
-                        <span
-                          className={cn(
-                            'size-1.5 rounded-full',
-                            paused ? 'bg-muted-foreground/40' : 'bg-emerald-500',
-                          )}
-                        />
-                        <span className={paused ? 'text-muted-foreground' : 'text-foreground/80'}>
-                          {paused ? t('status.paused') : t('status.active')}
-                        </span>
-                      </span>
-                      <ChevronRight className="ml-1.5 inline size-3.5 text-muted-foreground/0 transition-colors group-hover:text-muted-foreground" />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
 
