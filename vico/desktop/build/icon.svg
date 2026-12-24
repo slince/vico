@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- macOS 应用图标网格：1024 画布内圆角方形本体占 824×824，圆角半径 185，四周留白 -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6E7BFF"/>
+      <stop offset="1" stop-color="#8B63F5"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <path d="M319.7 306 L512 718 L704.3 306" fill="none" stroke="#FFFFFF"
+        stroke-width="130.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
