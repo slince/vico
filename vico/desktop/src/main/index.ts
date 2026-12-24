@@ -123,6 +123,12 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
+    // 开发态跑的是 electron 本体，Dock 图标默认是 Electron 的，手动换成应用图标
+    // （打包后由 build/icon.icns 决定，不需要这段）
+    if (process.platform === 'darwin' && !app.isPackaged) {
+      app.dock?.setIcon(join(__dirname, '../../build/icon.png'));
+    }
+
     // 语音输入需要麦克风；其余权限一律拒绝
     const {session} = await import('electron');
     session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
