@@ -11,6 +11,7 @@ import CreateAgentDialog from '@/pages/agents/CreateAgentDialog';
 import {AgentIconStrip} from '@/components/layout/agent-icon-strip';
 import {AgentRunningMark} from '@/components/layout/agent-running-mark';
 import {usePersistedState} from '@/hooks/use-persisted-state';
+import {isMacDesktop} from '@/lib/desktop-shell';
 import {useChat} from '@/providers/chat-provider';
 import {cn} from '@/lib/utils';
 import {
@@ -120,10 +121,12 @@ export function Sidebar() {
         collapsed ? 'w-16' : 'w-60',
       )}
     >
-      {/* Header：logo 区 + 折叠切换按钮（收窄时仅显示 logo，悬停 logo 浮现展开按钮） */}
+      {/* Header：logo 区 + 折叠切换按钮（收窄时仅显示 logo，悬停 logo 浮现展开按钮）
+          macOS 桌面壳的交通灯浮在左上角，这里让出 --titlebar-height 的高度并作为窗口拖拽区 */}
       <div className={cn(
         'group relative flex items-center border-b border-sidebar-border',
         collapsed ? 'justify-center p-2' : 'p-4',
+        isMacDesktop && 'app-drag pt-[calc(var(--titlebar-height)+0.5rem)]',
       )}>
         {collapsed ? (
           <h1 className="text-lg font-bold transition-opacity group-hover:opacity-0">V</h1>

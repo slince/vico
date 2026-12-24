@@ -897,3 +897,22 @@
 .group:hover .thread-title-marquee {
   animation: thread-title-marquee var(--marquee-duration, 12s) linear infinite;
 }
+/* ---------------------------------------------------------------------------
+ * 桌面壳（Electron）适配
+ * - app-drag / app-no-drag：窗口拖拽区声明，浏览器里这两个属性无副作用
+ * - macOS 用 hiddenInset 标题栏，交通灯浮在左上角，靠 --titlebar-height 让出空间
+ * ------------------------------------------------------------------------ */
+.app-drag {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag,
+.app-drag button,
+.app-drag a,
+.app-drag input {
+  -webkit-app-region: no-drag;
+}
+
+[data-shell='desktop'][data-platform='darwin'] {
+  --titlebar-height: 2.5rem;
+}
