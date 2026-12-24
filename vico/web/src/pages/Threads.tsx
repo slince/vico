@@ -1,17 +1,16 @@
 // 1. React
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 
 // 2. Third-party
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, Trash2 } from 'lucide-react';
+import { MessagesSquare, Search, Trash2 } from 'lucide-react';
 
 // 3. API
 import { api } from '@/api/client';
 
 // 4. UI components
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -36,7 +35,7 @@ import {
   EmptyDescription,
 } from '@/components/ui/empty';
 import {
-  AlertDialog, AlertDialogTrigger, AlertDialogContent,
+  AlertDialog, AlertDialogContent,
   AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
 import { formatDateTime } from '@/lib/date-format';
@@ -118,6 +117,12 @@ export default function Threads() {
   const threadRows: Thread[] = threads ?? [];
   const agentsList: Agent[] = agents ?? [];
 
+  // Agent 名称查表：列表只拿到 agentId，显示 8 位短 ID 对用户没意义
+  const agentNames = useMemo(
+    () => new Map(agentsList.map((agent) => [agent.id, agent.name])),
+    [agentsList],
+  );
+
   const handleSearchChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       setSearch(e.target.value);
@@ -143,7 +148,12 @@ export default function Threads() {
 
   return (
     <div className="space-y-6">
-      <h3 className="text-2xl font-bold tracking-tight">{t('pageTitle')}</h3>
+      <div className="space-y-1">
+        <h3 className="text-2xl font-bold tracking-tight">{t('pageTitle')}</h3>
+        <p className="text-sm text-muted-foreground">
+          {t('totalRecords', { count: threadRows.length })}
+        </p>
+      </div>
 
       <div className="flex gap-3 items-center">
         <div className="relative flex-1 max-w-sm">
@@ -179,9 +189,9 @@ export default function Threads() {
       </div>
 
       {threadRows.length === 0 ? (
-        <Empty>
+        <Empty className="py-16">
           <EmptyMedia variant="icon">
-            <Search size={24} className="text-muted-foreground" />
+            <MessagesSquare />
           </EmptyMedia>
           <EmptyTitle>{t('emptyTitle')}</EmptyTitle>
           <EmptyDescription>
@@ -191,71 +201,97 @@ export default function Threads() {
           </EmptyDescription>
         </Empty>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('tableTitle')}</CardTitle>
-            <CardDescription>
-              {t('totalRecords', { count: threadRows.length })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('columnUser')}</TableHead>
-                  <TableHead>{t('columnAgent')}</TableHead>
-                  <TableHead>{t('columnMessages')}</TableHead>
-                  <TableHead>{t('columnTokens')}</TableHead>
-                  <TableHead>{t('columnTime')}</TableHead>
-                  <TableHead>{t('columnActions')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {threadRows.map((thread) => (
-                  <TableRow key={thread.id}>
-                    <TableCell className="text-sm font-mono">
-                      {thread.userId?.slice(0, 8)}
-                    </TableCell>
+        /* 不用外框和行分隔线，靠留白与 hover 建立分组 */
+        <div className="overflow-hidden rounded-xl bg-muted/25 p-1">
+          <Table>
+            <TableHeader className="[&_tr]:border-b [&_tr]:border-border/40">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="h-9 min-w-[200px] pl-3 text-xs font-normal text-muted-foreground">
+                  {t('columnUser')}
+                </TableHead>
+                <TableHead className="h-9 text-xs font-normal text-muted-foreground">
+                  {t('columnAgent')}
+                </TableHead>
+                <TableHead className="h-9 text-right text-xs font-normal text-muted-foreground">
+                  {t('columnMessages')}
+                </TableHead>
+                <TableHead className="h-9 text-right text-xs font-normal text-muted-foreground">
+                  {t('columnTokens')}
+                </TableHead>
+                <TableHead className="h-9 text-xs font-normal text-muted-foreground">
+                  {t('columnTime')}
+                </TableHead>
+                <TableHead className="h-9 pr-3 text-right text-xs font-normal text-muted-foreground">
+                  {t('columnActions')}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {threadRows.map((thread) => (
+                <TableRow
+                  key={thread.id}
+                  className="group cursor-pointer border-b-0! transition-colors hover:bg-background"
+                  onClick={() => navigate(`/chat/${thread.id}`)}
+                >
+                  <TableCell className="py-3 pl-3">
+                    <span className="font-mono text-xs text-foreground/80">
+                      {thread.userId ? thread.userId.slice(0, 8) : '—'}
+                    </span>
+                    <p className="mt-0.5 font-mono text-[11px] text-muted-foreground/50">
+                      {thread.id.slice(0, 8)}
+                    </p>
+                  </TableCell>
 
-                    <TableCell className="text-sm">
-                      {thread.agentId?.slice(0, 8)}
-                    </TableCell>
+                  <TableCell className="py-3 text-sm">
+                    {agentNames.get(thread.agentId) ? (
+                      <span className="inline-block max-w-48 truncate align-bottom">
+                        {agentNames.get(thread.agentId)}
+                      </span>
+                    ) : (
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {thread.agentId.slice(0, 8)}
+                      </span>
+                    )}
+                  </TableCell>
 
-                    <TableCell className="text-sm">
-                      {thread.messageCount}
-                    </TableCell>
+                  <TableCell className="py-3 text-right text-sm tabular-nums">
+                    {thread.messageCount}
+                  </TableCell>
 
-                    <TableCell className="text-sm font-mono tabular-nums">
-                      {formatTokens(totalTokens(thread.metadata?.usage))}
-                    </TableCell>
+                  <TableCell className="py-3 text-right font-mono text-sm tabular-nums text-muted-foreground">
+                    {formatTokens(totalTokens(thread.metadata?.usage))}
+                  </TableCell>
 
-                    <TableCell className="text-xs text-muted-foreground">
-                      {formatDateTime(thread.updatedAt)}
-                    </TableCell>
+                  <TableCell className="py-3 text-xs text-muted-foreground">
+                    {formatDateTime(thread.updatedAt)}
+                  </TableCell>
 
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button variant="link" size="sm" asChild>
-                          <Link to={`/chat/${thread.id}`}>
-                            {t('viewButton')}
-                          </Link>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          onClick={() => setDeleteTarget(thread)}
+                  <TableCell className="py-3 pr-3">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link
+                          to={`/chat/${thread.id}`}
+                          className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <Trash2 size={14} />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                          {t('viewButton')}
+                        </Link>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+                        onClick={(e) => { e.stopPropagation(); setDeleteTarget(thread); }}
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
