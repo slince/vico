@@ -5,37 +5,75 @@ import type {AgentManager} from '../agent/agent-manager.js';
 /** 前台展示的消息角色 */
 const VISIBLE_ROLES = ['user', 'assistant', 'system', 'tool'];
 
+/**
+ * 批量统计消息数时每批的线程数。
+ *
+ * SQLite 默认单条语句最多 999 个绑定参数，一次把几千个 threadId 塞进 inArray 会直接报错，
+ * 所以按批切分；这个量级下每批仍只有一条聚合查询。
+ */
+const COUNT_BATCH_SIZE = 200;
+
 export class ThreadManager {
   constructor(
     private readonly store: ThreadStore,
     private readonly agentManager: AgentManager,
   ) {}
 
+  /**
+   * 会话列表。
+   *
+   * 分页策略：
+   * - 无 `search`：`limit`/`offset` 直接下推到 SQL，只取当前页；
+   * - 有 `search`：标题搜索目前只能在内存里做，所以先取该用户的全部会话再过滤、再切片，
+   *   但消息数依然是**一次批量聚合**而不是逐条数，代价被压到两条查询。
+   *
+   * 消息数走 `countEntriesByThread` 一条 group by 查询，避免原先每条会话一次 getEntries 的 N+1。
+   */
   async list(
     userId: string,
-    filters?: { search?: string; agent_id?: string },
+    filters?: { search?: string; agent_id?: string; limit?: number; offset?: number },
   ): Promise<ThreadItem[]> {
     const search = filters?.search?.toLowerCase();
-    const agentIdFilter = filters?.agent_id;
-    const threads = await this.store.listThreads({ userId, agentId: agentIdFilter || undefined });
-
-    let items: ThreadItem[] = [];
-    for (const thread of threads) {
-      let messageCount = 0;
-      try {
-        const entries = await this.store.getEntries(thread.id, { roles: VISIBLE_ROLES });
-        messageCount = entries.length;
-      } catch { /* 消息计数失败不影响列表返回 */ }
-      items.push({ ...thread, messageCount });
-    }
+    const agentIdFilter = filters?.agent_id || undefined;
+    const limit = filters?.limit;
+    const offset = filters?.offset;
 
     if (search) {
-      items = items.filter((t) => t.title?.toLowerCase().includes(search));
+      // 搜索是内存过滤，必须先把候选集会齐；分页挪到过滤之后
+      const all = await this.store.listThreads({ userId, agentId: agentIdFilter });
+      const matched = all
+        .filter((thread) => thread.title?.toLowerCase().includes(search))
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      const page = matched.slice(offset ?? 0, limit != null ? (offset ?? 0) + limit : undefined);
+      return this._withMessageCounts(page);
     }
 
-    items.sort((a, b) => b.updatedAt - a.updatedAt);
-    return items;
+    const page = await this.store.listThreads({ userId, agentId: agentIdFilter, limit, offset });
+    return this._withMessageCounts(page);
   }
+
+  /** 给一页会话补上消息数（一次批量聚合，失败时退化为 0 而不是整个列表报错） */
+  private async _withMessageCounts(
+    threads: Awaited<ReturnType<ThreadStore['listThreads']>>,
+  ): Promise<ThreadItem[]> {
+    if (threads.length === 0) return [];
+
+    const counts: Record<string, number> = {};
+    try {
+      for (let i = 0; i < threads.length; i += COUNT_BATCH_SIZE) {
+        const batch = threads.slice(i, i + COUNT_BATCH_SIZE).map((thread) => thread.id);
+        Object.assign(counts, await this.store.countEntriesByThread(batch, { roles: VISIBLE_ROLES }));
+      }
+    } catch { /* 消息计数失败不影响列表返回 */ }
+
+    return threads.map((thread) => ({ ...thread, messageCount: counts[thread.id] ?? 0 }));
+  }
+
+  /** 会话总数（dashboard 用，一条 COUNT 查询，不再全量拉取后取 length） */
+  async count(userId: string): Promise<number> {
+    return this.store.countThreads({ userId });
+  }
+
 
   /**
    * 线程详情（含消息）。
@@ -110,13 +148,9 @@ export class ThreadManager {
     return { ...thread, messageCount, messages};
   }
 
-  async count(userId: string): Promise<number> {
-    const threads = await this.store.listThreads({ userId });
-    return threads.length;
-  }
-
   async recent(userId: string, limit = 5): Promise<RecentThread[]> {
-    const threads = (await this.store.listThreads({ userId })).slice(0, limit);
+    // limit 下推：只取最近 N 条，不再全量拉取后 slice
+    const threads = await this.store.listThreads({ userId, limit });
 
     const items: RecentThread[] = [];
     for (const thread of threads) {

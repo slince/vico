@@ -1,5 +1,8 @@
 {
   "pageTitle": "Threads",
+  "pageInfo": "Page {{page}}",
+  "prevPage": "Previous",
+  "nextPage": "Next",
   "tableTitle": "Threads",
   "emptyTitle": "No Threads",
   "emptyDescription": "No threads yet",

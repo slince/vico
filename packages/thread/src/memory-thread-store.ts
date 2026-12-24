@@ -28,9 +28,26 @@ export class InMemoryThreadStore implements ThreadStore {
     return this.threads.get(threadId);
   }
 
-  async listThreads(filter?: { agentId?: string; userId?: string }): Promise<Thread[]> {
-    const all = [...this.threads.values()];
-    return all.filter((t) => {
+  async listThreads(filter?: {
+    agentId?: string;
+    userId?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<Thread[]> {
+    const matched = this._matchThreads(filter);
+    // 与 DB 实现对齐：按 updatedAt 倒序，再切片
+    matched.sort((a, b) => b.updatedAt - a.updatedAt);
+    const start = filter?.offset ?? 0;
+    const end = filter?.limit != null ? start + filter.limit : undefined;
+    return matched.slice(start, end);
+  }
+
+  async countThreads(filter?: { agentId?: string; userId?: string }): Promise<number> {
+    return this._matchThreads(filter).length;
+  }
+
+  private _matchThreads(filter?: { agentId?: string; userId?: string }): Thread[] {
+    return [...this.threads.values()].filter((t) => {
       if (filter?.agentId && t.agentId !== filter.agentId) return false;
       if (filter?.userId && t.userId !== filter.userId) return false;
       return true;
@@ -101,6 +118,22 @@ export class InMemoryThreadStore implements ThreadStore {
       this.messages.set(entry.threadId, list);
       return msg;
     });
+  }
+
+  async countEntriesByThread(
+    threadIds: string[],
+    options?: { roles?: string[]; includeArchived?: boolean },
+  ): Promise<Record<string, number>> {
+    const result: Record<string, number> = {};
+    if (threadIds.length === 0) return result;
+    const roleSet = options?.roles?.length ? new Set(options.roles) : undefined;
+    for (const threadId of threadIds) {
+      let list = this.messages.get(threadId) ?? [];
+      if (roleSet) list = list.filter((m) => roleSet.has(m.role));
+      if (options?.includeArchived === false) list = list.filter((m) => !m.archived);
+      result[threadId] = list.length;
+    }
+    return result;
   }
 
   async getEntries(threadId: string, options?: { limit?: number; start?: number; roles?: string[]; includeArchived?: boolean }): Promise<Message[]> {

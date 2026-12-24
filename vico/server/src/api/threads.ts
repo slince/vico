@@ -24,14 +24,34 @@ export function threadRoutes(app: Hono<{ Variables: Variables }>) {
     return c.json(thread, 201);
   });
 
-  /** GET /api/v1/threads — 线程列表 */
+  /**
+   * GET /api/v1/threads — 线程列表
+   *
+   * 支持 `search` / `agent_id` 筛选与 `limit` / `offset` 分页。
+   * `limit` 省略时返回全部（其它页面的会话选择器依赖全量，保持兼容）；
+   * 会话列表页必须传 `limit`，否则会随会话数线性变慢。
+   */
   app.get('/api/v1/threads', async (c) => {
     const auth = await getAuthContext(c);
     if (auth instanceof Response) return auth;
+
+    const rawLimit = c.req.query('limit');
+    const rawOffset = c.req.query('offset');
+    const limit = rawLimit ? Number.parseInt(rawLimit, 10) : undefined;
+    const offset = rawOffset ? Number.parseInt(rawOffset, 10) : undefined;
+    if (rawLimit !== undefined && (!Number.isFinite(limit) || (limit ?? 0) <= 0)) {
+      return c.json({ error: 'limit must be a positive integer' }, 400);
+    }
+    if (rawOffset !== undefined && (!Number.isFinite(offset) || (offset ?? 0) < 0)) {
+      return c.json({ error: 'offset must be a non-negative integer' }, 400);
+    }
+
     const threadManager = getContainer().get('threadManager');
     const filters = {
       search: c.req.query('search')?.toLowerCase(),
       agent_id: c.req.query('agent_id'),
+      limit,
+      offset,
     };
     return c.json(await threadManager.list(auth.userId, filters));
   });

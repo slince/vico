@@ -1,5 +1,8 @@
 {
   "pageTitle": "對話記錄",
+  "pageInfo": "第 {{page}} 頁",
+  "prevPage": "上一頁",
+  "nextPage": "下一頁",
   "tableTitle": "對話記錄",
   "emptyTitle": "暫無對話記錄",
   "emptyDescription": "還沒有任何對話記錄",

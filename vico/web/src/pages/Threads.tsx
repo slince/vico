@@ -29,6 +29,13 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination';
+import {
   Empty,
   EmptyMedia,
   EmptyTitle,
@@ -68,6 +75,14 @@ interface Agent {
 }
 
 /**
+ * 每页会话数。
+ *
+ * 请求时会多要一条（`limit = PAGE_SIZE + 1`）用来判断是否存在下一页，
+ * 接口保持返回数组，不必为此引入 `{ items, total }` 的新结构去改动其它消费点。
+ */
+const PAGE_SIZE = 20;
+
+/**
  * Threads list page.
  *
  * Displays a searchable, filterable table of all user-Agent threads.
@@ -86,20 +101,28 @@ export default function Threads() {
 
   const [search, setSearch] = useState('');
   const [agentFilter, setAgentFilter] = useState('');
+  const [page, setPage] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<Thread | null>(null);
 
   const {
-    data: threads,
+    data: rawThreads,
     isLoading: threadsLoading,
   } = useQuery<Thread[]>({
-    queryKey: ['threads', search, agentFilter],
+    // page 进 queryKey：翻页是一次独立请求，同时天然复用上一页的缓存
+    queryKey: ['threads', search, agentFilter, page],
     queryFn: () => {
       const params = new URLSearchParams();
       if (search) params.set('search', search);
       if (agentFilter) params.set('agent_id', agentFilter);
+      params.set('limit', String(PAGE_SIZE + 1));
+      params.set('offset', String(page * PAGE_SIZE));
       return api(`/threads?${params.toString()}`);
     },
   });
+
+  // 多取一条只用于判断还有没有下一页，不渲染
+  const threads = rawThreads?.slice(0, PAGE_SIZE);
+  const hasNextPage = (rawThreads?.length ?? 0) > PAGE_SIZE;
 
   const { data: agents } = useQuery<Agent[]>({
     queryKey: ['agents'],
@@ -126,19 +149,21 @@ export default function Threads() {
   const handleSearchChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       setSearch(e.target.value);
+      setPage(0); // 换搜索词必须回到第一页，否则会停在旧 offset 上出现空页
     },
     [],
   );
 
   const handleAgentFilterChange = useCallback((value: string) => {
     setAgentFilter(value === 'all' ? '' : value);
+    setPage(0);
   }, []);
 
   if (threadsLoading) {
     return <ThreadTableSkeleton />;
   }
 
-  if (!threads) {
+  if (!rawThreads) {
     return (
       <div className="flex items-center justify-center h-64 text-muted-foreground">
         {t('loadError')}
@@ -151,7 +176,7 @@ export default function Threads() {
       <div className="space-y-1">
         <h3 className="text-2xl font-bold tracking-tight">{t('pageTitle')}</h3>
         <p className="text-sm text-muted-foreground">
-          {t('totalRecords', { count: threadRows.length })}
+          {t('pageInfo', { page: page + 1 })}
         </p>
       </div>
 
@@ -292,6 +317,41 @@ export default function Threads() {
             </TableBody>
           </Table>
         </div>
+      )}
+
+      {/* 分页：只有一页时整块不渲染，避免空控制器占位 */}
+      {(page > 0 || hasNextPage) && (
+        <Pagination>
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious
+                text={t('prevPage')}
+                aria-disabled={page === 0}
+                className={page === 0 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (page > 0) setPage((prev) => prev - 1);
+                }}
+              />
+            </PaginationItem>
+            <PaginationItem>
+              <span className="px-2 text-sm text-muted-foreground">
+                {t('pageInfo', { page: page + 1 })}
+              </span>
+            </PaginationItem>
+            <PaginationItem>
+              <PaginationNext
+                text={t('nextPage')}
+                aria-disabled={!hasNextPage}
+                className={!hasNextPage ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (hasNextPage) setPage((prev) => prev + 1);
+                }}
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
       )}
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

@@ -1,5 +1,5 @@
 // @vico/thread-libsql — Drizzle-backed ThreadStore implementation
-import { eq, desc, inArray, notInArray, and, or, lt } from 'drizzle-orm';
+import { eq, desc, inArray, notInArray, and, or, lt, count } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { deserializeContent, serializeContent, type ThreadStore, type Thread, type Turn, type TurnCursor, type Message } from '@vico/thread';
 import {
@@ -50,7 +50,12 @@ export class LibSqlThreadStore implements ThreadStore {
     return rows.length === 0 ? undefined : this._toThread(rows[0]);
   }
 
-  async listThreads(filter?: { agentId?: string; userId?: string }): Promise<Thread[]> {
+  async listThreads(filter?: {
+    agentId?: string;
+    userId?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<Thread[]> {
     // 条件必须一次性 and 起来：Drizzle 的 where 是覆盖语义，
     // 连续两次 .where() 会让后一个条件顶掉前一个（曾导致 agent_id 过滤失效、列出全部会话）。
     const conditions = [];
@@ -61,10 +66,25 @@ export class LibSqlThreadStore implements ThreadStore {
       .select()
       .from(threads)
       .orderBy(desc(threads.updated_at));
+    const filtered = conditions.length > 0
+      ? base.where(conditions.length === 1 ? conditions[0] : and(...conditions))
+      : base;
+    // limit/offset 下推到 SQL：列表页只取当前页，避免把全部会话拉进内存
+    const paged = filter?.offset ? filtered.offset(filter.offset) : filtered;
+    const rows = await (filter?.limit ? paged.limit(filter.limit) : paged);
+    return rows.map((r) => this._toThread(r));
+  }
+
+  async countThreads(filter?: { agentId?: string; userId?: string }): Promise<number> {
+    const conditions = [];
+    if (filter?.agentId) conditions.push(eq(threads.agent_id, filter.agentId));
+    if (filter?.userId) conditions.push(eq(threads.user_id, filter.userId));
+
+    const base = this.db.select({ total: count() }).from(threads);
     const rows = conditions.length > 0
       ? await base.where(conditions.length === 1 ? conditions[0] : and(...conditions))
       : await base;
-    return rows.map((r) => this._toThread(r));
+    return Number(rows[0]?.total ?? 0);
   }
 
   async updateThread(threadId: string, patch: Partial<Pick<Thread, 'title' | 'metadata' | 'archived'>>): Promise<void> {
@@ -178,6 +198,32 @@ export class LibSqlThreadStore implements ThreadStore {
       .offset(start);
     const rows = await (options?.limit ? base.limit(options.limit) : base);
     return rows.map((r) => this._toMessage(r));
+  }
+
+  async countEntriesByThread(
+    threadIds: string[],
+    options?: { roles?: string[]; includeArchived?: boolean },
+  ): Promise<Record<string, number>> {
+    if (threadIds.length === 0) return {};
+    const conditions = [inArray(messages.thread_id, threadIds)];
+    if (options?.roles?.length) {
+      conditions.push(inArray(messages.role, options.roles));
+    }
+    if (options?.includeArchived === false) {
+      conditions.push(eq(messages.archived, false));
+    }
+    // 一条 group by 出全部线程的消息数，替代逐个线程 getEntries().length
+    const rows = await this.db
+      .select({ threadId: messages.thread_id, total: count() })
+      .from(messages)
+      .where(and(...conditions))
+      .groupBy(messages.thread_id);
+
+    const result: Record<string, number> = {};
+    for (const row of rows) {
+      result[row.threadId] = Number(row.total);
+    }
+    return result;
   }
 
   async getEntriesByTurns(turnIds: string[], options?: { includeArchived?: boolean }): Promise<Message[]> {

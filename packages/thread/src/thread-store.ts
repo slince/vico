@@ -107,8 +107,20 @@ export interface ThreadStore {
   createThread(agentId: string, title: string, id: string, opts?: ThreadContext): Promise<Thread>;
   /** 获取线程详情 */
   getThread(threadId: string): Promise<Thread | undefined>;
-  /** 列出线程（可按 agentId / userId 筛选） */
-  listThreads(filter?: { agentId?: string; userId?: string }): Promise<Thread[]>;
+  /**
+   * 列出线程（可按 agentId / userId 筛选）。
+   *
+   * 结果按 `updatedAt` 倒序（最新的在前）。`limit`/`offset` 省略时返回全部，
+   * 传入则下推到 SQL 分页——会话列表页必须传，否则会随数据量线性变慢。
+   */
+  listThreads(filter?: {
+    agentId?: string;
+    userId?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<Thread[]>;
+  /** 统计线程数量（与 listThreads 同一套筛选条件，不受 limit/offset 影响） */
+  countThreads(filter?: { agentId?: string; userId?: string }): Promise<number>;
   /** 更新线程信息（title、metadata、archived 等） */
   updateThread(threadId: string, patch: Partial<Pick<Thread, 'title' | 'metadata' | 'archived'>>): Promise<void>;
   /** 删除线程及其全部轮次与消息（不存在时静默忽略） */
@@ -136,6 +148,16 @@ export interface ThreadStore {
   appendEntries(entries: Omit<Message, 'createdAt'>[]): Promise<Message[]>;
   /** 获取线程的对话记录列表（支持分页、角色筛选、归档过滤；按 created_at 升序返回） */
   getEntries(threadId: string, options?: { limit?: number; start?: number; roles?: string[]; includeArchived?: boolean }): Promise<Message[]>;
+  /**
+   * 批量统计多个线程的对话记录条数（一条聚合查询，返回 threadId → 条数）。
+   *
+   * 会话列表要给每条会话展示消息数，逐条调用 getEntries 数长度会退化成 N+1 查询；
+   * 未出现在结果里的 threadId 表示 0 条。
+   */
+  countEntriesByThread(
+    threadIds: string[],
+    options?: { roles?: string[]; includeArchived?: boolean },
+  ): Promise<Record<string, number>>;
   /** 批量获取多个 turn 的对话记录（可选排除已归档） */
   getEntriesByTurns(turnIds: string[], options?: { includeArchived?: boolean }): Promise<Message[]>;
   /**

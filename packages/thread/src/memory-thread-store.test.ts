@@ -145,3 +145,52 @@ describe('InMemoryThreadStore.getRecentTurns（turn 游标分页）', () => {
     expect(running.id).not.toBe(done.id);
   });
 });
+
+describe('InMemoryThreadStore.listThreads 分页 / countThreads', () => {
+  it('按 updatedAt 倒序返回，limit/offset 正确切片', async () => {
+    const store = new InMemoryThreadStore();
+    await store.createThread('agent-a', 'a1', 't1', { userId: 'u1' });
+    await store.createThread('agent-a', 'a2', 't2', { userId: 'u1' });
+    await store.createThread('agent-b', 'b1', 't3', { userId: 'u1' });
+    // 显式拉开 updatedAt，避免同毫秒导致排序不确定
+    await new Promise((r) => setTimeout(r, 2));
+    await store.updateThread('t1', { title: 'updated' });
+
+    const all = await store.listThreads({ userId: 'u1' });
+    expect(all[0].id).toBe('t1');
+
+    expect((await store.listThreads({ userId: 'u1', limit: 2 })).map((t) => t.id))
+      .toEqual(all.slice(0, 2).map((t) => t.id));
+    expect((await store.listThreads({ userId: 'u1', limit: 2, offset: 2 })).map((t) => t.id))
+      .toEqual(all.slice(2).map((t) => t.id));
+    expect(await store.listThreads({ userId: 'u1', limit: 2, offset: 9 })).toEqual([]);
+  });
+
+  it('countThreads 与筛选一致', async () => {
+    const store = new InMemoryThreadStore();
+    await store.createThread('agent-a', 'a1', 't1', { userId: 'u1' });
+    await store.createThread('agent-a', 'a2', 't2', { userId: 'u1' });
+    await store.createThread('agent-b', 'b1', 't3', { userId: 'u2' });
+
+    expect(await store.countThreads({ userId: 'u1' })).toBe(2);
+    expect(await store.countThreads({ agentId: 'agent-a' })).toBe(2);
+    expect(await store.countThreads({ agentId: 'agent-b', userId: 'u1' })).toBe(0);
+    expect(await store.countThreads()).toBe(3);
+  });
+});
+
+describe('InMemoryThreadStore.countEntriesByThread', () => {
+  it('批量返回各线程消息数，无消息线程不出现', async () => {
+    const store = new InMemoryThreadStore();
+    await store.createThread('a', 't1', 't1');
+    await store.createThread('a', 't2', 't2');
+    await store.appendEntries([
+      { id: 'm1', threadId: 't1', turnId: 'turn-1', role: 'user', content: 'hi' },
+      { id: 'm2', threadId: 't1', turnId: 'turn-1', role: 'assistant', content: 'yo' },
+    ]);
+
+    expect(await store.countEntriesByThread(['t1', 't2'])).toEqual({ t1: 2, t2: 0 });
+    expect(await store.countEntriesByThread(['t1'], { roles: ['user'] })).toEqual({ t1: 1 });
+    expect(await store.countEntriesByThread([])).toEqual({});
+  });
+});
