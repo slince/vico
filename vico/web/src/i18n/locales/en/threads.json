@@ -1,5 +1,7 @@
 {
   "pageTitle": "Threads",
+  "columnThread": "Thread",
+  "untitledThread": "Untitled thread",
   "pageInfo": "Page {{page}}",
   "prevPage": "Previous",
   "nextPage": "Next",

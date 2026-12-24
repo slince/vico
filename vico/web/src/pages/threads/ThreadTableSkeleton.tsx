@@ -33,26 +33,29 @@ export default function ThreadTableSkeleton() {
       </div>
 
       {/* 表格 */}
-      <div className="overflow-hidden rounded-xl bg-muted/25 p-1">
-        <Table>
+      <div className="overflow-x-auto rounded-xl bg-muted/25 p-1">
+        <Table className="min-w-[980px]">
           <TableHeader className="[&_tr]:border-b [&_tr]:border-border/40">
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-9 min-w-[200px] pl-3">
-                <Skeleton className="h-3 w-12" />
-              </TableHead>
-              <TableHead className="h-9">
+              <TableHead className="h-9 w-[34%] min-w-[280px] pl-3">
                 <Skeleton className="h-3 w-10" />
               </TableHead>
-              <TableHead className="h-9">
+              <TableHead className="h-9 w-[220px]">
+                <Skeleton className="h-3 w-10" />
+              </TableHead>
+              <TableHead className="h-9 w-[160px]">
+                <Skeleton className="h-3 w-10" />
+              </TableHead>
+              <TableHead className="h-9 w-20">
                 <Skeleton className="ml-auto h-3 w-10" />
               </TableHead>
-              <TableHead className="h-9">
+              <TableHead className="h-9 w-24">
                 <Skeleton className="ml-auto h-3 w-10" />
               </TableHead>
-              <TableHead className="h-9">
+              <TableHead className="h-9 w-[168px]">
                 <Skeleton className="h-3 w-14" />
               </TableHead>
-              <TableHead className="h-9 pr-3">
+              <TableHead className="h-9 w-[104px] pr-3">
                 <Skeleton className="ml-auto h-3 w-10" />
               </TableHead>
             </TableRow>
@@ -60,12 +63,17 @@ export default function ThreadTableSkeleton() {
           <TableBody>
             {skeletonRows.map((idx) => (
               <TableRow key={idx} className="border-b-0!">
+                {/* 会话：标题 + 完整 session id 两行 */}
                 <TableCell className="py-3 pl-3">
-                  <Skeleton className="h-4 w-20" />
-                  <Skeleton className="mt-1.5 h-3 w-14" />
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="mt-1.5 h-3 w-56" />
+                </TableCell>
+                {/* 用户 id */}
+                <TableCell className="py-3">
+                  <Skeleton className="h-3 w-36" />
                 </TableCell>
                 <TableCell className="py-3">
-                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-4 w-24" />
                 </TableCell>
                 <TableCell className="py-3">
                   <Skeleton className="ml-auto h-4 w-8" />

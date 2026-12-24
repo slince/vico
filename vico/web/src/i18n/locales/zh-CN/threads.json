@@ -1,5 +1,7 @@
 {
   "pageTitle": "对话记录",
+  "columnThread": "会话",
+  "untitledThread": "未命名会话",
   "pageInfo": "第 {{page}} 页",
   "prevPage": "上一页",
   "nextPage": "下一页",

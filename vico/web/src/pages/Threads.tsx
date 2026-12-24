@@ -57,6 +57,7 @@ import ThreadTableSkeleton from './threads/ThreadTableSkeleton';
 
 interface Thread {
   id: string;
+  title?: string;
   userId?: string;
   agentId: string;
   messageCount: number;
@@ -227,26 +228,30 @@ export default function Threads() {
         </Empty>
       ) : (
         /* 不用外框和行分隔线，靠留白与 hover 建立分组 */
-        <div className="overflow-hidden rounded-xl bg-muted/25 p-1">
-          <Table>
+        <div className="overflow-x-auto rounded-xl bg-muted/25 p-1">
+          {/* 窄屏横向滚动而不是压窄每列：ID 列展示完整值，不能被挤到换行 */}
+          <Table className="min-w-[980px]">
             <TableHeader className="[&_tr]:border-b [&_tr]:border-border/40">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-9 min-w-[200px] pl-3 text-xs font-normal text-muted-foreground">
+                <TableHead className="h-9 w-[34%] min-w-[280px] pl-3 text-xs font-normal text-muted-foreground">
+                  {t('columnThread')}
+                </TableHead>
+                <TableHead className="h-9 w-[220px] whitespace-nowrap text-xs font-normal text-muted-foreground">
                   {t('columnUser')}
                 </TableHead>
-                <TableHead className="h-9 text-xs font-normal text-muted-foreground">
+                <TableHead className="h-9 w-[160px] whitespace-nowrap text-xs font-normal text-muted-foreground">
                   {t('columnAgent')}
                 </TableHead>
-                <TableHead className="h-9 text-right text-xs font-normal text-muted-foreground">
+                <TableHead className="h-9 w-20 whitespace-nowrap text-right text-xs font-normal text-muted-foreground">
                   {t('columnMessages')}
                 </TableHead>
-                <TableHead className="h-9 text-right text-xs font-normal text-muted-foreground">
+                <TableHead className="h-9 w-24 whitespace-nowrap text-right text-xs font-normal text-muted-foreground">
                   {t('columnTokens')}
                 </TableHead>
-                <TableHead className="h-9 text-xs font-normal text-muted-foreground">
+                <TableHead className="h-9 w-[168px] whitespace-nowrap text-xs font-normal text-muted-foreground">
                   {t('columnTime')}
                 </TableHead>
-                <TableHead className="h-9 pr-3 text-right text-xs font-normal text-muted-foreground">
+                <TableHead className="h-9 w-[104px] whitespace-nowrap pr-3 text-right text-xs font-normal text-muted-foreground">
                   {t('columnActions')}
                 </TableHead>
               </TableRow>
@@ -258,23 +263,43 @@ export default function Threads() {
                   className="group cursor-pointer border-b-0! transition-colors hover:bg-background"
                   onClick={() => navigate(`/chat/${thread.id}`)}
                 >
+                  {/* 主列：标题（长标题截断但 hover 可看全）+ 完整 session id */}
                   <TableCell className="py-3 pl-3">
-                    <span className="font-mono text-xs text-foreground/80">
-                      {thread.userId ? thread.userId.slice(0, 8) : '—'}
+                    <span
+                      className="block truncate text-sm font-medium"
+                      title={thread.title || t('untitledThread')}
+                    >
+                      {thread.title || (
+                        <span className="text-muted-foreground">{t('untitledThread')}</span>
+                      )}
                     </span>
-                    <p className="mt-0.5 font-mono text-[11px] text-muted-foreground/50">
-                      {thread.id.slice(0, 8)}
+                    <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground/50" title={thread.id}>
+                      {thread.id}
                     </p>
+                  </TableCell>
+
+                  {/* userId 完整展示：UUID 一行放得下，不再截断 */}
+                  <TableCell className="py-3">
+                    <span className="block truncate font-mono text-[10px] leading-4 text-muted-foreground" title={thread.userId}>
+                      {thread.userId || '—'}
+                    </span>
                   </TableCell>
 
                   <TableCell className="py-3 text-sm">
                     {agentNames.get(thread.agentId) ? (
-                      <span className="inline-block max-w-48 truncate align-bottom">
+                      <span
+                        className="block truncate"
+                        title={agentNames.get(thread.agentId)}
+                      >
                         {agentNames.get(thread.agentId)}
                       </span>
                     ) : (
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {thread.agentId.slice(0, 8)}
+                      // 找不到 Agent 名称时展示完整 id，截断后无法辨认
+                      <span
+                        className="block truncate font-mono text-[10px] leading-4 text-muted-foreground"
+                        title={thread.agentId}
+                      >
+                        {thread.agentId}
                       </span>
                     )}
                   </TableCell>
