@@ -178,6 +178,7 @@
       "error": "Failed",
       "connecting": "Connecting",
       "idle": "Idle"
-    }
+    },
+    "testOk": "Connected: {{count}} tools"
   }
 }

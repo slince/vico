@@ -178,6 +178,7 @@
       "error": "连接失败",
       "connecting": "连接中",
       "idle": "未连接"
-    }
+    },
+    "testOk": "连接成功：{{count}} 个工具"
   }
 }

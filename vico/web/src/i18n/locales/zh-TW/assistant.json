@@ -2,7 +2,9 @@
   "composer": {
     "placeholder": "輸入訊息...",
     "compacting": "正在壓縮上下文…",
-    "send": "發送"
+    "send": "發送",
+    "inputLabel": "訊息輸入",
+    "cancelSending": "取消傳送"
   },
   "message": {
     "thinking": "思考中...",
@@ -20,7 +22,9 @@
       "cacheWrite": "快取寫入",
       "text": "文字",
       "reasoning": "推理"
-    }
+    },
+    "reasoning": "思考過程",
+    "loading": "載入對話中..."
   },
   "threadList": {
     "empty": "暫無對話",
@@ -122,7 +126,8 @@
       "executing": "正在執行命令...",
       "stdout": "標準輸出",
       "stderr": "標準錯誤",
-      "exitCode": "退出碼：{{code}}"
+      "exitCode": "退出碼：{{code}}",
+      "copy": "複製指令"
     },
     "fileRead": {
       "title": {
@@ -347,7 +352,13 @@
     "setupTitle": "還差一步：設定語音模型",
     "setupDesc": "語音對話需要「辨識（ASR）」和「合成（TTS）」各一個模型，去設定裡新增後回來即可使用",
     "setupAction": "去設定模型",
-    "protocolLimited": "目前合成供應商走私有串流協定，尚未接入；請改用 MiniMax 或 OpenAI 相容的合成模型"
+    "protocolLimited": "目前合成供應商走私有串流協定，尚未接入；請改用 MiniMax 或 OpenAI 相容的合成模型",
+    "conversation": "語音對話",
+    "input": "語音輸入",
+    "stopDictation": "停止聽寫",
+    "youSaid": "你說",
+    "assistantSaid": "助手說",
+    "assistantSpeaking": "助手正在說話"
   },
   "approvalMode": {
     "trigger": "審批政策模式",
@@ -367,5 +378,9 @@
       "label": "完全權限",
       "description": "不做任何審批直接通過"
     }
+  },
+  "feedback": {
+    "helpful": "有幫助",
+    "notHelpful": "沒有幫助"
   }
 }
