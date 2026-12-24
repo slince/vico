@@ -6,7 +6,7 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {Textarea} from '@/components/ui/textarea';
-import i18n from '@/i18n';
+import i18n, {getResolvedLanguage} from '@/i18n';
 import {cn} from '@/lib/utils';
 
 import {availableIcons, cardIcon, type LucideIcon} from './icons';
@@ -110,9 +110,9 @@ export function useCardConfig() {
 /** 当前界面语言（`zh-CN` / `zh-TW` / `en`） */
 export function useCardLocale(): string {
   // 订阅 i18n 语言变化，切换语言时卡片文案一起跟着变
-  const [locale, setLocale] = React.useState(i18n.language);
+  const [locale, setLocale] = React.useState(getResolvedLanguage());
   React.useEffect(() => {
-    const handler = (lng: string) => setLocale(lng);
+    const handler = () => setLocale(getResolvedLanguage());
     i18n.on('languageChanged', handler);
     return () => i18n.off('languageChanged', handler);
   }, []);

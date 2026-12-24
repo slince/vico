@@ -16,6 +16,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { getResolvedLanguage } from '@/i18n';
 
 /** 支持的语言列表，标签以各语言本机名称显示 */
 const LANGUAGES = [
@@ -48,7 +49,8 @@ export default function GeneralSettings() {
           <CardDescription>{t('general.languageDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <Select value={i18n.language} onValueChange={(lang) => i18n.changeLanguage(lang)}>
+          {/* value 必须用归一化语言：i18n.language 可能是 en-US，匹配不到选项就会显示空白 */}
+          <Select value={getResolvedLanguage()} onValueChange={(lang) => i18n.changeLanguage(lang)}>
             <SelectTrigger className="w-48">
               <SelectValue />
             </SelectTrigger>

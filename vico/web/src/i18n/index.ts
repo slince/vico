@@ -90,6 +90,15 @@ i18n
     },
     fallbackLng: 'zh-CN',
     defaultNS: 'common',
+    /**
+     * 只支持这三种语言，且允许带地区/文字的标签归一过去。
+     *
+     * browser-languagedetector 拿到的是完整 BCP-47（`en-US`、`zh-Hans-CN`），
+     * 不声明 supportedLngs 时 i18n.language 会一直停在 `en-US`：
+     * 设置页下拉框匹配不到选项显示空白，`LOCALE_MAP` 之类的映射表也查不到。
+     */
+    supportedLngs: ['zh-CN', 'zh-TW', 'en'],
+    nonExplicitSupportedLngs: true,
     detection: {
       order: ['localStorage', 'navigator'],
       lookupLocalStorage: 'i18n_lang',
@@ -99,6 +108,16 @@ i18n
       escapeValue: false,
     },
   });
+
+/**
+ * 当前生效的语言（已归一化到 `zh-CN` / `zh-TW` / `en`）。
+ *
+ * 统一走 `resolvedLanguage`：`i18n.language` 在部分情况下会保留地区标签（如 `en-US`），
+ * 用它去查映射表或喂给 `Select` 会取不到值。
+ */
+export function getResolvedLanguage(): string {
+  return i18n.resolvedLanguage || i18n.language || 'zh-CN';
+}
 
 /** 动态更新 HTML lang 属性和页面标题 */
 i18n.on('languageChanged', (lng) => {

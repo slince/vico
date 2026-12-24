@@ -16,6 +16,7 @@ import {
   type VicoDataFrame,
 } from '@vico/assistant-ui-runtime';
 import {createThreadListAdapter} from '@/lib/thread-adapter';
+import {getResolvedLanguage} from '@/i18n';
 import {useSystemNoticeStore} from '@/stores/system-notice-store';
 
 /**
@@ -72,15 +73,18 @@ export function useAssistantRuntime({
   const transport = useMemo(() => createSseTransport(), []);
 
   // 语音听写适配器 — 识别语言跟随应用 i18n 设置，切换语言时重建
-  const {i18n} = useTranslation();
+  // useTranslation 在这里只为了在语言切换时触发重渲染，让 resolvedLanguage 重新取值
+  useTranslation();
+  const resolvedLanguage = getResolvedLanguage();
   const dictation = useMemo(
     () =>
       new WebSpeechDictationAdapter({
-        language: SPEECH_LANG_MAP[i18n.language] ?? i18n.language,
+        // 用归一化语言：en-US 这类标签在映射表里查不到
+        language: SPEECH_LANG_MAP[resolvedLanguage] ?? resolvedLanguage,
         continuous: true,
         interimResults: true,
       }),
-    [i18n.language],
+    [resolvedLanguage],
   );
 
   // 系统通知：服务端 `data-notice` 帧（transient）→ 本地瞬时 store，由 SystemNotices 渲染

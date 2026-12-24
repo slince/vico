@@ -1,7 +1,7 @@
 import { format, formatDistanceToNow } from 'date-fns';
 import { zhCN, zhTW, enUS } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
-import i18n from '@/i18n';
+import { getResolvedLanguage } from '@/i18n';
 
 /** 语言标识到 date-fns Locale 的映射 */
 const LOCALE_MAP: Record<string, Locale> = {
@@ -12,7 +12,8 @@ const LOCALE_MAP: Record<string, Locale> = {
 
 /** 获取当前 i18n 语言对应的 date-fns Locale */
 export function getDateLocale(): Locale {
-  return LOCALE_MAP[i18n.language] || zhCN;
+  // 用归一化后的语言：i18n.language 可能是 en-US，直接查表会落到 zhCN 兜底
+  return LOCALE_MAP[getResolvedLanguage()] || zhCN;
 }
 
 /**
