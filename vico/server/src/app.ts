@@ -1,6 +1,7 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {Hono} from 'hono';
+import type {Context, Next} from 'hono';
 import {cors} from 'hono/cors';
 import {upgradeWebSocket} from '@hono/node-server';
 import {serveStatic} from '@hono/node-server/serve-static';
@@ -89,8 +90,14 @@ export function createApp(): Hono<{ Variables: Variables }> {
   /** 健康检查 */
   app.get('/health', (c) => c.json({ status: 'ok' }));
 
-  /** Session 中间件 — 仅 API 请求注入 user/session，静态资源不回查数据库 */
-  app.use('/api/*', async (c, next) => {
+  /**
+   * Session 注入 — 把 better-auth 的 session/user 写入上下文。
+   *
+   * 覆盖 `/api/*`（业务接口）与 `/app-static/*`（轻应用 iframe 的前端资源）。
+   * `/app-static/*` 的路由自己也做登录校验，但上下文里的 session 只能由这里写入，
+   * 漏挂会让该路径恒定 401，应用中心里打开应用只能拿到空白 iframe（表现为黑屏）。
+   */
+  const injectSession = async (c: Context<{ Variables: Variables }>, next: Next) => {
     const path = c.req.path;
     // 跳过 better-auth 自身的处理路由
     if (path.startsWith('/api/auth/')) {
@@ -105,7 +112,11 @@ export function createApp(): Hono<{ Variables: Variables }> {
     c.set('user', result?.user ?? null);
     c.set('session', result?.session ?? null);
     return next();
-  });
+  };
+
+  app.use('/api/*', injectSession);
+  /** 轻应用静态托管同样需要 session —— 应用内 iframe 直接导航到该路径 */
+  app.use('/app-static/*', injectSession);
 
   /** Auth 守卫中间件 — 保护 /api/v1/* 路由 */
   app.use('/api/v1/*', async (c, next) => {
