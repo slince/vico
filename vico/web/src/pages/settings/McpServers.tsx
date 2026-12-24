@@ -384,7 +384,7 @@ export default function McpServers() {
                         size="icon"
                         className="text-destructive hover:text-destructive"
                         onClick={() => deleteMutation.mutate(server.id)}
-                        aria-label={t('common.delete', {ns: 'common'})}
+                        aria-label={t('delete', {ns: 'common'})}
                       >
                         <Trash2 className="size-4" />
                       </Button>
@@ -581,11 +581,11 @@ export default function McpServers() {
             </Button>
             <div className="flex gap-2">
               <Button variant="ghost" onClick={() => setDialogOpen(false)}>
-                {t('common.cancel', {ns: 'common'})}
+                {t('cancel', {ns: 'common'})}
               </Button>
               <Button onClick={submit} disabled={pending || form.name.trim().length === 0}>
                 {pending && <Loader2 className="mr-1.5 size-4 animate-spin" />}
-                {t('common.save', {ns: 'common'})}
+                {t('save', {ns: 'common'})}
               </Button>
             </div>
           </DialogFooter>
