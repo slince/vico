@@ -10,6 +10,7 @@
   "noThreads": "No threads yet. Create an agent and start chatting to see them here.",
   "noTokenData": "No token usage data yet. Start using agents to see trends here.",
   "loadError": "Unable to load dashboard data. Please try again later.",
+  "retry": "Retry",
   "messagesCount": "{{count}} messages",
   "unknownAgent": "Unknown Agent"
 }

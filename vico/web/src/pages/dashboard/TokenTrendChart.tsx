@@ -1,6 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import type { DashboardStats } from './types';
+
+/** 单日 Token 消耗点（当前页面未使用该组件，待后端接入用量统计后再启用） */
+export interface TokenTrendPoint {
+  /** 日期，形如 2026-12-25 */
+  day: string;
+  /** 当日消耗 Token 总数 */
+  total: number;
+}
 
 /**
  * Token 消耗趋势简易柱状图子组件
@@ -13,7 +20,7 @@ import type { DashboardStats } from './types';
  * @param props.data - token 趋势数据数组
  * @returns 趋势图表 JSX 元素
  */
-export function TokenTrendChart({ data }: { data: DashboardStats['tokenTrend'] }) {
+export function TokenTrendChart({ data }: { data: TokenTrendPoint[] }) {
   const { t } = useTranslation('dashboard');
   const max = Math.max(...data.map((d) => d.total), 0);
 

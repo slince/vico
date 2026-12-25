@@ -10,6 +10,7 @@
   "noThreads": "尚無對話記錄，建立 Agent 並開始聊天後將在此展示",
   "noTokenData": "尚無 Token 消耗資料，開始使用 Agent 後將在此展示趨勢",
   "loadError": "無法載入儀表板資料，請稍後重試",
+  "retry": "重試",
   "messagesCount": "{{count}} 則訊息",
   "unknownAgent": "未知 Agent"
 }

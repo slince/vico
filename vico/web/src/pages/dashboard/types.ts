@@ -12,13 +12,11 @@
 export interface DashboardStats {
   /** 历史总线程数 */
   totalThreads: number;
-  /** 所有对话累计消耗的 Token 总量 */
-  totalTokens: number;
   /** 当前处于活跃状态的 Agent 数量 */
   activeAgents: number;
   /** 系统中已创建的 Agent 总数 */
   totalAgents: number;
-  /** 已安装的 Skill 插件数量 */
+  /** 已安装的 Skill 数量 */
   installedSkills: number;
   /** 已创建的知识库数量 */
   totalKnowledgeBases: number;
@@ -31,11 +29,6 @@ export interface DashboardStats {
     lastMessage?: string;
     messageCount: number;
     updatedAt: number;
-  }>;
-  /** Token 消耗每日趋势（近30天） */
-  tokenTrend: Array<{
-    day: string;
-    total: number;
   }>;
 }
 
