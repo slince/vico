@@ -129,40 +129,42 @@ export function Sidebar() {
         isMacDesktop && 'app-drag pt-[calc(var(--titlebar-height)+0.5rem)]',
       )}>
         {collapsed ? (
-          <img
-            src="/favicon.svg"
-            alt="Vico"
-            className="size-8 transition-opacity group-hover:opacity-0"
-            draggable={false}
-          />
-        ) : (
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <img src="/favicon.svg" alt="" className="size-8" draggable={false} />
-              <h1 className="text-xl font-bold tracking-tight">Vico</h1>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">{t('brandSubtitle')}</p>
+          /* 收窄态：图标 + 覆盖其上的展开按钮，外层 relative 让按钮只相对图标居中，
+             不受 header 顶部为交通灯让出的留白影响 */
+          <div className="relative flex items-center justify-center">
+            <img
+              src="/favicon.svg"
+              alt="Vico"
+              className="size-8 transition-opacity group-hover:opacity-0"
+              draggable={false}
+            />
+            <button
+              onClick={toggle}
+              title={t('expand') ?? '展开菜单'}
+              className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100"
+            >
+              <PanelLeft size={16} className="rotate-180 transition-transform duration-200" />
+            </button>
           </div>
-        )}
+        ) : (
+          <>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <img src="/favicon.svg" alt="" className="size-8" draggable={false} />
+                <h1 className="text-xl font-bold tracking-tight">Vico</h1>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">{t('brandSubtitle')}</p>
+            </div>
 
-        {/* 收窄时按钮绝对定位覆盖 logo，仅 hover 浮现；展开时常驻右侧 */}
-        <button
-          onClick={toggle}
-          title={collapsed ? (t('expand') ?? '展开菜单') : undefined}
-          className={cn(
-            collapsed
-              ? 'absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100'
-              : 'hover:bg-sidebar-accent rounded-md shrink-0 p-1.5',
-          )}
-        >
-          <PanelLeft
-            size={16}
-            className={cn(
-              'transition-transform duration-200',
-              collapsed && 'rotate-180',
-            )}
-          />
-        </button>
+            {/* 展开态按钮常驻右侧 */}
+            <button
+              onClick={toggle}
+              className="hover:bg-sidebar-accent rounded-md shrink-0 p-1.5"
+            >
+              <PanelLeft size={16} className="transition-transform duration-200" />
+            </button>
+          </>
+        )}
       </div>
 
       {/* Nav */}
