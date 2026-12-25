@@ -116,7 +116,12 @@ export interface AgentRuntimeConfig {
   agent: AgentDetail;
   /** 模型配置 */
   model: ModelConfigRow;
-  /** 编译后的基础系统指令（system_prompt + Skill 提示词），不含任务级动态内容 */
+  /**
+   * 基础系统指令：`agents.system_prompt` 原文（为空时取一句默认话），不做任何拼接。
+   *
+   * 技能目录不在这里：`SkillProcessor` 每轮从 SkillRegistry 读取全量技能，
+   * 渲染成 `<available_skills>` 段注册进 systemPrompt，动态 loader 新增的技能下一轮即可见。
+   */
   instructions: string;
   /** 默认工作区绝对路径（Agent 个人主页 `~/vico/agents/{id}`；id 非法时回退全局配置的 fs.base_path） */
   workspace?: string;
