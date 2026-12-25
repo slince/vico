@@ -91,14 +91,17 @@ i18n
     fallbackLng: 'zh-CN',
     defaultNS: 'common',
     /**
-     * 只支持这三种语言，且允许带地区/文字的标签归一过去。
+     * 只支持这三种语言，带地区/文字的标签会被归一过去。
      *
      * browser-languagedetector 拿到的是完整 BCP-47（`en-US`、`zh-Hans-CN`），
      * 不声明 supportedLngs 时 i18n.language 会一直停在 `en-US`：
      * 设置页下拉框匹配不到选项显示空白，`LOCALE_MAP` 之类的映射表也查不到。
+     *
+     * 注意不要开 `nonExplicitSupportedLngs`：它会让 i18next 在查找文案时把
+     * `zh-CN` / `zh-TW` 先裁成 language-only 的 `zh`，而我们的资源键就是
+     * `zh-CN` / `zh-TW`，没有 `zh` 这一层，结果中文环境所有 key 都渲染成原文。
      */
     supportedLngs: ['zh-CN', 'zh-TW', 'en'],
-    nonExplicitSupportedLngs: true,
     detection: {
       order: ['localStorage', 'navigator'],
       lookupLocalStorage: 'i18n_lang',
