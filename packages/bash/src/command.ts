@@ -67,4 +67,11 @@ export interface CommandResult {
   timedOut?: boolean;
   blocked?: boolean;
   blockReason?: string;
+  /**
+   * 输出是否被截断。
+   *
+   * 本地执行不会置位；远程执行器受传输体积限制会把超长输出截成「头 + 尾」，
+   * 用这个标记告诉上层「你看到的不是全部」，避免模型误判为命令输出就这么多。
+   */
+  truncated?: boolean;
 }
