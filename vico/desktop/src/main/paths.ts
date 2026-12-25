@@ -36,6 +36,11 @@ export function resolvePaths(): VicoPaths {
   const userData = app.getPath('userData');
   const sharedRoot = join(homedir(), 'vico');
   const logsDir = join(userData, 'logs');
+  /**
+   * 配置文件放在共享数据根 `~/vico` 下，和数据库、skills、apps 放一起，便于统一备份/迁移。
+   * 旧版本放在 userData 下，`ensureConfigFile` 会做一次性搬迁（见 runtime-config.ts）。
+   */
+  const configFile = join(sharedRoot, 'server.config.yaml');
 
   if (packaged) {
     const runtime = join(resources, 'vico-runtime');
@@ -47,7 +52,7 @@ export function resolvePaths(): VicoPaths {
       migrationsDir: join(runtime, 'drizzle'),
       serverRoot: runtime,
       userData,
-      configFile: join(userData, 'server.config.yaml'),
+      configFile,
       logsDir,
       logFile: join(logsDir, 'server.log'),
       sharedRoot,
@@ -62,7 +67,7 @@ export function resolvePaths(): VicoPaths {
     migrationsDir: join(repoRoot, 'vico/server/drizzle'),
     serverRoot: join(repoRoot, 'vico/server'),
     userData,
-    configFile: join(userData, 'server.config.yaml'),
+    configFile,
     logsDir,
     logFile: join(logsDir, 'server.log'),
     sharedRoot,
