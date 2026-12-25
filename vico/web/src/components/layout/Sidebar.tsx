@@ -129,11 +129,16 @@ export function Sidebar() {
         isMacDesktop && 'app-drag pt-[calc(var(--titlebar-height)+0.5rem)]',
       )}>
         {collapsed ? (
-          <h1 className="text-lg font-bold transition-opacity group-hover:opacity-0">V</h1>
+          <img
+            src="/favicon.svg"
+            alt="Vico"
+            className="size-8 transition-opacity group-hover:opacity-0"
+            draggable={false}
+          />
         ) : (
           <div className="flex-1 min-w-0">
-            <h1 className="text-xl font-bold tracking-tight">Vico</h1>
-            <p className="text-xs text-muted-foreground mt-1">{t('brandSubtitle')}</p>
+            <img src="/favicon.svg" alt="Vico" className="size-9" draggable={false} />
+            <p className="text-xs text-muted-foreground mt-2">{t('brandSubtitle')}</p>
           </div>
         )}
 
