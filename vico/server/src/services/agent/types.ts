@@ -112,8 +112,14 @@ export interface AgentDetail extends AgentRow {
  * 不含技能与内置工具配置：两者均为环境级（由容器装配），不按 Agent 绑定。
  */
 export interface AgentRuntimeConfig {
-  /** Agent 详情 */
-  agent: AgentDetail;
+  /**
+   * `agents` 表原始行，未经 `withLlm()` / `decorate()` 加工。
+   *
+   * 这里刻意不是 {@link AgentDetail}：`voice` / `cards` / `llm` / `is_owner` 是面向
+   * API 响应的派生字段，运行时用不到（`voice` / `cards` 属于前端展示配置，
+   * `llm` 与运行时 `model` 重复，`is_owner` 随调用者变化）。
+   */
+  agent: AgentRow;
   /** 模型配置 */
   model: ModelConfigRow;
   /**

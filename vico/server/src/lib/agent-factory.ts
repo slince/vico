@@ -181,12 +181,13 @@ export class AgentFactory {
 
   /** 将 DB 运行时配置转换为 AgentInitConfig */
   private async buildAgentConfig(runtimeConfig: AgentRuntimeConfig): Promise<AgentInitConfig> {
-    const { agent: a, model, workspace } = runtimeConfig;
+    const { agent: a, model, instructions, workspace } = runtimeConfig;
 
     return {
       id: a.id,
       name: a.name,
-      systemPrompt: a.system_prompt,
+      // 取 instructions 而非 a.system_prompt：前者带「空 prompt 给一句默认话」的兜底
+      systemPrompt: instructions,
       model: {
         provider: model.provider,
         model: model.model_name,
