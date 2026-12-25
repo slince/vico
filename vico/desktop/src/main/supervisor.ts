@@ -13,7 +13,10 @@ function lanAddresses(): string[] {
   const out: string[] = [];
   for (const list of Object.values(networkInterfaces())) {
     for (const item of list ?? []) {
-      if (item.family === 'IPv4' && !item.internal) out.push(item.address);
+      if (item.family !== 'IPv4' || item.internal) continue;
+      // 169.254.x.x 是自动私有地址（网线没拿到 DHCP 时的兜底），给了也连不上
+      if (item.address.startsWith('169.254.')) continue;
+      out.push(item.address);
     }
   }
   return out;
@@ -26,7 +29,7 @@ export interface BrowserAccessInfo {
   enabled: boolean;
   /** 当前偏好端口（实际端口见 port） */
   preferredPort: number;
-  /** 可用的访问地址，第一个是本机地址，其余是局域网地址 */
+  /** 局域网内可访问的地址（仅开启后才有值；回环地址不给外发，避免误导别人去连自己） */
   urls: string[];
 }
 
@@ -89,14 +92,11 @@ export class ServerSupervisor {
     };
   }
 
-  /** 当前可用的浏览器访问地址：第一个永远是本机地址 */
+  /** 当前局域网可访问地址：只有开启局域网访问时才返回，且只给网卡地址 */
   browserAccessInfo(): BrowserAccessInfo {
     const urls: string[] = [];
-    if (this.port) {
-      urls.push(`http://127.0.0.1:${this.port}`);
-      if (this.access.enabled) {
-        for (const ip of lanAddresses()) urls.push(`http://${ip}:${this.port}`);
-      }
+    if (this.port && this.access.enabled) {
+      for (const ip of lanAddresses()) urls.push(`http://${ip}:${this.port}`);
     }
     return {enabled: this.access.enabled, preferredPort: this.access.port, urls};
   }
