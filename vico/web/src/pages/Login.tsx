@@ -15,7 +15,7 @@ import { Spinner } from '@/components/ui/spinner';
  * 提供用户名/密码表单，调用认证 Hook 的 login 方法完成登录，
  * 成功后跳转至 /dashboard。登录失败时通过 Alert 组件展示错误信息。
  *
- * 布局采用渐变背景 + 居中卡片，底部展示默认账号提示。
+ * 布局采用渐变背景 + 居中卡片。
  */
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -96,12 +96,6 @@ export default function Login() {
               </Button>
             </form>
           </CardContent>
-
-          <div className="px-(--card-spacing) pb-(--card-spacing)">
-            <p className="text-xs text-muted-foreground text-center">
-              {t('defaultAccount')}
-            </p>
-          </div>
         </Card>
       </div>
     </div>
