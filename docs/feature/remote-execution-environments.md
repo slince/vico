@@ -139,10 +139,13 @@ type WireError = { code: string; message: string };
 | `NOT_FOUND` | 文件 / 目录不存在 |
 | `TIMEOUT` | 命令超时被强杀 |
 | `BLOCKED` | 被执行侧策略拦截 |
+| `PERMISSION_DENIED` | 操作系统拒绝访问（`EACCES` / `EPERM`） |
 | `CANCELLED` | 收到 `bash.cancel` |
 | `UNAUTHORIZED` | token 无效或已吊销 |
 | `ENV_OFFLINE` | 目标环境无活连接 |
+| `RPC_TIMEOUT` | 请求发出后对端未在约定时间内响应 |
 | `PROTOCOL_VERSION` | 版本不兼容 |
+| `UNKNOWN_METHOD` | 方法未注册 |
 | `INTERNAL` | 其余 |
 
 ### 6.4 版本协商
