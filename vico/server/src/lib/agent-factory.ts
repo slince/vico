@@ -113,7 +113,6 @@ export class AgentFactory {
   async create(agentId: string): Promise<Agent> {
     return this.createIfAbsent(agentId, async (): Promise<AgentInitConfig> => {
       const runtimeConfig = await this.agentManager.getAgentRuntimeConfig(agentId);
-      if (!runtimeConfig) throw new Error('Agent not found');
       return this.buildAgentConfig(runtimeConfig);
     });
   }

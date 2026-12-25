@@ -165,7 +165,13 @@ export class AgentManager {
     return agent?.name;
   }
 
-  async getAgentRuntimeConfig(agentId: string): Promise<AgentRuntimeConfig | null> {
+  /**
+   * 解析 Agent 的运行时配置。
+   *
+   * Agent 不存在、未绑定有效模型时直接抛错（调用方不区分「找不到」与「不可运行」）：
+   * 两者对使用者是同一件事——去修这个 Agent。
+   */
+  async getAgentRuntimeConfig(agentId: string): Promise<AgentRuntimeConfig> {
     const db = this.db;
     const agent = await db.select().from(agents)
       .where(eq(agents.id, agentId))
