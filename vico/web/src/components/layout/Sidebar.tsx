@@ -10,11 +10,13 @@ import {AgentAvatar} from '@/components/agent-avatar';
 import CreateAgentDialog from '@/pages/agents/CreateAgentDialog';
 import {AgentIconStrip} from '@/components/layout/agent-icon-strip';
 import {AgentRunningMark} from '@/components/layout/agent-running-mark';
+import {AgentModelPicker, hasUsableModel, type AgentLlmInfo} from '@/components/layout/agent-model-guard';
 import {usePersistedState} from '@/hooks/use-persisted-state';
 import {isMacDesktop} from '@/lib/desktop-shell';
 import {useChat} from '@/providers/chat-provider';
 import {cn} from '@/lib/utils';
 import {
+  AlertTriangle,
   Bot,
   Cpu,
   Database,
@@ -285,32 +287,12 @@ export function Sidebar() {
               {agentsOpen && (
                 <div className="mt-0.5 space-y-0.5">
                   {(agentList ?? []).map((agent) => (
-                    // 列表项只负责跳转；编辑/删除入口收敛到 Agent 首页页签的三点菜单
-                    <div key={agent.id} className="flex items-center">
-                      <NavLink
-                        to={`/agents/${agent.id}`}
-                        className={cn(
-                          'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
-                          agent.id === currentAgentId
-                            ? 'bg-black/5 dark:bg-white/5 text-sidebar-accent-foreground font-medium'
-                            : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-sidebar-foreground',
-                        )}
-                      >
-                        <AgentAvatar
-                          icon={agent.avatar_icon}
-                          color={agent.avatar_color}
-                          name={agent.name}
-                          className="size-6"
-                        />
-                        <span className="truncate">{agent.name}</span>
-                        {/* 共享标识：已开放给其他成员 */}
-                        {agent.is_shared === 1 && (
-                          <Share2 size={10} className="shrink-0 text-muted-foreground" />
-                        )}
-                        {/* 有会话正在跑：与线程列表一致的转圈（需 runtime 上下文） */}
-                        {hasRuntime && <AgentRunningMark agentId={agent.id} />}
-                      </NavLink>
-                    </div>
+                    <SidebarAgentItem
+                      key={agent.id}
+                      agent={agent}
+                      active={agent.id === currentAgentId}
+                      hasRuntime={hasRuntime}
+                    />
                   ))}
                   {(agentList ?? []).length === 0 && (
                     <p className="text-muted-foreground px-2 py-1.5 text-xs">
@@ -422,4 +404,71 @@ interface AgentMenuItem {
   owner_id?: string | null;
   is_shared: number;
   is_owner?: boolean;
+  /** 服务端解析出的模型信息；缺失 = 绑定的模型不存在（未绑定或已被删除） */
+  llm?: AgentLlmInfo | null;
+}
+
+interface SidebarAgentItemProps {
+  agent: AgentMenuItem;
+  /** 是否为当前所在 Agent */
+  active: boolean;
+  /** 是否有 runtime 上下文可挂运行指示灯 */
+  hasRuntime: boolean;
+}
+
+/**
+ * 侧边栏二级列表的单行。
+ *
+ * 正常情况点击跳 Agent 首页；未绑定有效模型的 Agent 不给跳转（进去也用不了），
+ * 点击改为弹出模型选择（无写权限则只提示），有可选模型时选完即可恢复。
+ */
+function SidebarAgentItem({agent, active, hasRuntime}: SidebarAgentItemProps) {
+  const {t} = useTranslation('sidebar');
+
+  const itemClass = cn(
+    'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
+    active
+      ? 'bg-black/5 dark:bg-white/5 text-sidebar-accent-foreground font-medium'
+      : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-sidebar-foreground',
+  );
+
+  if (!hasUsableModel(agent)) {
+    return (
+      <div className="flex items-center">
+        <AgentModelPicker agentId={agent.id} agentName={agent.name} isOwner={agent.is_owner}>
+          <button type="button" className={cn(itemClass, 'text-left')}>
+            <AgentAvatar
+              icon={agent.avatar_icon}
+              color={agent.avatar_color}
+              name={agent.name}
+              className="size-6 opacity-60"
+            />
+            <span className="truncate opacity-70">{agent.name}</span>
+            <AlertTriangle size={12} className="shrink-0 text-amber-500" />
+            <span className="sr-only">{t('agentNoModel')}</span>
+          </button>
+        </AgentModelPicker>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center">
+      <NavLink to={`/agents/${agent.id}`} className={itemClass}>
+        <AgentAvatar
+          icon={agent.avatar_icon}
+          color={agent.avatar_color}
+          name={agent.name}
+          className="size-6"
+        />
+        <span className="truncate">{agent.name}</span>
+        {/* 共享标识：已开放给其他成员 */}
+        {agent.is_shared === 1 && (
+          <Share2 size={10} className="shrink-0 text-muted-foreground" />
+        )}
+        {/* 有会话正在跑：与线程列表一致的转圈（需 runtime 上下文） */}
+        {hasRuntime && <AgentRunningMark agentId={agent.id} />}
+      </NavLink>
+    </div>
+  );
 }

@@ -176,11 +176,13 @@ export class AgentManager {
     if (agent.model_id) {
       model = await this.modelManager.getById(agent.model_id);
     }
-    // 未绑定模型（含历史存量）时兜底解析默认对话模型；仍无可用模型才报错。
+    // 不做默认模型兜底：绑定的模型为空、或记录已被删除，即视为该 Agent 不可运行。
+    //
+    // 静默退到默认对话模型会让用户以为在用 A 模型、实际跑的是 B，这种错配比直接报错
+    // 更难排查；前端（侧边栏、设置面板）依据「模型不可用」提示用户重新选择。
     if (!model) {
-      model = await this.resolveDefaultChatModel();
+      throw new Error(`Agent「${agent.name}」未绑定有效模型，请先为其选择模型`);
     }
-    if (!model) throw new Error('未配置模型，请先在模型管理中至少添加一个模型');
 
     const instructions = agent.system_prompt || 'You are a helpful assistant.';
 

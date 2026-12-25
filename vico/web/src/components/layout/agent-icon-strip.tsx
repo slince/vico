@@ -7,6 +7,7 @@ import {ChevronLeft, ChevronRight, MessagesSquare} from 'lucide-react';
 import {api} from '@/api/client';
 import {AgentAvatar} from '@/components/agent-avatar';
 import {AgentRunningBadge} from '@/components/layout/agent-running-mark';
+import {AgentModelBadge, hasUsableModel, type AgentLlmInfo} from '@/components/layout/agent-model-guard';
 import {HoverCard, HoverCardContent, HoverCardTrigger} from '@/components/ui/hover-card';
 import {formatRelative} from '@/lib/date-format';
 import {cn} from '@/lib/utils';
@@ -16,6 +17,8 @@ export interface StripAgent {
   name: string;
   avatar_icon?: string | null;
   avatar_color?: string | null;
+  /** 服务端解析出的模型信息；缺失 = 该 Agent 未绑定可用模型（头像带会挂角标） */
+  llm?: AgentLlmInfo | null;
 }
 
 interface AgentIconStripProps {
@@ -210,6 +213,8 @@ function AgentStripItem({agent, active, showRunning, isDragging, shouldBlockClic
           className="relative shrink-0 rounded-full"
         >
           {showRunning && <AgentRunningBadge agentId={agent.id} />}
+          {/* 未绑定模型：右下角橙色角标（运行指示灯占右上角，两者可共存） */}
+          {!hasUsableModel(agent) && <AgentModelBadge />}
           <AgentAvatar
             icon={agent.avatar_icon ?? undefined}
             color={agent.avatar_color ?? undefined}

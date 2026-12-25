@@ -12,5 +12,12 @@
   "editAgent": "Edit agent",
   "createAgent": "Create agent",
   "deleteAgent": "Delete agent",
-  "deleteAgentDesc": "Delete agent \"{{name}}\"? This cannot be undone, and all related conversation history will be removed."
+  "deleteAgentDesc": "Delete agent \"{{name}}\"? This cannot be undone, and all related conversation history will be removed.",
+  "agentNoModel": "No model bound",
+  "agentNoModelTitle": "This agent has no usable model",
+  "agentNoModelDesc": "\"{{name}}\" has no available chat model. Select one to restore it.",
+  "agentNoModelNoPermission": "This agent has no model bound. Contact an admin to fix it.",
+  "agentNoModelLoading": "Loading…",
+  "agentPickModel": "Select a model",
+  "agentConfigureModels": "Configure chat models"
 }

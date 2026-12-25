@@ -12,5 +12,12 @@
   "editAgent": "编辑 Agent",
   "createAgent": "创建 Agent",
   "deleteAgent": "删除 Agent",
-  "deleteAgentDesc": "确定要删除 Agent「{{name}}」吗？此操作不可撤销，所有关联的对话记录也将被清除。"
+  "deleteAgentDesc": "确定要删除 Agent「{{name}}」吗？此操作不可撤销，所有关联的对话记录也将被清除。",
+  "agentNoModel": "未绑定模型",
+  "agentNoModelTitle": "该 Agent 未绑定有效模型",
+  "agentNoModelDesc": "「{{name}}」当前没有可用的对话模型，选择一个即可恢复使用。",
+  "agentNoModelNoPermission": "该 Agent 未绑定模型，请联系管理员处理。",
+  "agentNoModelLoading": "加载中…",
+  "agentPickModel": "选择模型",
+  "agentConfigureModels": "去配置对话模型"
 }
