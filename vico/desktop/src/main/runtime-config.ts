@@ -1,4 +1,4 @@
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import type {VicoPaths} from './paths';
 
@@ -74,7 +74,7 @@ storage:
 
 file_storage:
   type: local
-  root: "${join(paths.userData, 'data/storage')}"
+  root: "${paths.storageDir}"
 
 agent:
   max_cached: 100
@@ -88,7 +88,7 @@ export function ensureRuntimeDirs(paths: VicoPaths): void {
   const dirs = [
     paths.userData,
     paths.logsDir,
-    join(paths.userData, 'data/storage'),
+    paths.storageDir,
     join(paths.sharedRoot, 'cache/cards'),
     paths.sharedRoot,
     join(paths.sharedRoot, 'skills'),
@@ -97,10 +97,31 @@ export function ensureRuntimeDirs(paths: VicoPaths): void {
     join(paths.sharedRoot, 'app-data'),
   ];
   for (const dir of dirs) mkdirSync(dir, {recursive: true});
+
+  // 老版本附件落在 userData 下，整体拷一份过来（原目录保留，避免误删用户数据）
+  const legacyStorage = join(paths.userData, 'data/storage');
+  if (!existsSync(join(paths.userData, '.storage-migrated')) && existsSync(legacyStorage)) {
+    cpSync(legacyStorage, paths.storageDir, {recursive: true, force: false, errorOnExist: false});
+    writeFileSync(join(paths.userData, '.storage-migrated'), new Date().toISOString(), 'utf8');
+  }
 }
 
 /** 旧版本把配置放在 userData 下，这里兼容一次搬迁 */
 const LEGACY_CONFIG = 'server.config.yaml';
+
+/**
+ * 老模板里写死在 userData 下的路径，升级后统一改写为 ~/vico 下的新位置。
+ * 只替换这两个由模板生成的固定值，用户自定义的其它路径一概不动。
+ */
+function rewriteLegacyPaths(paths: VicoPaths, text: string): string {
+  const pairs: Array<[string, string]> = [
+    [join(paths.userData, 'cache/cards'), join(paths.sharedRoot, 'cache/cards')],
+    [join(paths.userData, 'data/storage'), paths.storageDir],
+  ];
+  let next = text;
+  for (const [from, to] of pairs) next = next.split(from).join(to);
+  return next;
+}
 
 export function ensureConfigFile(paths: VicoPaths): string {
   if (!existsSync(paths.configFile)) {
@@ -110,14 +131,18 @@ export function ensureConfigFile(paths: VicoPaths): string {
     // 否则会用模板覆盖掉用户已经改过的配置
     const legacy = join(paths.userData, LEGACY_CONFIG);
     if (existsSync(legacy)) {
-      // 老模板把卡片缓存写在 userData 下，跟着新布局一并改到 ~/vico，只改这一处已知路径
-      const legacyCacheDir = join(paths.userData, 'cache/cards');
-      const nextCacheDir = join(paths.sharedRoot, 'cache/cards');
-      const text = readFileSync(legacy, 'utf8').split(legacyCacheDir).join(nextCacheDir);
+      const text = rewriteLegacyPaths(paths, readFileSync(legacy, 'utf8'));
       writeFileSync(paths.configFile, text, 'utf8');
     } else {
       writeFileSync(paths.configFile, template(paths), 'utf8');
     }
+    return paths.configFile;
   }
+
+  // 已在 ~/vico 下、但可能是上一个版本按旧模板生成的，就地修正那两处路径
+  const current = readFileSync(paths.configFile, 'utf8');
+  const next = rewriteLegacyPaths(paths, current);
+  if (next !== current) writeFileSync(paths.configFile, next, 'utf8');
+
   return paths.configFile;
 }

@@ -24,8 +24,11 @@ export interface VicoPaths {
   /** 用户配置与状态目录（~/Library/Application Support/Vico） */
   userData: string;
   configFile: string;
+  /** server 日志目录（~/vico/logs） */
   logsDir: string;
   logFile: string;
+  /** 知识库 / 会话附件落盘目录（~/vico/data/storage） */
+  storageDir: string;
   /** 与 web 版共享的数据根目录（skills / apps / cards / 数据库） */
   sharedRoot: string;
 }
@@ -35,12 +38,13 @@ export function resolvePaths(): VicoPaths {
   const resources = process.resourcesPath;
   const userData = app.getPath('userData');
   const sharedRoot = join(homedir(), 'vico');
-  const logsDir = join(userData, 'logs');
   /**
-   * 配置文件放在共享数据根 `~/vico` 下，和数据库、skills、apps 放一起，便于统一备份/迁移。
-   * 旧版本放在 userData 下，`ensureConfigFile` 会做一次性搬迁（见 runtime-config.ts）。
+   * 配置、日志、附件都放在共享数据根 `~/vico` 下，和数据库、skills、apps 放一起，便于统一备份/迁移。
+   * 旧版本放在 userData 下，`ensureConfigFile` / `ensureRuntimeDirs` 会做一次性搬迁（见 runtime-config.ts）。
    */
   const configFile = join(sharedRoot, 'server.config.yaml');
+  const logsDir = join(sharedRoot, 'logs');
+  const storageDir = join(sharedRoot, 'data/storage');
 
   if (packaged) {
     const runtime = join(resources, 'vico-runtime');
@@ -55,6 +59,7 @@ export function resolvePaths(): VicoPaths {
       configFile,
       logsDir,
       logFile: join(logsDir, 'server.log'),
+      storageDir,
       sharedRoot,
     };
   }
@@ -70,6 +75,7 @@ export function resolvePaths(): VicoPaths {
     configFile,
     logsDir,
     logFile: join(logsDir, 'server.log'),
+    storageDir,
     sharedRoot,
   };
 }
