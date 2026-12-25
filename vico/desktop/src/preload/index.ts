@@ -9,6 +9,9 @@ const api: VicoDesktopApi = {
   getRuntime: () => ipcRenderer.invoke('vico:runtime'),
   openPath: (which) => ipcRenderer.invoke('vico:open-path', which),
   restartServer: () => ipcRenderer.invoke('vico:restart-server'),
+  getBrowserAccess: () => ipcRenderer.invoke('vico:browser-access:get'),
+  setBrowserAccess: (enabled) => ipcRenderer.invoke('vico:browser-access:set', enabled),
+  openExternal: (url) => ipcRenderer.invoke('vico:open-external', url),
   platform: process.platform,
 };
 

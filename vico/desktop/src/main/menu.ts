@@ -69,6 +69,10 @@ export function buildMenu({supervisor, paths, getWindow}: MenuDeps): Menu {
         restartItem,
         {type: 'separator'},
         {label: '打开配置与数据目录（~/vico）', click: () => void shell.openPath(paths.sharedRoot)},
+        {label: '在浏览器中打开（本机）', click: () => {
+          const url = supervisor.origin;
+          if (url) void shell.openExternal(url);
+        }},
         {label: '打开日志', click: () => void shell.openPath(paths.logsDir)},
       ],
     },

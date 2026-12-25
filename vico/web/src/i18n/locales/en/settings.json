@@ -9,7 +9,19 @@
     "light": "Light",
     "dark": "Dark",
     "fontSize": "Chat Font Size",
-    "fontSizeDesc": "Adjust the text size of the chat conversation area (in px). Changes take effect immediately."
+    "fontSizeDesc": "Adjust the text size of the chat conversation area (in px). Changes take effect immediately.",
+    "browserAccess": "Browser access",
+    "browserAccessDesc": "Allow other devices on your LAN to open Vico in a browser. They share the same data as the desktop app. When off, only this machine can access it.",
+    "browserAccessEnable": "Allow LAN access",
+    "browserAccessPort": "Port {{port}}, falls back to a free port if it is taken",
+    "browserAccessLocal": "Local",
+    "browserAccessLan": "LAN",
+    "browserAccessCopy": "Copy",
+    "browserAccessOpen": "Open in browser",
+    "browserAccessCopied": "Address copied",
+    "browserAccessCopyFailed": "Copy failed",
+    "browserAccessNotice": "Any device on the same LAN can open this address and must sign in. The address stops working after you quit Vico.",
+    "browserAccessRestarting": "Switching listen address, restarting local server…"
   },
   "users": {
     "tab": "Users",

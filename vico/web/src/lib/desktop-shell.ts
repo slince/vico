@@ -5,11 +5,27 @@
  * 纯浏览器访问下没有这个对象，所有适配逻辑自动失效。
  */
 
+/** 桌面壳暴露的浏览器访问设置（仅 Electron 下有） */
+export interface DesktopBrowserAccess {
+  enabled: boolean;
+  preferredPort: number;
+  urls: string[];
+}
+
 interface DesktopBridge {
   platform?: string;
+  getBrowserAccess?: () => Promise<DesktopBrowserAccess>;
+  setBrowserAccess?: (enabled: boolean) => Promise<unknown>;
+  openExternal?: (url: string) => Promise<void>;
 }
 
 const bridge = (window as unknown as { vicoDesktop?: DesktopBridge }).vicoDesktop;
+
+/** 桌面壳桥接对象本身（浏览器下为 undefined） */
+export const desktopBridge = bridge;
+
+/** 是否具备浏览器访问设置能力（老版本桌面包没有这几个方法） */
+export const hasBrowserAccessApi = Boolean(bridge?.getBrowserAccess);
 
 /** 是否跑在 Electron 桌面壳里 */
 export const isDesktopShell = Boolean(bridge);

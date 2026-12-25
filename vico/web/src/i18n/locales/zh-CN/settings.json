@@ -9,7 +9,19 @@
     "light": "浅色",
     "dark": "深色",
     "fontSize": "会话字体大小",
-    "fontSizeDesc": "调整聊天会话区域的文字大小（单位 px），更改后立即生效"
+    "fontSizeDesc": "调整聊天会话区域的文字大小（单位 px），更改后立即生效",
+    "browserAccess": "浏览器访问",
+    "browserAccessDesc": "开启后局域网内其他设备可用浏览器打开 Vico，和桌面端共用同一套数据。关闭时仅本机可访问。",
+    "browserAccessEnable": "允许局域网访问",
+    "browserAccessPort": "端口 {{port}}，被占用时自动改用空闲端口",
+    "browserAccessLocal": "本机",
+    "browserAccessLan": "局域网",
+    "browserAccessCopy": "复制",
+    "browserAccessOpen": "用浏览器打开",
+    "browserAccessCopied": "地址已复制",
+    "browserAccessCopyFailed": "复制失败",
+    "browserAccessNotice": "同一局域网内的设备都能打开这个地址，需要登录后使用；退出 Vico 后地址失效。",
+    "browserAccessRestarting": "正在切换监听地址，本地服务重启中…"
   },
   "users": {
     "tab": "用户管理",

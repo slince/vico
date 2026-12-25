@@ -2,11 +2,33 @@ import {spawn, type ChildProcess} from 'node:child_process';
 import {createWriteStream, existsSync} from 'node:fs';
 import type {WriteStream} from 'node:fs';
 import {ensureConfigFile, ensureRuntimeDirs} from './runtime-config';
-import {pickFreePort} from './port';
+import {pickPort} from './port';
+import {readSettings, type BrowserAccessSettings} from './settings';
+import {networkInterfaces} from 'node:os';
 import type {VicoPaths} from './paths';
 import {buildEnv} from './shell-env';
 
+/** 本机非回环 IPv4 地址（局域网访问时用于拼可访问地址、放行 auth origin） */
+function lanAddresses(): string[] {
+  const out: string[] = [];
+  for (const list of Object.values(networkInterfaces())) {
+    for (const item of list ?? []) {
+      if (item.family === 'IPv4' && !item.internal) out.push(item.address);
+    }
+  }
+  return out;
+}
+
 export type ServerStatus = 'idle' | 'starting' | 'running' | 'stopped' | 'failed';
+
+export interface BrowserAccessInfo {
+  /** 是否允许局域网访问 */
+  enabled: boolean;
+  /** 当前偏好端口（实际端口见 port） */
+  preferredPort: number;
+  /** 可用的访问地址，第一个是本机地址，其余是局域网地址 */
+  urls: string[];
+}
 
 export interface RuntimeInfo {
   status: ServerStatus;
@@ -18,6 +40,7 @@ export interface RuntimeInfo {
   logsDir: string;
   sharedRoot: string;
   version: string;
+  browserAccess: BrowserAccessInfo;
 }
 
 /**
@@ -33,11 +56,15 @@ export class ServerSupervisor {
   private status: ServerStatus = 'idle';
   private port: number | null = null;
   private stopping = false;
+  /** 最近一次启动时的局域网访问设置，供 info() 与 IPC 读取 */
+  private access: BrowserAccessSettings;
 
   /** 非预期退出（崩溃）时的回调，用于提示用户 */
   onUnexpectedExit: ((code: number | null, signal: NodeJS.Signals | null) => void) | null = null;
 
-  constructor(private readonly paths: VicoPaths) {}
+  constructor(private readonly paths: VicoPaths) {
+    this.access = readSettings(paths).browserAccess;
+  }
 
   get origin(): string | null {
     return this.port ? `http://127.0.0.1:${this.port}` : null;
@@ -58,7 +85,20 @@ export class ServerSupervisor {
       logsDir: this.paths.logsDir,
       sharedRoot: this.paths.sharedRoot,
       version,
+      browserAccess: this.browserAccessInfo(),
     };
+  }
+
+  /** 当前可用的浏览器访问地址：第一个永远是本机地址 */
+  browserAccessInfo(): BrowserAccessInfo {
+    const urls: string[] = [];
+    if (this.port) {
+      urls.push(`http://127.0.0.1:${this.port}`);
+      if (this.access.enabled) {
+        for (const ip of lanAddresses()) urls.push(`http://${ip}:${this.port}`);
+      }
+    }
+    return {enabled: this.access.enabled, preferredPort: this.access.port, urls};
   }
 
   /** 启动并等到 `/health` 就绪，返回 origin */
@@ -67,6 +107,10 @@ export class ServerSupervisor {
 
     ensureRuntimeDirs(this.paths);
     const configFile = ensureConfigFile(this.paths);
+
+    // 每次启动都重读设置：改开关的路径是「写设置 → restart」，这里自然生效
+    this.access = readSettings(this.paths).browserAccess;
+    const host = this.access.enabled ? '0.0.0.0' : '127.0.0.1';
 
     if (!existsSync(this.paths.serverEntry)) {
       this.status = 'failed';
@@ -79,8 +123,12 @@ export class ServerSupervisor {
       throw new Error(`找不到 web 构建产物：${this.paths.webDist}\n请先执行 pnpm --filter @vico/web build`);
     }
 
-    this.port = await pickFreePort();
+    this.port = await pickPort(this.access.port, host);
     const origin = `http://127.0.0.1:${this.port}`;
+    // 窗口始终加载 loopback；开了局域网访问时把网卡地址一并注入，供 auth 的 trustedOrigins 放行
+    const publicOrigins = this.access.enabled
+      ? [origin, ...lanAddresses().map((ip) => `http://${ip}:${this.port}`)]
+      : [origin];
     this.status = 'starting';
     this.stopping = false;
 
@@ -98,9 +146,9 @@ export class ServerSupervisor {
         ...buildEnv(),
         ELECTRON_RUN_AS_NODE: '1',
         CONFIG_PATH: configFile,
-        VICO_HOST: '127.0.0.1',
+        VICO_HOST: host,
         VICO_PORT: String(this.port),
-        VICO_PUBLIC_ORIGIN: origin,
+        VICO_PUBLIC_ORIGIN: publicOrigins.join(','),
         VICO_WEB_DIST: this.paths.webDist,
         VICO_MIGRATIONS_DIR: this.paths.migrationsDir,
         VICO_SERVER_ROOT: this.paths.serverRoot,

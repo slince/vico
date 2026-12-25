@@ -81,9 +81,19 @@ function createAuthOptions() {
  * 对外访问地址。桌面壳以 VICO_PUBLIC_ORIGIN 注入实际监听地址（端口由主进程选定），
  * 未注入时回落 web 版默认值，保持既有行为。
  */
+/** 注入的对外地址列表：桌面壳可能同时给出 loopback 与局域网地址（逗号分隔） */
+function injectedOrigins(): string[] {
+  const raw = process.env.VICO_PUBLIC_ORIGIN?.trim();
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 function resolvePublicOrigin(): string {
-  const injected = process.env.VICO_PUBLIC_ORIGIN?.trim();
-  if (injected) return injected;
+  const [first] = injectedOrigins();
+  if (first) return first;
   return process.env.BETTER_AUTH_URL || 'http://localhost:3001';
 }
 
@@ -94,20 +104,23 @@ function resolvePublicOrigin(): string {
  * 不同 origin，因此按端口一并放行；web 模式继续信任 Vite 开发服务器。
  */
 function resolveTrustedOrigins(): string[] {
-  const origins = new Set<string>([resolvePublicOrigin()]);
-  const injected = process.env.VICO_PUBLIC_ORIGIN?.trim();
-  if (!injected) {
-    origins.add('http://localhost:5173');
-    return [...origins];
+  const injected = injectedOrigins();
+  if (!injected.length) {
+    return [resolvePublicOrigin(), 'http://localhost:5173'];
   }
-  try {
-    const {protocol, port} = new URL(injected);
-    if (port) {
-      origins.add(`${protocol}//localhost:${port}`);
-      origins.add(`${protocol}//127.0.0.1:${port}`);
+
+  const origins = new Set<string>(injected);
+  for (const origin of injected) {
+    try {
+      // 同一端口下的 localhost / 127.0.0.1 在浏览器语义里是不同 origin，一并放行
+      const {protocol, port} = new URL(origin);
+      if (port) {
+        origins.add(`${protocol}//localhost:${port}`);
+        origins.add(`${protocol}//127.0.0.1:${port}`);
+      }
+    } catch {
+      // 非法 origin 交给 better-auth 自行校验，这里不吞掉后续启动
     }
-  } catch {
-    // 非法 origin 交给 better-auth 自行校验，这里不吞掉后续启动
   }
   return [...origins];
 }

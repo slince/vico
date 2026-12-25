@@ -3,6 +3,7 @@ import {join} from 'node:path';
 import {resolvePaths} from './paths';
 import {ServerSupervisor} from './supervisor';
 import {buildMenu} from './menu';
+import {updateBrowserAccess} from './settings';
 
 const smoke = process.argv.includes('--smoke');
 
@@ -106,6 +107,20 @@ ipcMain.handle('vico:open-path', async (_e, which: 'userData' | 'logs' | 'shared
   const target =
     which === 'logs' ? paths.logsDir : which === 'shared' ? paths.sharedRoot : paths.userData;
   return shell.openPath(target);
+});
+
+ipcMain.handle('vico:browser-access:get', () => supervisor.browserAccessInfo());
+
+ipcMain.handle('vico:browser-access:set', async (_e, enabled: boolean) => {
+  updateBrowserAccess(paths, {enabled: Boolean(enabled)});
+  // 监听地址是启动参数，改完必须重启子进程；restart() 里会重新 loadURL
+  await restart();
+  return supervisor.info(app.getVersion());
+});
+
+ipcMain.handle('vico:open-external', async (_e, url: string) => {
+  // 只放行 http(s)，避免渲染层借这个口子调起任意协议
+  if (/^https?:\/\//i.test(url)) await shell.openExternal(url);
 });
 
 ipcMain.handle('vico:restart-server', async () => {

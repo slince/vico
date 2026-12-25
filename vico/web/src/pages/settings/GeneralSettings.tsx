@@ -18,6 +18,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { getResolvedLanguage } from '@/i18n';
 
+// 5. 页面内组件
+import BrowserAccessCard from './BrowserAccessCard';
+
 /** 支持的语言列表，标签以各语言本机名称显示 */
 const LANGUAGES = [
   { value: 'zh-CN', label: '简体中文' },
@@ -82,6 +85,8 @@ export default function GeneralSettings() {
           </Select>
         </CardContent>
       </Card>
+
+      <BrowserAccessCard />
 
       <Card>
         <CardHeader>
