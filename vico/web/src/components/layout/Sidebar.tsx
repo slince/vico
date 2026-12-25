@@ -137,8 +137,11 @@ export function Sidebar() {
           />
         ) : (
           <div className="flex-1 min-w-0">
-            <img src="/favicon.svg" alt="Vico" className="size-9" draggable={false} />
-            <p className="text-xs text-muted-foreground mt-2">{t('brandSubtitle')}</p>
+            <div className="flex items-center gap-2">
+              <img src="/favicon.svg" alt="" className="size-8" draggable={false} />
+              <h1 className="text-xl font-bold tracking-tight">Vico</h1>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">{t('brandSubtitle')}</p>
           </div>
         )}
 
