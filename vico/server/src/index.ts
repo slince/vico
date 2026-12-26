@@ -10,6 +10,13 @@ import {startScheduler} from './scheduled/scheduler.js';
 export type Variables = {
   user: any;
   session: any;
+  /**
+   * 执行通道已鉴权的设备身份（仅 `/api/v1/exec/channel` 写入）。
+   *
+   * 这条路径不用 cookie，由设备 token 鉴权中间件写入，写法与 user/session 一致保持宽松。
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  execPeer?: any;
 };
 
 async function main() {
@@ -35,6 +42,12 @@ async function main() {
       await container.get('mcp')?.close();
     } catch (e) {
       logger.warn({ err: e }, 'Failed to close MCP client pool');
+    }
+    // 主动断开所有执行环境：daemon 收到关闭帧后会走退避重连，重启期间不会空转
+    try {
+      container.get('execHub').closeAll();
+    } catch (e) {
+      logger.warn({ err: e }, 'Failed to close execution hub');
     }
     process.exit(0);
   };

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { UpgradeWebSocket } from 'hono/ws';
 
 import type { Variables } from '../../index.js';
+import { execChannelRoutes } from './exec-channel.js';
 import { terminalRoutes } from './terminal.js';
 
 /**
@@ -18,4 +19,5 @@ export function registerWsRoutes(
   upgradeWebSocket: UpgradeWebSocket,
 ) {
   terminalRoutes(app, upgradeWebSocket);
+  execChannelRoutes(app, upgradeWebSocket);
 }

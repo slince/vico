@@ -26,6 +26,8 @@ import type { StorageManager } from './services/knowledge/storage-manager.js';
 import type { DocumentManager } from './services/knowledge/document-manager.js';
 import type { RAGManager } from './lib/rag-manager.js';
 import type { TerminalSessionManager } from '@vico/terminal';
+import type { ExecDeviceManager } from './services/exec/exec-device-manager.js';
+import type { ExecHub } from './services/exec/exec-hub.js';
 import type { AppManager } from './apps/app-manager.js';
 import type { CardCompiler } from './cards/compiler.js';
 import type { CardRegistry } from './cards/registry.js';
@@ -57,6 +59,10 @@ export interface ServerTokens extends VicoTokens {
   documentManager: DocumentManager;
   ragManager: RAGManager;
   terminalSessionManager: TerminalSessionManager;
+  /** 远程执行设备凭据（设备 token 签发 / 校验 / 吊销） */
+  execDeviceManager: ExecDeviceManager;
+  /** 远程执行环境中枢（daemon 连接注册表与归属绑定） */
+  execHub: ExecHub;
   /** 轻应用管理器（扫描 apps、安装状态、后端路由分发与静态托管） */
   appManager: AppManager;
   /** 卡片注册表（扫描卡片目录，产出前端注册表） */

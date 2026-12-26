@@ -204,6 +204,13 @@
       "when": 1798022000000,
       "tag": "0029_agent_mcp_servers",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798120000000,
+      "tag": "0030_exec_devices",
+      "breakpoints": true
     }
   ]
 }

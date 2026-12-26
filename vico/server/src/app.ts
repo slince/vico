@@ -118,8 +118,15 @@ export function createApp(): Hono<{ Variables: Variables }> {
   /** 轻应用静态托管同样需要 session —— 应用内 iframe 直接导航到该路径 */
   app.use('/app-static/*', injectSession);
 
-  /** Auth 守卫中间件 — 保护 /api/v1/* 路由 */
+  /**
+   * Auth 守卫中间件 — 保护 /api/v1/* 路由。
+   *
+   * `/api/v1/exec/channel` 例外：这是 daemon 的入站通道，它没有浏览器 cookie，
+   * 用设备 token 鉴权，且必须在升级发生前于路由内部完成（见 `api/ws/exec-channel.ts`）。
+   */
   app.use('/api/v1/*', async (c, next) => {
+    if (c.req.path === '/api/v1/exec/channel') return next();
+
     const session = c.get('session');
     const user = c.get('user');
     if (!session || !user) {

@@ -1359,6 +1359,9 @@ importers:
       '@vico/voice-volcengine':
         specifier: workspace:*
         version: link:../../packages/voice-volcengine
+      '@vico/wire':
+        specifier: workspace:*
+        version: link:../../packages/wire
       better-auth:
         specifier: 'catalog:'
         version: 1.7.10(@opentelemetry/api@1.9.1)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@libsql/client@0.17.4)(@opentelemetry/api@1.9.1)(kysely@0.29.6)(mysql2@3.24.6(@types/node@22.20.5)))(mysql2@3.24.6(@types/node@22.20.5))(next@16.4.2(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12(@opentelemetry/api@1.9.1)(@types/node@22.20.5)(vite@6.4.4(@types/node@22.20.5)(jiti@2.7.0)(less@4.9.1(supports-color@7.2.0))(lightningcss@1.32.0)(tsx@4.23.15)(yaml@2.9.1)))

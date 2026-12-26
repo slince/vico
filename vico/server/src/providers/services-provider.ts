@@ -33,6 +33,8 @@ import { AppManager } from '../apps/app-manager.js';
 import {  CardCompiler } from '../cards/compiler.js';
 import { CardRegistry } from '../cards/registry.js';
 import { AuthorizationManager } from '../services/authorization/authorization-manager.js';
+import { ExecDeviceManager } from '../services/exec/exec-device-manager.js';
+import { ExecHub } from '../services/exec/exec-hub.js';
 import { appsSchema, cardsSchema } from '../config/schemas.js';
 
 export const servicesProvider: ServerServiceProvider = {
@@ -111,6 +113,11 @@ export const servicesProvider: ServerServiceProvider = {
       new McpServerManager(get('db'), get('mcp'), get('logger')));
 
     c.register('terminalSessionManager', ({ get }) => new TerminalSessionManager(get('logger')));
+
+    // 远程执行环境：设备凭据（DB）+ 连接中枢（进程内注册表）
+    c.register('execDeviceManager', ({ get }) => new ExecDeviceManager(get('db')));
+    c.register('execHub', ({ get }) =>
+      new ExecHub({ devices: get('execDeviceManager'), logger: get('logger') }));
 
     // 轻应用管理器：配置（apps 段）、数据库与日志全部由容器注入
     c.register('appManager', ({ get, getConfig }) =>

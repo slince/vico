@@ -338,3 +338,31 @@ export const scheduled_task_runs = sqliteTable('scheduled_task_runs', {
 }, (table) => ({
   taskIdx: index('idx_scheduled_task_runs_task').on(table.task_id, table.started_at),
 }));
+
+/**
+ * 远程执行设备表 —— daemon 的身份凭据。
+ *
+ * token 只存 sha256：这张表一旦泄漏，攻击者也拿不到可用的 token；同时具备
+ * 「可吊销」能力（`revoked_at`），这是把本机执行能力交给别人之后必须留的后门。
+ *
+ * `last_env_id` 记录 daemon 最近一次握手自报的 `envId`（形如 `host:mac`），
+ * 用于在设备列表里展示「这台机器现在是不是在线」，不作为鉴权依据。
+ */
+export const exec_devices = sqliteTable('exec_devices', {
+  id: text('id').primaryKey(),
+  /** 用户可改的展示名，缺省取主机名 */
+  name: text('name').notNull(),
+  /** token 的 sha256（hex），明文只在创建时返回一次 */
+  token_hash: text('token_hash').notNull(),
+  owner_id: text('owner_id').notNull(),
+  /** 最近一次握手上报的环境 id；从未连上为 null */
+  last_env_id: text('last_env_id'),
+  /** 最近一次握手时间（毫秒） */
+  last_seen_at: integer('last_seen_at'),
+  created_at: integer('created_at').notNull(),
+  /** 吊销时间；非 null 即为已吊销，事后审计用 */
+  revoked_at: integer('revoked_at'),
+}, (table) => ({
+  tokenUnq: unique('uq_exec_devices_token').on(table.token_hash),
+  ownerIdx: index('idx_exec_devices_owner').on(table.owner_id),
+}));

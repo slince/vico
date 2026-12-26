@@ -48,6 +48,7 @@
     "@vico/voice-minimax": "workspace:*",
     "@vico/voice-openai": "workspace:*",
     "@vico/voice-volcengine": "workspace:*",
+    "@vico/wire": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
     "esbuild": "^0.28.2",
