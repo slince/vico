@@ -15,6 +15,15 @@ import { PathWhitelist } from './whitelist.js';
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
 
+/**
+ * 心跳间隔。
+ *
+ * master 侧的通道有 30s 空闲判定（任何入站帧都算活跃），而一条 `bash.exec` 可能跑上
+ * 一分钟，期间 daemon 一个帧都不发——不心跳就会被当成离线踢掉，长命令白跑。20s 给
+ * 一次丢帧留出余量。
+ */
+const HEARTBEAT_INTERVAL_MS = 20_000;
+
 /** daemon 配置。 */
 export interface DaemonOptions extends Omit<ExecHandlerOptions, 'whitelist'> {
   /** hub 的 WebSocket 地址，如 `wss://master.local/api/v1/exec/channel` */
@@ -58,6 +67,9 @@ export class VicoDaemon {
 
   private timer?: ReturnType<typeof setTimeout>;
 
+  /** 心跳定时器（长连接存活期间才有值） */
+  private heartbeatTimer?: ReturnType<typeof setInterval>;
+
   constructor(options: DaemonOptions) {
     this.options = options;
     this.env = {
@@ -96,6 +108,7 @@ export class VicoDaemon {
   stop(): void {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
+    this.stopHeartbeat();
     this.runner.cancelAll();
     this.channel?.close(1000, 'daemon stopped');
     this.channel = undefined;
@@ -129,8 +142,10 @@ export class VicoDaemon {
 
       this.channel = channel;
       this.reconnectAttempts = 0;
+      this.startHeartbeat(channel);
 
       channel.onClose(() => {
+        this.stopHeartbeat();
         this.channel = undefined;
         if (!this.stopped) this.scheduleReconnect();
       });
@@ -142,6 +157,27 @@ export class VicoDaemon {
 
       this.scheduleReconnect();
     }
+  }
+
+  /**
+   * 开始向 hub 发心跳。
+   *
+   * 只在长连接存活期间跑；断开时清掉，重连后由 `startHeartbeat` 重新起。
+   *
+   * @param channel - 已握手的通道
+   */
+  private startHeartbeat(channel: WireChannel): void {
+    this.stopHeartbeat();
+    const timer = setInterval(() => channel.sendControl({ t: 'ping' }), HEARTBEAT_INTERVAL_MS);
+    timer.unref?.();
+    this.heartbeatTimer = timer;
+  }
+
+  /** 停止心跳。 */
+  private stopHeartbeat(): void {
+    if (!this.heartbeatTimer) return;
+    clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = undefined;
   }
 
   /** 安排一次重连（指数退避）。 */
