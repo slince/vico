@@ -12,8 +12,18 @@ export interface DesktopBrowserAccess {
   urls: string[];
 }
 
+/** 桌面壳运行模式：master 起本地服务，slave 连远端 master（本机只提供执行能力） */
+export type DesktopMode = 'master' | 'slave';
+
+/** 桌面壳运行时信息里我们关心的部分（老版本桌面包可能没有 mode） */
+export interface DesktopRuntime {
+  mode?: DesktopMode;
+  browserAccess: DesktopBrowserAccess;
+}
+
 interface DesktopBridge {
   platform?: string;
+  getRuntime?: () => Promise<DesktopRuntime>;
   getBrowserAccess?: () => Promise<DesktopBrowserAccess>;
   setBrowserAccess?: (enabled: boolean) => Promise<unknown>;
   openExternal?: (url: string) => Promise<void>;

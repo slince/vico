@@ -31,6 +31,12 @@ export interface VicoPaths {
   storageDir: string;
   /** 与 web 版共享的数据根目录（skills / apps / cards / 数据库） */
   sharedRoot: string;
+  /** daemon 入口：开发态走 packages/daemon 源码，打包后走 esbuild 产物 */
+  daemonEntry: string;
+  /** daemon 子进程 cwd（决定 tsx / node_modules 的解析基准） */
+  daemonCwd: string;
+  /** daemon 日志（~ /vico/logs/daemon.log） */
+  daemonLogFile: string;
 }
 
 export function resolvePaths(): VicoPaths {
@@ -45,6 +51,7 @@ export function resolvePaths(): VicoPaths {
   const configFile = join(sharedRoot, 'server.config.yaml');
   const logsDir = join(sharedRoot, 'logs');
   const storageDir = join(sharedRoot, 'data/storage');
+  const daemonLogFile = join(logsDir, 'daemon.log');
 
   if (packaged) {
     const runtime = join(resources, 'vico-runtime');
@@ -61,6 +68,10 @@ export function resolvePaths(): VicoPaths {
       logFile: join(logsDir, 'server.log'),
       storageDir,
       sharedRoot,
+      // daemon 与 server 共用 runtime 目录：ws 等第三方依赖从同一份 node_modules 解析
+      daemonEntry: join(runtime, 'vico-daemon.mjs'),
+      daemonCwd: runtime,
+      daemonLogFile,
     };
   }
 
@@ -77,5 +88,8 @@ export function resolvePaths(): VicoPaths {
     logFile: join(logsDir, 'server.log'),
     storageDir,
     sharedRoot,
+    daemonEntry: join(repoRoot, 'packages/daemon/src/cli.ts'),
+    daemonCwd: join(repoRoot, 'packages/daemon'),
+    daemonLogFile,
   };
 }

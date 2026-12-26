@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { desktopBridge } from '@/lib/desktop-shell';
 import {
   createExecDevice,
   listExecDevices,
@@ -28,6 +29,28 @@ export default function ExecutionDevicesCard() {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<ExecDeviceCreated | null>(null);
+  /**
+   * daemon 命令里的主机地址。
+   * 桌面端（master）自己跑在 127.0.0.1 上，直接拿 location.origin 拼出来的命令
+   * 换台机器就没法用；所以开启局域网访问时优先用网卡地址，其它情况保持当前 origin。
+   */
+  const [baseOrigin, setBaseOrigin] = useState(() => window.location.origin);
+  const [loopbackOnly, setLoopbackOnly] = useState(false);
+
+  useEffect(() => {
+    const getRuntime = desktopBridge?.getRuntime;
+    if (!getRuntime) return;
+    void getRuntime()
+      .then((info) => {
+        // 非 master（或老版本桌面包没有 mode 字段）时保持 location.origin，不做判断
+        if (info.mode !== 'master') return;
+        setLoopbackOnly(!info.browserAccess.enabled);
+        if (info.browserAccess.urls[0]) setBaseOrigin(info.browserAccess.urls[0]);
+      })
+      .catch(() => {
+        // 拿不到运行时信息就按当前 origin 处理，不阻塞创建令牌
+      });
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -81,7 +104,7 @@ export default function ExecutionDevicesCard() {
 
   // daemon 的启动命令：token 只此一次，所以这里直接给可复制的完整命令
   const daemonCommand = created
-    ? `npx vico-daemon --hub-url ${window.location.origin.replace(/^http/, 'ws')}/api/v1/exec/channel --token ${created.token}`
+    ? `npx vico-daemon --hub-url ${baseOrigin.replace(/^http/, 'ws')}/api/v1/exec/channel --token ${created.token}`
     : '';
 
   return (
@@ -118,6 +141,9 @@ export default function ExecutionDevicesCard() {
               </Button>
             </div>
             <p className="text-muted-foreground text-xs">{t('general.execDevicesTokenOnce')}</p>
+            {loopbackOnly && (
+              <p className="text-xs text-amber-600">{t('general.execDevicesLoopbackHint')}</p>
+            )}
           </div>
         )}
 

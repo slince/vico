@@ -275,3 +275,15 @@ execChannelRoutes(app, upgradeWebSocket);   // GET /api/v1/exec/channel
 - **`cwd` 语义**：`Command.cwd` 是调用侧拼出来的绝对路径，跨机器往往不成立。第一版靠 prompt 注入 + 白名单兜底，错误会以 `OUTSIDE_WORKSPACE` 暴露给模型，需要 prompt 里明确告诉它「换机器后路径会变」。
 - **master 成为 RCE 端点**：`accept.enabled` 一旦打开且监听 `0.0.0.0`，任何拿到有效 token 的人都能执行任意命令。开关、token、白名单、审计四道要一起上，不能只做一个开关。
 - **一元 RPC 的体验代价**：长命令（`pnpm build`）期间前端只能看到「正在执行」，没有任何进度。第一版接受，但要给 UI 一个明确的计时与「可取消」入口。
+
+## 附：桌面端的形态（master / slave 二选一）
+
+一台桌面只能以一种身份运行，配置在 `~/vico/desktop.json` 的 `mode`：
+
+- **master**：本机起 server，会话/模型/agent 全在本机，其余机器连过来当执行环境。
+- **slave**：本机不起 server，窗口加载远端 master；本机只跑 `vico-daemon` 提供 bash 与 fs。
+
+slave 的 daemon 由桌面端托管（菜单与「连接 master」表单页配置），用户不再手抄
+`npx vico-daemon ...` 命令；令牌走环境变量传入，配置里的明文只落 `0600` 的 `desktop.json`。
+
+实现细节见 [桌面端主/从模式](../insights/remote-execution-desktop-modes.md)。

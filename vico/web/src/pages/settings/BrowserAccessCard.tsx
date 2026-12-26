@@ -6,7 +6,12 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { desktopBridge, hasBrowserAccessApi, type DesktopBrowserAccess } from '@/lib/desktop-shell';
+import {
+  desktopBridge,
+  hasBrowserAccessApi,
+  type DesktopBrowserAccess,
+  type DesktopMode,
+} from '@/lib/desktop-shell';
 
 /**
  * 局域网访问（仅桌面壳渲染）。
@@ -20,14 +25,18 @@ import { desktopBridge, hasBrowserAccessApi, type DesktopBrowserAccess } from '@
 export default function BrowserAccessCard() {
   const { t } = useTranslation('settings');
   const [access, setAccess] = useState<DesktopBrowserAccess | null>(null);
+  const [mode, setMode] = useState<DesktopMode | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!hasBrowserAccessApi) return;
+    void desktopBridge?.getRuntime?.().then((info) => setMode(info.mode ?? 'master'));
     void desktopBridge?.getBrowserAccess?.().then(setAccess).catch(() => setAccess(null));
   }, []);
 
   if (!hasBrowserAccessApi) return null;
+  // 从机模式本机没有服务端，「对局域网开放」无从谈起：界面来自 master，这项由 master 管
+  if (mode === 'slave') return null;
 
   const handleToggle = async (enabled: boolean) => {
     setBusy(true);

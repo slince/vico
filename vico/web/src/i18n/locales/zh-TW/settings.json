@@ -36,7 +36,8 @@
     "execDevicesCopy": "複製",
     "execDevicesCopied": "已複製",
     "execDevicesCopyFailed": "複製失敗",
-    "execDevicesTokenOnce": "token 只顯示這一次，撤銷後需重新建立。"
+    "execDevicesTokenOnce": "token 只顯示這一次，撤銷後需重新建立。",
+    "execDevicesLoopbackHint": "本機未開啟「局域網存取」，上面的位址只有本機能連；要讓其他機器作為執行裝置，請先在下方開啟局域網存取。"
   },
   "users": {
     "tab": "使用者管理",

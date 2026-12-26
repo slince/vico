@@ -36,7 +36,8 @@
     "execDevicesCopy": "Copy",
     "execDevicesCopied": "Copied",
     "execDevicesCopyFailed": "Copy failed",
-    "execDevicesTokenOnce": "The token is shown only once; revoke and create a new one if lost."
+    "execDevicesTokenOnce": "The token is shown only once; revoke and create a new one if lost.",
+    "execDevicesLoopbackHint": "LAN access is off, so the address above only works on this machine. Turn on LAN access below before adding other machines as execution devices."
   },
   "users": {
     "tab": "Users",
