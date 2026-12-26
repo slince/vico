@@ -83,6 +83,19 @@ DI 容器 `register` 遇到重复 token 直接抛 `Duplicate registration`，没
   workspace 指向本机不存在的目录时，`api/ws/terminal.ts` 在 attach 前 `existsSync` 一次，
   直接回一条可读原因（否则只有一句难懂的 spawn 失败）。
 
+### 3.6.1 平台提示：只补一条事实
+
+mac 与 linux 的 CLI 差异（GNU `sed -i` 要 `-i`、BSD 要 `-i ''`，`date`/`stat` 参数也不同）
+会让模型写错指令，所以系统提示里补一句「命令跑在什么系统上」：
+
+- 落点是 server 自己的 `ExecutionEnvProcessor`（`vico/server/src/agent/execution-env-processor.ts`，
+  走 `agent.context-processor` 标签，`priority = HIGH - 95` 紧跟 workspace 说明）。
+  没塞进 `packages/context` 的 `SystemPromptProcessor`，因为它只有 `ctx.session.workspace`，
+  要拿平台就得给 `TurnSession` 加字段、改公共契约，收益不值。
+- 平台来源：远端取 `ExecHub.envOf(envId).platform`（daemon 上报的 `os.platform()`）；
+  本机取 `process.platform`；envId 从 `ctx.session.thread.metadata.executionEnvId` 读。
+- 该环境不在线时不写 section——工具层会抛 `ENV_OFFLINE`，多说一句平台反而像「它可用」。
+
 ### 3.7 取消
 
 `CommandExecutor.execute(command, options?: { signal })`。本地实现忽略；`bash-tool` 固定传 `ctx.signal`，`RemoteCommandExecutor` abort 时发 `bash.cancel`（复用 wire 请求 id，对应执行侧 `ProcessRunner` 的键）。

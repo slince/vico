@@ -20,6 +20,7 @@ import { TerminalSessionManager } from '@vico/terminal';
 import { AGENT_TOOL_TAG } from '@vico/boot';
 import type { ContextProcessor } from '@vico/context';
 import { AgentPersonalProcessor } from '../agent/agent-personal-processor.js';
+import { ExecutionEnvProcessor } from '../agent/execution-env-processor.js';
 import { loadAgentSkills } from '../agent/agent-skill-loader.js';
 import { loadAgentMemory } from '../agent/agent-memory-loader.js';
 import { weatherTool } from '../agent/tools/weather-tool.js';
@@ -146,6 +147,14 @@ export const servicesProvider: ServerServiceProvider = {
           (agentId) => loadAgentSkills(agentId, { fs: get('filesystem') }),
           (agentId) => loadAgentMemory(agentId, { fs: get('filesystem') }),
         ),
+      { tags: ['agent.context-processor'] },
+    );
+
+    // 执行环境平台：会话可能跑在远端机器上（mac ↔ linux 的 CLI 差异会直接写错命令），
+    // 这里只补充「目标机器是什么系统」这一条事实，路径仍由会话 workspace 决定。
+    c.register(
+      'executionEnvProcessor',
+      ({ get }) => new ExecutionEnvProcessor((envId) => get('execHub').envOf(envId)),
       { tags: ['agent.context-processor'] },
     );
 

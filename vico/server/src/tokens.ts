@@ -34,6 +34,7 @@ import type { CardRegistry } from './cards/registry.js';
 import type { AuthorizationManager } from './services/authorization/authorization-manager.js';
 import type { weatherTool } from './agent/tools/weather-tool.js';
 import type { AgentPersonalProcessor } from './agent/agent-personal-processor.js';
+import type { ExecutionEnvProcessor } from './agent/execution-env-processor.js';
 import type { meta, providers } from './llm/providers/index.js';
 
 /**
@@ -82,6 +83,8 @@ export interface ServerTokens extends VicoTokens {
   createScheduledTaskTool: Tool;
   /** Agent 个人空间处理器（主页 + 技能 + 记忆；打 agent.context-processor 标签，按标签注入每个 Agent） */
   agentPersonalProcessor: AgentPersonalProcessor;
+  /** 执行环境平台处理器（告诉模型命令跑在哪个系统上；同样按标签注入每个 Agent） */
+  executionEnvProcessor: ExecutionEnvProcessor;
   llmProviders: { meta: typeof meta; providers: typeof providers };
 }
 
