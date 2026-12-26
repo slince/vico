@@ -7,7 +7,18 @@ import type { Frame, WireErrorCode } from './protocol.js';
  *
  * 收到未知 `t` 一律视为协议错误并断开——静默忽略会让双端认知慢慢漂移。
  */
-const FRAME_TYPES = new Set(['hello', 'hello-ok', 'hello-error', 'req', 'res', 'ping', 'pong']);
+const FRAME_TYPES = new Set([
+  'hello',
+  'hello-ok',
+  'hello-error',
+  'req',
+  'res',
+  'stream',
+  'stream-ack',
+  'stream-close',
+  'ping',
+  'pong',
+]);
 
 /** 编码错误：构造 {@link WireError} 用。 */
 export interface DecodeFailure {
@@ -51,12 +62,37 @@ export function decodeFrame(data: string): { ok: true; frame: Frame } | { ok: fa
     return { ok: false, error: { code: 'INTERNAL', message: `malformed frame: unknown type ${String(t)}` } };
   }
 
-  if ((t === 'req' || t === 'res') && typeof parsed.id !== 'string') {
+  if ((t === 'req' || t === 'res' || t === 'stream' || t === 'stream-ack' || t === 'stream-close') && typeof parsed.id !== 'string') {
     return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: missing id' } };
   }
 
   if (t === 'req' && typeof parsed.method !== 'string') {
     return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: missing method' } };
+  }
+
+  if (t === 'req' && parsed.stream !== undefined && typeof parsed.stream !== 'boolean') {
+    return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid stream flag' } };
+  }
+
+  // 流式分块：seq 为自增整数、chunk 为字符串、stream 只能是 stdout/stderr。
+  // 这里校验得严一点——分块数量多，一条坏帧足以让消费端错位。
+  if (t === 'stream') {
+    if (typeof parsed.seq !== 'number' || !Number.isInteger(parsed.seq) || parsed.seq < 0) {
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid stream seq' } };
+    }
+    if (typeof parsed.chunk !== 'string') {
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: stream chunk must be a string' } };
+    }
+    if (parsed.stream !== 'stdout' && parsed.stream !== 'stderr') {
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: unknown stream kind' } };
+    }
+    if (parsed.encoding !== undefined && parsed.encoding !== 'utf8' && parsed.encoding !== 'base64') {
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: unknown stream encoding' } };
+    }
+  }
+
+  if (t === 'stream-ack' && (typeof parsed.bytes !== 'number' || !Number.isInteger(parsed.bytes) || parsed.bytes < 0)) {
+    return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid ack bytes' } };
   }
 
   return { ok: true, frame: parsed as Frame };

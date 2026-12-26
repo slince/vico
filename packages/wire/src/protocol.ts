@@ -12,9 +12,10 @@
  *
  * 版本历史：
  * - 1：`req` / `res` 一问一答（`bash.exec`、`fs.*`），非流式；握手不校验版本。
- * - 2：握手校验版本（当前版本；后续加 pty 帧族时在此继续 +1）。
+ * - 2：握手校验版本。
+ * - 3：新增流式帧 `stream` / `stream-ack` / `stream-close`（长命令边跑边回）。
  */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** 通道角色：`daemon` 长期驻留并可被反向调用，`client` 为临时连接。 */
 export type WireRole = 'daemon' | 'client';
@@ -93,12 +94,45 @@ export interface WireError {
   message: string;
 }
 
-/** 帧定义。握手之后两端完全对称，都可能发 `req`。 */
+/** 流式分块所属的输出流。 */
+export type StreamKind = 'stdout' | 'stderr';
+
+/** 调用方收到的流式分块。 */
+export interface StreamChunk {
+  /** 该调用内自增序号，从 0 开始；用于排障对账（传输本身有序） */
+  seq: number;
+  /** 分块属于哪条输出流 */
+  stream: StreamKind;
+  /** 分块内容；`encoding` 为 `base64` 时是二进制 */
+  text: string;
+  /** 分块编码，缺省 `utf8` */
+  encoding: 'utf8' | 'base64';
+}
+
+/**
+ * 帧定义。握手之后两端完全对称，都可能发 `req`。
+ *
+ * 流式调用：`req` 带 `stream: true` 时，被调方可以在最终 `res` 之前连续推
+ * `stream` 帧；调用方按 `stream-ack` 回累计消费字节做流控，并可用
+ * `stream-close` 要求被调方提前收尾。没有 `stream: true` 的请求一旦收到
+ * `stream` 帧即视为协议错误（见 `WireChannel`）。
+ */
 export type Frame =
   | { t: 'hello'; role: WireRole; version: number; token?: string; env?: EnvInfo }
   | { t: 'hello-ok'; envId: string; version: number }
   | { t: 'hello-error'; error: WireError }
-  | { t: 'req'; id: string; method: string; params: unknown }
+  | { t: 'req'; id: string; method: string; params: unknown; stream?: boolean }
+  | {
+      t: 'stream';
+      id: string;
+      seq: number;
+      stream: StreamKind;
+      chunk: string;
+      /** 缺省 `utf8` */
+      encoding?: 'utf8' | 'base64';
+    }
+  | { t: 'stream-ack'; id: string; bytes: number }
+  | { t: 'stream-close'; id: string; reason: 'consumer_error' | 'cancelled' }
   | { t: 'res'; id: string; ok: true; result: unknown }
   | { t: 'res'; id: string; ok: false; error: WireError }
   | { t: 'ping' }

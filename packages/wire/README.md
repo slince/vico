@@ -58,6 +58,41 @@ const result = await channel?.call('bash.exec', { cmd: 'ls' });
 - `transport.ts` / `ws-transport.ts`：`WireTransport` 四方法抽象与 WebSocket 实现。
 - `server.ts`：`WireServer`，`verify` 注入鉴权，`register` / `get` / `list` / `accept` / `closeAll`，空闲超时缺省 30s。版本协商先于 `verify`：版本对不上时连鉴权都省了。
 
+## 流式调用
+
+长命令（`npm run build` 跑一分钟那种）不能等跑完才回一帧，所以协议里有三种流式帧：
+
+| 帧 | 方向 | 作用 |
+| --- | --- | --- |
+| `req` + `stream: true` | 调用方 → 被调方 | 声明「我按流式收」 |
+| `stream` | 被调方 → 调用方 | 一块输出：`{id, seq, stream: 'stdout'\|'stderr', chunk, encoding?}` |
+| `stream-ack` | 调用方 → 被调方 | 累计已消费字节，用于流控 |
+| `stream-close` | 调用方 → 被调方 | 我这边不收了（消费端出错），你收尾回 `res` |
+
+用法：
+
+```ts
+// 被调方：handler 拿到的 context 带 emit
+channel.register('bash.exec', async (params, ctx) => {
+  for await (const chunk of childOutput) await ctx.emit(chunk);   // 窗口满会挂起
+  return { exitCode: 0, streamed: true };
+});
+
+// 调用方
+const result = await channel.callStream('bash.exec', { cmd }, {
+  onChunk: (chunk) => appendToUi(chunk.text),
+});
+```
+
+约定与取舍：
+
+- **最终结果仍走一次 `res`**：分块只是过程输出，汇总（退出码、耗时、`truncated`）在 `res` 里。
+- **流控是字节窗口**（`streamWindowBytes`，缺省 1 MiB）：未确认字节到窗口，被调方在 `emit` 上挂起，背压自然传导到生产侧（暂停读子进程）。`stream-ack` 带的是**累计**字节，丢一帧不会让计数漂移。
+- **超时是「无进展」**：每收到一块重置计时（缺省 30s），长命令没有总时长上限；硬上限由方法自己负责（如 `bash.exec` 的 `timeoutMs`）。
+- **同步/异步消费都支持**：`onChunk` 返回 Promise 会被 await，ack 跟着消费速度走。
+- **二进制**：`Uint8Array` 自动 base64（`encoding: 'base64'`）；文本走 utf8。传输层仍是文本帧——升级成 ws 二进制帧是后续优化，不影响这里的协议语义。
+- **迟到块直接丢**：调用超时/结束后再到的 `stream` 帧不会报错，与迟到 `res` 同一处理方式。
+
 ## 版本约定
 
 - 加新帧 / 改帧结构：`PROTOCOL_VERSION` +1。没有区间协商，master 与 daemon 一起升级——这是新产品，不存在需要长期共存的旧端。

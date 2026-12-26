@@ -1,7 +1,7 @@
 // @vico/wire - barrel
 
 export { WireChannel, WireRpcError } from './channel.js';
-export type { WireChannelOptions, WireHandler } from './channel.js';
+export type { CallStreamOptions, WireCallContext, WireChannelOptions, WireHandler } from './channel.js';
 export { decodeFrame, encodeFrame, fromBase64, toBase64 } from './codec.js';
 export { createMemoryPair } from './memory.js';
 export type { MemoryPair } from './memory.js';
@@ -19,6 +19,8 @@ export type {
   FsReadTextResult,
   FsStat,
   FsWriteFileParams,
+  StreamChunk,
+  StreamKind,
   WireError,
   WireErrorCode,
   WireMethod,
