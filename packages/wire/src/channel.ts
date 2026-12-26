@@ -4,6 +4,14 @@ import { decodeFrame, encodeFrame } from './codec.js';
 import type { BlobChunk, Frame, WireError, WireErrorCode } from './protocol.js';
 import type { WireCloseInfo, WireTransport } from './transport.js';
 
+/**
+ * 载荷窗口默认值（字节）。
+ *
+ * 未确认字节达到窗口，`writeBlob.write` 就挂起等 `blob-ack`。1 MiB 够吃下一次
+ * `ls -R` 之类的突发输出，又不会让 ws 缓冲里堆几十 MB。
+ */
+const DEFAULT_BLOB_WINDOW_BYTES = 1_048_576;
+
 /** 默认单次调用超时（毫秒）。 */
 const DEFAULT_TIMEOUT_MS = 30_000;
 
@@ -42,8 +50,13 @@ export interface WireCallContext {
   writeBlob: {
     /** 开一条载荷流；`bytes` 是总长度提示（可选） */
     open: (options?: { bytes?: number }) => void;
-    /** 写一块载荷：字符串内联，字节走二进制车道 */
-    write: (chunk: BlobChunk) => void;
+    /**
+     * 写一块载荷：字符串内联，字节走二进制车道。
+     *
+     * 未确认字节到窗口时会挂起，直到调用方 `blob-ack`。**请 `await` 它**，
+     * 压力才能传回生产侧（例如暂停读子进程 stdout）。
+     */
+    write: (chunk: BlobChunk) => Promise<void>;
     /** 结束载荷流 */
     end: () => void;
   };
@@ -57,8 +70,12 @@ export type WireHandler = (
 
 /** 载荷调用的接收选项。 */
 export interface CallBlobOptions {
-  /** 每收到一块就回调，按到达顺序调用（文本原样、字节为 `Uint8Array`） */
-  onChunk: (chunk: BlobChunk) => void;
+  /**
+   * 每收到一块就回调，按到达顺序调用（文本原样、字节为 `Uint8Array`）。
+   *
+   * 返回 Promise 会被 await 后再 ack，消费慢就自然压住生产侧。
+   */
+  onChunk: (chunk: BlobChunk) => void | Promise<void>;
   /**
    * 无进展超时：每收到一块就重置，缺省用通道默认值。
    *
@@ -76,6 +93,8 @@ export interface WireChannelOptions {
   defaultTimeoutMs?: number;
   /** 单通道最大在途请求数，缺省 8；超出排队而非直接失败 */
   maxInflight?: number;
+  /** 载荷窗口（字节），缺省 1 MiB；越小背压越紧、越不容易把数据堆在缓冲里 */
+  blobWindowBytes?: number;
 
   /** 预注册的方法处理器 */
   handlers?: Record<string, WireHandler>;
@@ -90,18 +109,23 @@ interface Pending {
 
 /** 入站载荷状态的消费侧（我是调用方）。 */
 interface InBlob {
-  onChunk: (chunk: BlobChunk) => void;
+  onChunk: (chunk: BlobChunk) => void | Promise<void>;
   /** 是否已收到 blob-open */
   opened: boolean;
-  /** 已收字节数，仅用于排障日志 */
-  bytes: number;
+  /** 已消费字节数（累计），直接回给对面做流控 */
+  consumed: number;
 }
 
 /** 出站载荷状态的发送侧（我是被调方）。 */
 interface OutBlob {
   opened: boolean;
   closed: boolean;
-  bytes: number;
+  /** 已发送字节（累计） */
+  sent: number;
+  /** 对面已确认字节（累计） */
+  acked: number;
+  /** 等窗口的挂起者 */
+  waiters: (() => void)[];
 }
 
 /**
@@ -120,6 +144,8 @@ export class WireChannel {
   private readonly defaultTimeoutMs: number;
 
   private readonly maxInflight: number;
+
+  private readonly blobWindowBytes: number;
 
   /** 入站载荷：`id → 消费状态`（我是调用方） */
   private readonly inBlobs = new Map<string, InBlob>();
@@ -155,6 +181,7 @@ export class WireChannel {
     this.transport = options.transport;
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxInflight = Math.max(1, options.maxInflight ?? DEFAULT_MAX_INFLIGHT);
+    this.blobWindowBytes = Math.max(1, options.blobWindowBytes ?? DEFAULT_BLOB_WINDOW_BYTES);
 
     for (const [method, handler] of Object.entries(options.handlers ?? {})) {
       this.handlers.set(method, handler);
@@ -272,7 +299,7 @@ export class WireChannel {
       }, idleTimeoutMs);
       timer.unref?.();
 
-      this.inBlobs.set(id, { onChunk: options.onChunk, opened: false, bytes: 0 });
+      this.inBlobs.set(id, { onChunk: options.onChunk, opened: false, consumed: 0 });
 
       this.pending.set(id, {
         resolve: (value) => {
@@ -379,6 +406,13 @@ export class WireChannel {
         else this.awaitingBinary = { id: frame.id, len: frame.len };
         break;
       }
+      case 'blob-ack': {
+        const out = this.outBlobs.get(frame.id);
+        if (!out) return; // 迟到或已结束
+        out.acked = Math.max(out.acked, frame.bytes);
+        for (const wake of out.waiters.splice(0)) wake();
+        break;
+      }
       case 'blob-end': {
         const sink = this.inBlobs.get(frame.id);
         if (sink) this.pending.get(frame.id)?.timer.refresh();
@@ -422,7 +456,7 @@ export class WireChannel {
       return;
     }
 
-    const out: OutBlob = { opened: false, closed: false, bytes: 0 };
+    const out: OutBlob = { opened: false, closed: false, sent: 0, acked: 0, waiters: [] };
     const wantsBlob = frame.blob === true;
     if (wantsBlob) this.outBlobs.set(frame.id, out);
 
@@ -442,6 +476,8 @@ export class WireChannel {
             ...(options?.bytes !== undefined ? { bytes: options.bytes } : {}),
           });
         },
+        // 用法错误（没 open、已 end、调用方没要载荷）同步抛，别变成一条
+        // 没人 await 的 rejected promise；只有等窗口才是异步的
         write: (chunk) => {
           this.assertBlobAllowed(frame.method, wantsBlob, out);
           if (!out.opened) {
@@ -450,15 +486,10 @@ export class WireChannel {
               message: 'write blob before opening it',
             });
           }
-          if (typeof chunk === 'string') {
-            out.bytes += Buffer.byteLength(chunk, 'utf8');
-            this.send({ t: 'blob-chunk', id: frame.id, text: chunk });
-            return;
+          if (out.closed) {
+            throw new WireRpcError({ code: 'INTERNAL', message: 'blob already ended' });
           }
-          out.bytes += chunk.length;
-          // 先声明长度，再发二进制本体：两条消息紧挨着，顺序由传输保证
-          this.send({ t: 'blob-chunk', id: frame.id, len: chunk.length });
-          this.sendRaw(chunk);
+          return this.writeBlobChunk(frame.id, out, chunk);
         },
         end: () => {
           if (!out.opened || out.closed) return;
@@ -483,6 +514,47 @@ export class WireChannel {
     }
   }
 
+  /**
+   * 真正把一块载荷发出去，必要时先等窗口。
+   *
+   * @param id - 调用 id
+   * @param out - 发送状态
+   * @param chunk - 文本或字节
+   */
+  private async writeBlobChunk(id: string, out: OutBlob, chunk: BlobChunk): Promise<void> {
+    const size = typeof chunk === 'string' ? Buffer.byteLength(chunk, 'utf8') : chunk.length;
+    await this.waitForBlobWindow(out, size);
+
+    out.sent += size;
+    if (typeof chunk === 'string') {
+      this.send({ t: 'blob-chunk', id, text: chunk });
+      return;
+    }
+    // 先声明长度，再发二进制本体：两条消息紧挨着，顺序由传输保证
+    this.send({ t: 'blob-chunk', id, len: size });
+    this.sendRaw(chunk);
+  }
+
+  /**
+   * 等窗口：未确认字节 + 本块超过窗口就挂起。
+   *
+   * 单块本身就大于窗口时放行（`inFlight === 0` 的情况），否则永远发不出去、
+   * 直接死锁。
+   *
+   * @param out - 该次调用的发送状态
+   * @param size - 即将发送的字节数
+   */
+  private async waitForBlobWindow(out: OutBlob, size: number): Promise<void> {
+    for (;;) {
+      if (this.closedFlag) {
+        throw new WireRpcError({ code: 'ENV_OFFLINE', message: 'channel closed' });
+      }
+      const inFlight = out.sent - out.acked;
+      if (inFlight === 0 || inFlight + size <= this.blobWindowBytes) return;
+      await new Promise<void>((resolve) => out.waiters.push(resolve));
+    }
+  }
+
   /** 载荷调用前置校验：没声明 `blob` 或已经收尾时不允许写。 */
   private assertBlobAllowed(method: string, wantsBlob: boolean, out: OutBlob): void {
     if (!wantsBlob) {
@@ -500,13 +572,40 @@ export class WireChannel {
   private deliverBlobText(id: string, text: string): void {
     const sink = this.inBlobs.get(id);
     if (!sink) return;
+    this.deliverBlob(id, sink, text, Buffer.byteLength(text, 'utf8'));
+  }
+
+  /**
+   * 把一块载荷交给消费方，消费完成后再 `blob-ack`。
+   *
+   * ack 带**累计**消费字节：丢一帧不会让计数漂移。消费方抛错也照样 ack——
+   * 那块数据已经交出去了，不 ack 只会让生产侧永久挂住。
+   *
+   * @param id - 调用 id
+   * @param sink - 消费状态
+   * @param chunk - 载荷内容
+   * @param size - 该块字节数
+   */
+  private deliverBlob(id: string, sink: InBlob, chunk: BlobChunk, size: number): void {
     this.pending.get(id)?.timer.refresh();
-    sink.bytes += Buffer.byteLength(text, 'utf8');
+
+    const ack = () => {
+      sink.consumed += size;
+      this.send({ t: 'blob-ack', id, bytes: sink.consumed });
+    };
+
+    let result: void | Promise<void>;
     try {
-      sink.onChunk(text);
+      result = sink.onChunk(chunk);
     } catch {
-      // 消费方自己出错不该影响协议：丢掉后续块的条件由调用方自己决定
+      ack();
+      return;
     }
+    if (result && typeof result.then === 'function') {
+      result.then(ack, ack);
+      return;
+    }
+    ack();
   }
 
   /**
@@ -532,13 +631,7 @@ export class WireChannel {
 
     const sink = this.inBlobs.get(awaiting.id);
     if (!sink) return; // 调用已结束，丢弃
-    this.pending.get(awaiting.id)?.timer.refresh();
-    sink.bytes += data.length;
-    try {
-      sink.onChunk(data);
-    } catch {
-      // 同上：消费方抛错不影响协议层
-    }
+    this.deliverBlob(awaiting.id, sink, data, data.length);
   }
 
   /** 关闭处理：拒绝所有在途调用并通知监听者。 */
@@ -552,6 +645,10 @@ export class WireChannel {
     }
     this.pending.clear();
     this.inBlobs.clear();
+    for (const [, out] of this.outBlobs) {
+      out.closed = true;
+      for (const wake of out.waiters.splice(0)) wake();
+    }
     this.outBlobs.clear();
     this.awaitingBinary = undefined;
 

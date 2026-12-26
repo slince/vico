@@ -14,8 +14,9 @@
  * - 1：`req` / `res` 一问一答（`bash.exec`、`fs.*`），非流式；握手不校验版本。
  * - 2：握手校验版本。
  * - 3：新增载荷帧 `blob-open` / `blob-chunk` / `blob-end` 与二进制车道（大块结果不走 base64）。
+ * - 4：载荷加 `blob-ack`（累计确认字节），给载荷流补上背压。
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /** 通道角色：`daemon` 长期驻留并可被反向调用，`client` 为临时连接。 */
 export type WireRole = 'daemon' | 'client';
@@ -109,6 +110,9 @@ export type BlobChunk = string | Uint8Array;
  * `blob-open` / `blob-chunk` / `blob-end` 交回大块内容（一次调用一条载荷流，
  * 不同调用之间可并发）。文本块内联；字节块的 `blob-chunk` 只声明 `len`，
  * 本体是紧随其后的一条二进制消息——顺序由传输保证，所以不需要在载荷里带 id。
+ *
+ * 背压：调用方每消费完一块回一条 `blob-ack`（**累计**字节），被调方在未确认
+ * 字节达到窗口时挂起 `write`，压力自然传导到生产侧（暂停读子进程等）。
  */
 export type Frame =
   | { t: 'hello'; role: WireRole; version: number; token?: string; env?: EnvInfo }
@@ -119,6 +123,7 @@ export type Frame =
   | { t: 'blob-chunk'; id: string; len: number }
   | { t: 'blob-chunk'; id: string; text: string }
   | { t: 'blob-end'; id: string }
+  | { t: 'blob-ack'; id: string; bytes: number }
   | { t: 'res'; id: string; ok: true; result: unknown }
   | { t: 'res'; id: string; ok: false; error: WireError }
   | { t: 'ping' }

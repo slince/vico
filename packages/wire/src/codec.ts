@@ -16,6 +16,7 @@ const FRAME_TYPES = new Set([
   'blob-open',
   'blob-chunk',
   'blob-end',
+  'blob-ack',
   'ping',
   'pong',
 ]);
@@ -79,6 +80,12 @@ export function decodeFrame(data: string): { ok: true; frame: Frame } | { ok: fa
   if (t === 'blob-open' && parsed.bytes !== undefined) {
     if (typeof parsed.bytes !== 'number' || !Number.isInteger(parsed.bytes) || parsed.bytes < 0) {
       return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid blob size' } };
+    }
+  }
+
+  if (t === 'blob-ack') {
+    if (typeof parsed.bytes !== 'number' || !Number.isInteger(parsed.bytes) || parsed.bytes < 0) {
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid blob ack bytes' } };
     }
   }
 

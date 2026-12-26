@@ -75,6 +75,7 @@ base64 撑大三分之一。所以协议把「一帧消息」拆成两条车道�
 | `blob-chunk {id, len}` + 一条二进制消息 | 被调方 → 调用方 | 一块内容，本体走二进制车道 |
 | `blob-chunk {id, text}` | 被调方 → 调用方 | 一块内容，文本内联（不必包成二进制） |
 | `blob-end {id}` | 被调方 → 调用方 | 载荷流结束，随后是正常的 `res` |
+| `blob-ack {id, bytes}` | 调用方 → 被调方 | 累计已消费字节，用于流控 |
 
 用法：
 
@@ -82,7 +83,7 @@ base64 撑大三分之一。所以协议把「一帧消息」拆成两条车道�
 // 被调方：handler 拿到的 context 带 writeBlob
 channel.register('bash.exec', async (params, ctx) => {
   ctx.writeBlob.open();
-  for await (const chunk of childOutput) ctx.writeBlob.write(chunk);  // string 或 Uint8Array
+  for await (const chunk of childOutput) await ctx.writeBlob.write(chunk); // 窗口满会挂起
   ctx.writeBlob.end();
   return { exitCode: 0, truncated: false };   // 元数据仍在 res 里
 });
@@ -99,9 +100,10 @@ const result = await channel.callBlob('bash.exec', { cmd }, {
 - **二进制不过 base64**：`Uint8Array` 走 ws 二进制帧，`len` 声明长度、本体紧跟着发。两条消息的先后由传输保证，所以载荷里不需要再带 id 头。
 - **多流并发**：一条连接上可以同时有多条载荷流（不同 `req id`），长度声明与本体成对出现，交错也不会串台。
 - **边界错误一律断连**：二进制消息前面没有 `blob-chunk {len}`，或实际长度与声明不符，都会 `close(1002)`——这两条是判断消息边界的唯一依据，放过去会让整条连接错位。
-- **一次调用一条载荷流**：`open` / `write` / `end` 的顺序固定；`handler` 忘了 `end` 时通道在 `res` 之前补发一条。
+- **一次调用一条载荷流**：`open` / `write` / `end` 的顺序固定；`handler` 忘了 `end` 时通道在 `res` 之前补发一条。用法错误（没 `open` 就 `write`、调用方没声明 `blob`）同步抛，不会变成没人 await 的 rejected promise。
 - **超时是「无进展」**：每收到一块重置计时（缺省 30s），长命令没有总时长上限；硬上限由方法自己负责（如 `bash.exec` 的 `timeoutMs`）。
-- **不做流控**：没有 ack/窗口，被调方 `write` 是同步非阻塞的。代价是大块内容会堆在两侧的 ws 缓冲里，因此生产侧应自己分块（建议 64 KiB ~ 4 MiB），别把一整个几百 MB 的文件塞进一块。
+- **流控是字节窗口**（`blobWindowBytes`，缺省 1 MiB）：未确认字节到窗口，`write` 挂起等 `blob-ack`，背压自然传导到生产侧（暂停读子进程 → 管道满 → 子进程阻塞）。`blob-ack` 带**累计**消费字节，丢一帧不会让计数漂移。单块自身就大于窗口时放行（`inFlight === 0`），否则永远发不出去。
+- **消费慢就会压住生产**：`onChunk` 返回 Promise 会被 await 后再 ack，所以「渲染慢」会自然变成「生产慢」，不需要另设限流参数。
 - **迟到块直接丢**：调用超时/结束后再到的载荷帧不会报错，与迟到 `res` 同一处理方式。
 
 ## 版本约定

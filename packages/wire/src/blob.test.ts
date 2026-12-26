@@ -6,10 +6,10 @@ import { createMemoryPair } from './memory.js';
 import type { BlobChunk } from './protocol.js';
 
 /** 建立一对已连通的通道（跳过握手，直接在协议层验证载荷语义）。 */
-function pair() {
+function pair(options: { blobWindowBytes?: number } = {}) {
   const memory = createMemoryPair();
-  const a = new WireChannel({ transport: memory.a });
-  const b = new WireChannel({ transport: memory.b });
+  const a = new WireChannel({ transport: memory.a, ...options });
+  const b = new WireChannel({ transport: memory.b, ...options });
   return { a, b };
 }
 
@@ -57,7 +57,9 @@ describe('WireChannel 载荷传输', () => {
 
     const chunks: BlobChunk[] = [];
     const result = await a.callBlob<{ bytes: number }>('dump', {}, {
-      onChunk: (chunk) => chunks.push(chunk),
+      onChunk: (chunk) => {
+        chunks.push(chunk);
+      },
     });
 
     expect(result).toEqual({ bytes: payload.length });
@@ -108,8 +110,16 @@ describe('WireChannel 载荷传输', () => {
     const right: string[] = [];
 
     await Promise.all([
-      a.callBlob('slow', { tag: 'L' }, { onChunk: (chunk) => left.push(String(chunk)) }),
-      a.callBlob('slow', { tag: 'R' }, { onChunk: (chunk) => right.push(String(chunk)) }),
+      a.callBlob('slow', { tag: 'L' }, {
+        onChunk: (chunk) => {
+          left.push(String(chunk));
+        },
+      }),
+      a.callBlob('slow', { tag: 'R' }, {
+        onChunk: (chunk) => {
+          right.push(String(chunk));
+        },
+      }),
     ]);
 
     expect(left).toEqual(['L-0', 'L-1', 'L-2']);
@@ -127,7 +137,11 @@ describe('WireChannel 载荷传输', () => {
 
     const chunks: string[] = [];
     await expect(
-      a.callBlob('lazy', {}, { onChunk: (chunk) => chunks.push(String(chunk)) }),
+      a.callBlob('lazy', {}, {
+        onChunk: (chunk) => {
+          chunks.push(String(chunk));
+        },
+      }),
     ).resolves.toBe('ok');
     expect(chunks).toEqual(['没写 end']);
   });
@@ -215,8 +229,70 @@ describe('WireChannel 载荷传输', () => {
 
     const chunks: string[] = [];
     await expect(
-      a.callBlob('trickle', {}, { onChunk: (chunk) => chunks.push(String(chunk)), idleTimeoutMs: 40 }),
+      a.callBlob('trickle', {}, {
+        onChunk: (chunk) => {
+          chunks.push(String(chunk));
+        },
+        idleTimeoutMs: 40,
+      }),
     ).resolves.toBe('ok');
     expect(chunks).toHaveLength(4);
+  });
+
+  it('窗口满了就挂住 write，消费完一块才继续', async () => {
+    // 窗口 8 字节、每块 4 字节：最多两块在途
+    const { a, b } = pair({ blobWindowBytes: 8 });
+
+    b.register('bulk', async (_params, ctx) => {
+      ctx.writeBlob.open();
+      for (let index = 0; index < 4; index += 1) await ctx.writeBlob.write('aaaa');
+      ctx.writeBlob.end();
+      return 'ok';
+    });
+
+    const received: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const call = a.callBlob('bulk', {}, {
+      onChunk: async (chunk) => {
+        received.push(String(chunk));
+        await gate; // 卡住消费，ack 就发不出去
+      },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // 前两块在消费队列里（未 ack），第三块因窗口不够被挡住
+    expect(received).toHaveLength(2);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(received).toHaveLength(2);
+
+    release();
+    await expect(call).resolves.toBe('ok');
+    expect(received).toHaveLength(4);
+  });
+
+  it('单块自身大于窗口时照样发出（否则死锁）', async () => {
+    const { a, b } = pair({ blobWindowBytes: 8 });
+    const payload = new Uint8Array(64).fill(7);
+
+    b.register('one', async (_params, ctx) => {
+      ctx.writeBlob.open();
+      await ctx.writeBlob.write(payload);
+      ctx.writeBlob.end();
+      return payload.length;
+    });
+
+    const sizes: number[] = [];
+    await expect(
+      a.callBlob('one', {}, {
+        onChunk: (chunk) => {
+          sizes.push((chunk as Uint8Array).length);
+        },
+      }),
+    ).resolves.toBe(64);
+    expect(sizes).toEqual([64]);
   });
 });
