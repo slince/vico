@@ -250,7 +250,7 @@ execChannelRoutes(app, upgradeWebSocket);   // GET /api/v1/exec/channel
 ## 十、非目标（第一版明确不做）
 
 - **流式输出**：`CommandResult` 契约不变，长任务看不到实时日志。
-- **路径映射**：不把 `/Users/a/vico` 译成 `/home/b/vico`。靠 `env.info` 注入 prompt 让模型自己拼对，加白名单兜底。
+- **模型侧路径感知**：不把远端路径注入 prompt 让模型自己拼（第一版仍然只靠白名单兜底）。注意实现上确实做了一层**装卸映射**：工具拿到的 `cwd` / fs 路径来自会话 workspace（master 本机路径），落到远端时按「本机 workspace 相对位置 → 远端 `workspaceRoot` 相对位置」换算（`HubExecutionSource` 的 `toRemotePath`），否则远端一个路径都不存在。这不是跨设备路径翻译，只是同一份工作区在两台机器上的位置对齐。
 - **断线续传 / 重放**：断了就 reject。
 - **跨设备文件搬运**：不自动把旧机器上的文件同步到新机器。
 - **跨设备会话**：会话仍跟随 loop host 的库。
@@ -264,11 +264,13 @@ execChannelRoutes(app, upgradeWebSocket);   // GET /api/v1/exec/channel
 | M1 | `@vico/wire`（信封 + 双向 RPC + 内存 loopback 测试对） | 单测：并发 100 个 call、超时、断线 reject |
 | M2 | `@vico/bash-remote` + `@vico/fs-remote` | 对 loopback 跑通全部方法；对着本地 daemon 端到端 |
 | M3 | `@vico/daemon` + hub 路由 + token 守卫 | 同机起 daemon，master 侧执行 `ls`、读写文件 |
-| M4 | `RoutingFilesystem` / `RoutingCommandExecutor` + ALS + 配置段 | 同一会话里切 env，命令与文件落在同一台机器 |
+| M4 | `@vico/execution`（`ExecutionRouter` + ALS 上下文）+ 前端切换器与设备管理 | 同一会话里切 env，命令与文件落在同一台机器 |
+
+> 实际落地时里程碑编号与上表略有出入：四个包 + 取消（M0）→ hub 接入（M1）→ 运行时路由（M2）→ 会话绑定（M3）→ 前端（M4），详见 `docs/insights/remote-execution-m2-m4.md`。
 
 ## 十二、风险
 
-- **ALS 断链**：`AsyncLocalStorage` 在异步生成器、脱离 promise 链的定时任务、`setTimeout` 回调里可能丢失上下文，导致落到默认 env —— 表现为「偶发在错误的机器上执行」。需要在设置点集中收口并加断言（env 为空时直接报错，而不是默默用 local）。
+- **ALS 断链**：`AsyncLocalStorage` 在异步生成器、脱离 promise 链的定时任务、`setTimeout` 回调里可能丢失上下文，导致落到默认 env —— 表现为「偶发在错误的机器上执行」。当前只在 `ToolExecutor.execute()` 这一处收口（工具执行的全部副作用都经过它），因此风险被压到「工具上下文本身丢失」这一种情况：`tool-executor` 的 `ctx.session` 由引擎逐 call 构造，不跨越游离的异步边界。
 - **`cwd` 语义**：`Command.cwd` 是调用侧拼出来的绝对路径，跨机器往往不成立。第一版靠 prompt 注入 + 白名单兜底，错误会以 `OUTSIDE_WORKSPACE` 暴露给模型，需要 prompt 里明确告诉它「换机器后路径会变」。
 - **master 成为 RCE 端点**：`accept.enabled` 一旦打开且监听 `0.0.0.0`，任何拿到有效 token 的人都能执行任意命令。开关、token、白名单、审计四道要一起上，不能只做一个开关。
 - **一元 RPC 的体验代价**：长命令（`pnpm build`）期间前端只能看到「正在执行」，没有任何进度。第一版接受，但要给 UI 一个明确的计时与「可取消」入口。

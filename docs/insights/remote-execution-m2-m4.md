@@ -1,0 +1,84 @@
+# 远程执行环境 M2–M4 实现说明
+
+承接 `docs/feature/remote-execution-environments.md`（设计稿）与 `docs/insights/remote-execution-m0-m1.md`（前两个里程碑）。这篇只记「实际怎么落的、哪儿和设计稿不一样、为什么」。
+
+## 一、一句话结构
+
+```text
+chat 请求 body.config.executionEnvId
+  → chat.ts 写 thread.metadata.executionEnvId（会话事实来源）
+  → ToolExecutor.execute() 读 metadata，包一层 withExecutionEnv(envId, …)
+  → bash / fs 工具持有的 ExecutionRouter 门面在调用时 resolve()
+  → envId 为空 → 本机执行器；有 envId → HubExecutionSource → ExecHub 通道
+  → RemoteCommandExecutor / RemoteFilesystem 走 wire 反向 RPC 到 daemon
+```
+
+## 二、与设计稿的三处偏离
+
+| 设计稿 | 实现 | 原因 |
+| --- | --- | --- |
+| 新增 `thread.execution_env_id` 列 | `thread.metadata.executionEnvId` | `thread.metadata` 本就是扩展位（`workspace` 就在里面，`resolveThread` 已有回写模式），免一次迁移；键常量 `EXECUTION_ENV_METADATA_KEY` 放 `@vico/utils`，写入方/读取方共用同一个字符串 |
+| `RoutingFilesystem` / `RoutingCommandExecutor` 放配置段所在包 | 新包 `@vico/execution` | boot 要注册路由器、server 要注入远端来源，两边都得依赖它；单独成包避免 boot ↔ server 互相引 |
+| 不做任何路径映射，靠 prompt 让模型拼远端路径 | `HubExecutionSource.toRemotePath` 按工作区相对位置换算 `cwd` / fs 路径 | 工具拿到的路径一律来自会话 workspace（本机绝对路径），远端那个路径根本不存在。映射口径是「同一份工作区在两台机器上的位置对齐」，不是跨设备任意路径翻译 |
+
+## 三、关键实现点
+
+### 3.1 为什么必须运行时解析
+
+`tools` token 在 boot 时由 `buildTools({filesystem, shellTool, …})` 一次性装配，是容器级单例；而执行环境每轮对话才确定。所以 `bash` / `filesystem` 工具不能各存一份，只能持有门面，把「哪台机器」推迟到调用时：
+
+- `packages/execution/src/router.ts`：`ExecutionRouter` 的 `bash` / `fs` 都是门面，每次调用 `resolve()`，**不缓存绑定**——机器中途掉线时下一条命令立刻失败，而不是往死通道写。
+- `packages/boot/src/providers/bash-provider.ts`：注册 `executionRouter`，`shellTool` 传 `executor: router.bash`（`createShellTool` 新增 `executor` 选项，给定后不再自行探测本地 shell，避免和路由器的判断打架）。
+- `packages/boot/src/providers/fs-provider.ts`：`filesystem` 直接返回 `get('executionRouter').fs`。
+
+### 3.2 上下文怎么传
+
+`AsyncLocalStorage` 放 `@vico/utils`（零依赖叶子包），`@vico/tool` 只多一个 `@vico/utils` 依赖，不必为了 ALS 把 bash / fs 拉进框架层。
+
+收口点只有一处：`ToolExecutor.execute()`。工具的所有副作用都经过它，所以「只在工具执行边界包一层」就够了，不用在 agent stream 外面套——`stream()` 的 `start` 是同步启动的，包在外层反而更难保证覆盖范围正确。
+
+```ts
+const output = await withExecutionEnv(executionEnvIdOf(ctx), () => tool.execute(call, ctx));
+```
+
+`executionEnvIdOf` 对 `ctx.session` / `thread` / metadata 全程可选链：平台型工具和测试里的轻量上下文没有完整会话，按本机执行，而不是抛异常。
+
+### 3.3 远端来源与后注入
+
+DI 容器 `register` 遇到重复 token 直接抛 `Duplicate registration`，没有覆盖机制。因此 `executionRouter` 是一个**可变持有者**：boot 建好路由器（本机侧 = `bash.backend` 决定的 local 或 SSH 执行器 + `localFilesystem`），server 在自己的 `boot` 钩子里 `setSource(new HubExecutionSource(...))`。不注入等价「只能本机执行」。
+
+`HubExecutionSource` 只做三件事：按 `envId` 找通道、换算路径、按「envId + 通道引用」缓存绑定（daemon 重连后通道对象变了就重建）。
+
+### 3.4 远端不可用必须显式报错
+
+`ExecutionEnvUnavailableError`（`code = 'ENV_OFFLINE'`）的文案直接告诉用户怎么办：daemon 没连上、去那台机器启动它、或者切回本机。**绝不静默退回本机执行**——否则用户以为命令跑在远端，实际动了 master 的文件。
+
+`RouterCommandExecutor.execute` 特意写成 `async`：目标解析失败要以 reject 抛给调用方，同步抛会绕过调用链上的 `await` / `finally`。
+
+### 3.5 取消
+
+`CommandExecutor.execute(command, options?: { signal })`。本地实现忽略；`bash-tool` 固定传 `ctx.signal`，`RemoteCommandExecutor` abort 时发 `bash.cancel`（复用 wire 请求 id，对应执行侧 `ProcessRunner` 的键）。
+
+## 四、前端（M4）
+
+| 位置 | 文件 | 行为 |
+| --- | --- | --- |
+| composer 选择器 | `web/src/components/assistant-ui/execution-env-selector-action.tsx` | 固定「本机」+ 在线远端；打开时才拉 `/exec/environments`（在线是瞬时快照，提前拉只会过期）；选中值经 modelContext 下发 `config.executionEnvId` |
+| 选择状态 | `web/src/stores/execution-env-selection.ts` | 只是界面当前选择；打开已有会话时用 `thread.metadata.executionEnvId` 回填 |
+| 设备管理 | `web/src/pages/settings/ExecutionDevicesCard.tsx` | 设置 → 通用：新建设备（返回 token 一次）、展示可直接复制的 `vico-daemon` 启动命令、吊销 |
+| API 层 | `web/src/api/exec.ts` | 与 `vico/server/src/api/exec-environments.ts` 一一对应 |
+
+选择器只列在线环境：离线机器选了也执行不了，多一个必然报错的选项没有价值。
+
+## 五、验证
+
+```bash
+packages/execution  → tsc 通过；vitest 5 passed（本机/远端切换、ENV_OFFLINE、中途下线、setSource 后注入）
+packages/tool       → tsc 通过；vitest 12 passed
+packages/bash       → vitest 25 passed
+packages/{wire,bash-remote,fs-remote} → 分别 12 / 7 / 6 passed
+vico/server         → tsc 通过；vitest 316 passed（40 files）
+vico/web            → tsc 通过
+```
+
+未做：真机端到端（需要一台机器起 daemon 并把 token 填进设置）。本机 GUI 权限缺失，前端改动只做了源码与类型层面的静态核对，没有点开验证。
