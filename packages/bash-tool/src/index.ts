@@ -1,6 +1,7 @@
 // @vico/bash-tool — Shell 命令执行工具（bash / pwsh），薄壳委托 @vico/bash
 
 import { LocalCommandExecutor } from '@vico/bash';
+import type { CommandExecutor } from '@vico/bash';
 import type { Tool } from '@vico/tool';
 import { bashTool, createBashTool } from './bash-tool.js';
 import { createPwshTool, pwshTool } from './pwsh-tool.js';
@@ -12,6 +13,13 @@ export { bashTool, createBashTool, createPwshTool, pwshTool };
 export interface ShellToolOptions {
   platform?: NodeJS.Platform;
   env?: NodeJS.ProcessEnv;
+  /**
+   * 自定义执行器。
+   *
+   * 给定后不再按平台自行探测本地 shell——调用方（如执行路由器）已经把「本机 / 远端」
+   * 的选择收在自己手里，这里再探测一次只会让两边判断打架。
+   */
+  executor?: CommandExecutor;
 }
 
 /**
@@ -29,12 +37,13 @@ export function createShellTool(options: ShellToolOptions = {}): Tool {
   if (platform === 'win32') {
     const gitBash = resolveGitBashPath(undefined, options.env ?? process.env, platform);
     if (!gitBash) {
-      return createPwshTool();
+      return createPwshTool(options.executor ? { executor: options.executor } : {});
     }
     return createBashTool({
-      executor: new LocalCommandExecutor({ command: gitBash, args: (c) => ['-c', c] }),
+      executor:
+        options.executor ?? new LocalCommandExecutor({ command: gitBash, args: (c) => ['-c', c] }),
     });
   }
 
-  return createBashTool();
+  return createBashTool(options.executor ? { executor: options.executor } : {});
 }

@@ -24,12 +24,14 @@ export const fsProvider: VicoServiceProvider = {
     // '.' 作为目标路径即取 workspace 根目录本身，复用 @vico/utils 的 ~ 展开 + 绝对化逻辑
     c.register('workspace', ({ getConfig }) => resolveWorkspacePath(getConfig('fs').base_path, '.'));
 
-    c.register('filesystem', ({ getConfig }) => {
+    // 文件系统统一走执行路由器：本机 / 远端由会话上下文决定，工具是单例也能按会话切换。
+    // `filesystem_backend` 目前只描述本机侧实现（只有 local），远端能力由路由器的 source 提供。
+    c.register('filesystem', ({ get, getConfig }) => {
       const backend = getConfig('fs').filesystem_backend;
       switch (backend) {
         case 'local':
         default:
-          return localFilesystem;
+          return get('executionRouter').fs;
       }
     });
 

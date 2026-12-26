@@ -49,7 +49,8 @@ export function createBashTool(
       const cwd = workspace ? resolveToolPath(workspace, '.') : process.cwd();
 
       const cmd = parseCommand(args.command, { cwd, timeout: args.timeout });
-      const result = await executor.execute(cmd);
+      // 透传中断信号：远程执行侧据此真的把进程停掉，本地执行器忽略它
+      const result = await executor.execute(cmd, { signal: ctx.signal });
 
       return { stdout: result.stdout, stderr: result.stderr, exitCode: result.exitCode };
     },

@@ -7,6 +7,7 @@ import type { CheckpointPurge, CheckpointStore } from '@vico/checkpoint';
 import type { EventRecorder } from '@vico/events';
 import type { MemoryStore } from '@vico/memory';
 import type { Embedder, VectorStore } from '@vico/rag';
+import type { ExecutionRouter } from '@vico/execution';
 import type { Filesystem } from '@vico/fs';
 import type { McpClientManager } from '@vico/mcp';
 import type { SkillRegistry } from '@vico/skill';
@@ -48,6 +49,13 @@ export interface VicoTokens {
   fsToolSelectionProcessor: ContextProcessor;
   /** shell 命令执行工具（bash.backend 决定 local 自动选择 / ssh 远端执行） */
   shellTool: Tool;
+  /**
+   * 执行路由器：按会话上下文把 bash / fs 调用落到本机或远端环境。
+   *
+   * boot 建好实例（本机侧用 bash.backend 决定的执行器），server 在自己的 boot 钩子里
+   * 注入远端来源（连接中枢）。未注入时等价「只能本机执行」。
+   */
+  executionRouter: ExecutionRouter;
   /** 通用工具注册表（内置 + fs + shell + 浏览器 + 记忆 + 打 `agent.tool` 标签的应用层工具 + `tool.loader` 加载器 + MCP 工具；不含 Agent 级 skill 工具） */
   tools: ToolRegistry;
   /** MCP 客户端连接池；`mcp.enabled` 为 false 或 server 清单为空时为 undefined */

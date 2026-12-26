@@ -14,6 +14,13 @@ export interface RemoteFilesystemOptions {
   channel: WireChannel;
   /** 单文件读写字节上限，缺省 8MB；超限直接报错而不是静默截断 */
   maxFileBytes?: number;
+  /**
+   * 路径映射。
+   *
+   * 上层工具的路径来自会话 workspace，是本机绝对路径；落到远端机器时需要换算成
+   * 执行侧的路径（通常是远端 `workspaceRoot` 下的同一相对位置）。
+   */
+  mapPath?: (path: string) => string;
 }
 
 /**
@@ -24,7 +31,7 @@ export interface RemoteFilesystemOptions {
  *
  * 设计约束：
  *
- * - **路径原样传递**，不做跨机器映射。路径是执行侧的绝对路径，越界由执行侧的
+ * - **路径由调用方映射**（可选 `mapPath`），默认原样传递。越界由执行侧的
  *   工作区白名单拒绝（返回 `OUTSIDE_WORKSPACE`）。
  * - **二进制走 base64**，并有体积上限：大文件应该走对象存储中转，而不是硬塞进
  *   RPC 消息里把两端内存打满。
@@ -36,15 +43,28 @@ export class RemoteFilesystem extends Filesystem {
 
   private readonly maxFileBytes: number;
 
+  private readonly mapPath: (path: string) => string;
+
   constructor(options: RemoteFilesystemOptions) {
     super();
     this.channel = options.channel;
     this.maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
+    this.mapPath = options.mapPath ?? ((path) => path);
+  }
+
+  /**
+   * 把本机路径换算成执行侧路径。
+   *
+   * @param path - 本机路径
+   * @returns 执行侧路径
+   */
+  private map(path: string): string {
+    return this.mapPath(path);
   }
 
   /** 读文件二进制内容。 */
   async readFile(path: string): Promise<Uint8Array> {
-    const result = await this.call<{ dataBase64: string }>(WIRE_METHODS.fsReadFile, { path });
+    const result = await this.call<{ dataBase64: string }>(WIRE_METHODS.fsReadFile, { path: this.map(path) });
     const data = fromBase64(result.dataBase64);
     this.assertSize(path, data.byteLength);
     return data;
@@ -52,7 +72,7 @@ export class RemoteFilesystem extends Filesystem {
 
   /** 读文件 UTF-8 文本内容。 */
   async readTextFile(path: string): Promise<string> {
-    const result = await this.call<{ text: string }>(WIRE_METHODS.fsReadText, { path });
+    const result = await this.call<{ text: string }>(WIRE_METHODS.fsReadText, { path: this.map(path) });
     return result.text;
   }
 
@@ -60,10 +80,10 @@ export class RemoteFilesystem extends Filesystem {
   async writeFile(path: string, data: string | Uint8Array): Promise<void> {
     const params =
       typeof data === 'string'
-        ? { path, text: data }
+        ? { path: this.map(path), text: data }
         : (() => {
             this.assertSize(path, data.byteLength);
-            return { path, dataBase64: toBase64(data) };
+            return { path: this.map(path), dataBase64: toBase64(data) };
           })();
 
     await this.call(WIRE_METHODS.fsWriteFile, params);
@@ -71,7 +91,7 @@ export class RemoteFilesystem extends Filesystem {
 
   /** 列目录。 */
   async readDir(path: string): Promise<DirEntry[]> {
-    const result = await this.call<{ entries: FsDirEntry[] }>(WIRE_METHODS.fsReadDir, { path });
+    const result = await this.call<{ entries: FsDirEntry[] }>(WIRE_METHODS.fsReadDir, { path: this.map(path) });
     return result.entries.map((entry) => ({
       name: entry.name,
       isFile: entry.isFile,
@@ -82,18 +102,21 @@ export class RemoteFilesystem extends Filesystem {
 
   /** 建目录。 */
   async mkdir(path: string, options?: { recursive?: boolean }): Promise<void> {
-    await this.call(WIRE_METHODS.fsMkdir, { path, recursive: options?.recursive ?? false });
+    await this.call(WIRE_METHODS.fsMkdir, {
+      path: this.map(path),
+      recursive: options?.recursive ?? false,
+    });
   }
 
   /** 判断路径是否存在。 */
   async exists(path: string): Promise<boolean> {
-    const result = await this.call<{ exists: boolean }>(WIRE_METHODS.fsExists, { path });
+    const result = await this.call<{ exists: boolean }>(WIRE_METHODS.fsExists, { path: this.map(path) });
     return result.exists;
   }
 
   /** 取路径元数据。 */
   async stat(path: string): Promise<FileStat> {
-    const result = await this.call<{ stat: FsStat }>(WIRE_METHODS.fsStat, { path });
+    const result = await this.call<{ stat: FsStat }>(WIRE_METHODS.fsStat, { path: this.map(path) });
     return {
       isFile: result.stat.isFile,
       isDirectory: result.stat.isDirectory,
@@ -105,7 +128,7 @@ export class RemoteFilesystem extends Filesystem {
 
   /** 删除文件。 */
   async unlink(path: string): Promise<void> {
-    await this.call(WIRE_METHODS.fsUnlink, { path });
+    await this.call(WIRE_METHODS.fsUnlink, { path: this.map(path) });
   }
 
   /**

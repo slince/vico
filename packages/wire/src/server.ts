@@ -82,6 +82,11 @@ export class WireServer {
     return this.registry.get(envId)?.channel;
   }
 
+  /** 按环境 id 取握手时上报的环境信息；离线或未注册返回 `undefined`。 */
+  envOf(envId: string): EnvInfo | undefined {
+    return this.registry.get(envId)?.env;
+  }
+
   /** 当前在线的环境列表。 */
   list(): EnvInfo[] {
     return [...this.registry.values()].map((entry) => entry.env);

@@ -18,6 +18,13 @@ export interface RemoteCommandExecutorOptions {
   channel: WireChannel;
   /** 单路输出（stdout / stderr 各计）字节上限，缺省 1MB */
   maxOutputBytes?: number;
+  /**
+   * 重映射工作目录。
+   *
+   * 工具的 `cwd` 来自会话 workspace，是本机路径；落到远端机器时该路径通常不存在，
+   * 由调用方按「本机 workspace → 远端 workspaceRoot」换算后传进来。
+   */
+  remapCwd?: (cwd: string | undefined) => string | undefined;
 }
 
 /**
@@ -38,9 +45,12 @@ export class RemoteCommandExecutor implements CommandExecutor {
 
   private readonly maxOutputBytes: number;
 
+  private readonly remapCwd: (cwd: string | undefined) => string | undefined;
+
   constructor(options: RemoteCommandExecutorOptions) {
     this.channel = options.channel;
     this.maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
+    this.remapCwd = options.remapCwd ?? ((cwd) => cwd);
   }
 
   /**
@@ -51,9 +61,10 @@ export class RemoteCommandExecutor implements CommandExecutor {
    * @returns 执行结果
    */
   async execute(command: Command, options?: { signal?: AbortSignal }): Promise<CommandResult> {
+    const cwd = this.remapCwd(command.cwd);
     const params: BashExecParams = {
       cmd: command.raw,
-      ...(command.cwd ? { cwd: command.cwd } : {}),
+      ...(cwd ? { cwd } : {}),
       ...(command.env ? { env: command.env } : {}),
       timeoutMs: command.timeout,
     };

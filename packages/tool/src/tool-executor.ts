@@ -3,6 +3,7 @@
 import type { Tool, ToolCall, ToolCallApproval, ToolCallContext, ToolResult } from './types.js';
 import { StormBreaker } from './storm-breaker.js';
 import type { ThreadStore, TurnSession } from '@vico/thread';
+import { EXECUTION_ENV_METADATA_KEY, withExecutionEnv } from '@vico/utils';
 
 /** ToolExecutor 执行工具所需的最小上下文（依赖倒置：引擎的 TurnContext 满足此结构） */
 export interface ToolExecutionContext {
@@ -92,7 +93,9 @@ export class ToolExecutor {
     };
 
     try {
-      const output = await tool.execute(call, ctx);
+      // 按会话选执行环境：thread.metadata.executionEnvId 决定 bash / fs 落到哪台机器。
+      // 上下文只在这一条调用链内生效，不污染其他会话（并发 turn 各走各的）。
+      const output = await withExecutionEnv(executionEnvIdOf(ctx), () => tool.execute(call, ctx));
       this.stormBreaker.record(call.name, call.args);
       return { callId: call.id, name: call.name, status: 'success', output };
     } catch (err) {
@@ -144,4 +147,19 @@ export class ToolExecutor {
 
     return results;
   }
+}
+
+/**
+ * 从会话里读执行环境 id。
+ *
+ * 元数据是宽松结构，这里只做「字符串才算数」的最小校验：写错类型时按本机执行，
+ * 而不是把一个对象丢给路由器。
+ *
+ * @param ctx - 工具执行上下文
+ * @returns 环境 id；未指定时 `undefined`（本机）
+ */
+function executionEnvIdOf(ctx: ToolCallContext): string | undefined {
+  // 会话可能缺失（平台型工具、测试里的轻量上下文）：一律按本机执行
+  const value = ctx.session?.thread?.metadata?.[EXECUTION_ENV_METADATA_KEY];
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }

@@ -2,7 +2,7 @@
 
 import { analyzeCommand } from './analyze.js';
 
-import type { CommandExecutor } from './executor.js';
+import type { CommandExecutionOptions, CommandExecutor } from './executor.js';
 import type { AnalyzeOptions, CommandAnalysis } from './analyze.js';
 import type { Command, CommandResult } from './command.js';
 
@@ -59,7 +59,7 @@ export function withPolicy(
   analyzeOptions?: AnalyzeOptions,
 ): CommandExecutor {
   return {
-    async execute(command: Command): Promise<CommandResult> {
+    async execute(command: Command, options?: CommandExecutionOptions): Promise<CommandResult> {
       const analysis = analyzeCommand(command, analyzeOptions);
 
       const decision = await policy.evaluate(command, analysis);
@@ -77,7 +77,7 @@ export function withPolicy(
         };
       }
 
-      return executor.execute(command);
+      return executor.execute(command, options);
     },
   };
 }

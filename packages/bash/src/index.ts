@@ -9,5 +9,5 @@ export type { ParseOptions } from './parse.js';
 export type { CommandOperator, Redirect, CommandSegment, Command, CommandResult } from './command.js';
 export type { CommandCategory, CommandDescriptor, Finding, CommandAnalysis, PathPolicy, AnalyzeOptions } from './analyze.js';
 export type { PolicyDecision, InterceptionPolicy } from './policy.js';
-export type { CommandExecutor } from './executor.js';
+export type { CommandExecutionOptions, CommandExecutor } from './executor.js';
 export type { LocalExecutorOptions } from './local-executor.js';

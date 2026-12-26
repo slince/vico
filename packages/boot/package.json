@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@vico/agent": "workspace:*",
+    "@vico/bash": "workspace:*",
     "@vico/bash-ssh": "workspace:*",
     "@vico/bash-tool": "workspace:*",
     "@vico/browser-tool": "workspace:*",
@@ -21,6 +22,7 @@
     "@vico/context": "workspace:*",
     "@vico/di": "workspace:*",
     "@vico/events": "workspace:*",
+    "@vico/execution": "workspace:*",
     "@vico/fs": "workspace:*",
     "@vico/fs-tool": "workspace:*",
     "@vico/mcp": "workspace:*",

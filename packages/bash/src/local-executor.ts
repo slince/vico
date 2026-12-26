@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
 import type { Command, CommandResult } from './command.js';
+import type { CommandExecutionOptions } from './executor.js';
 import type { CommandExecutor } from './executor.js';
 
 /**
@@ -46,7 +47,7 @@ export class LocalCommandExecutor implements CommandExecutor {
    * @param command 待执行的命令（来自 {@link parseCommand}）
    * @returns 执行结果（stdout / stderr / exitCode / durationMs / timedOut）
    */
-  async execute(command: Command): Promise<CommandResult> {
+  async execute(command: Command, options?: CommandExecutionOptions): Promise<CommandResult> {
     // 环境变量解析优先级：process.env（含 HOME 兜底）→ 执行器 env → 命令 env
     const env = {
       ...process.env,

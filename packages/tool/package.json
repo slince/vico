@@ -13,6 +13,7 @@
   "dependencies": {
     "@vico/thread": "workspace:*",
     "@vico/types": "workspace:*",
+    "@vico/utils": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

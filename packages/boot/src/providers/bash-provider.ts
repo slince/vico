@@ -2,6 +2,9 @@
 
 import { z } from 'zod';
 import { createBashTool, createShellTool } from '@vico/bash-tool';
+import { localCommandExecutor } from '@vico/bash';
+import { ExecutionRouter } from '@vico/execution';
+import { localFilesystem } from '@vico/fs';
 import { SshCommandExecutor } from '@vico/bash-ssh';
 import type { SshConnectionOptions } from '@vico/bash-ssh';
 import { bashSchema } from '../config/schemas/index.js';
@@ -30,23 +33,39 @@ function toSshOptions(cfg: z.infer<typeof bashSchema>): SshConnectionOptions {
 }
 
 /**
- * shell 命令执行 provider：声明 `bash` 配置段 schema，并注册 shell 工具服务——
+ * shell 命令执行 provider：声明 `bash` 配置段 schema，并注册执行路由器与 shell 工具——
  *
  * - `backend: local`：按当前主机自动选择 bash（含 Windows Git Bash）/ pwsh；
  * - `backend: ssh`：以 `SshCommandExecutor` 经 SSH 在远端执行 bash 命令。
+ *
+ * 两者都只作为执行路由器的**本机侧**：会话可以按 thread 的 executionEnvId 切到远端
+ * 环境，此时路由器把调用转给该环境的执行器，工具本身不必重建。
  */
 export const bashProvider: VicoServiceProvider = {
   register(c) {
     c.registerConfig('bash', bashSchema);
 
-    c.register('shellTool', ({ getConfig }) => {
+    c.register('executionRouter', ({ getConfig }) => {
       const cfg = getConfig('bash');
 
+      return new ExecutionRouter({
+        local: {
+          bash: cfg.backend === 'ssh' ? new SshCommandExecutor(toSshOptions(cfg)) : localCommandExecutor,
+          fs: localFilesystem,
+        },
+      });
+    });
+
+    c.register('shellTool', ({ get, getConfig }) => {
+      const cfg = getConfig('bash');
+      const router = get('executionRouter');
+
       if (cfg.backend === 'ssh') {
-        return createBashTool({ executor: new SshCommandExecutor(toSshOptions(cfg)) });
+        // backend 只描述「本机侧的远端」；会话级切换统一走路由器
+        return createBashTool({ executor: router.bash });
       }
 
-      return createShellTool();
+      return createShellTool({ executor: router.bash });
     });
   },
 };

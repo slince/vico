@@ -15,3 +15,8 @@ export {
 export { Pipeline } from './pipeline.js';
 export { StreamWriter } from './stream-writer.js';
 export { createAggregatedAbortController } from './abort-signal.js';
+export {
+  EXECUTION_ENV_METADATA_KEY,
+  currentExecutionEnvId,
+  withExecutionEnv,
+} from './execution-context.js';

@@ -15,6 +15,8 @@ export interface VicoRunConfig {
   reasoningEffort?: string;
   approvalMode?: string;
   workspace?: string;
+  /** 执行环境 id；`null` 表示本机，缺省表示「沿用会话已记录的环境」 */
+  executionEnvId?: string | null;
 }
 
 /** 审批决议：恢复暂停的 turn 时回传 */
