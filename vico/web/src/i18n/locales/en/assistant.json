@@ -391,6 +391,7 @@
     "loading": "Loading…",
     "empty": "No device connected yet — create one in Settings → General",
     "hint": "Only online devices are selectable",
-    "refresh": "Refresh environments"
+    "refresh": "Refresh environments",
+    "terminalLocalOnly": "This thread runs tools on a remote machine, but the terminal still runs on this host."
   }
 }

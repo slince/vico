@@ -5,8 +5,11 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef } from 'react';
 
+import { useTranslation } from 'react-i18next';
+
 import { WorkspaceRequired } from '@/components/file-explorer/WorkspaceRequired';
 import { useThreadWorkspace } from '@/hooks/use-thread-workspace';
+import { useThread } from '@/hooks/use-thread';
 
 /** 终端浅色主题 — 白底深字，贴合管理后台的明亮风格 */
 const LIGHT_THEME: ITheme = {
@@ -55,7 +58,11 @@ export function TerminalView({
   terminalId: string;
   active: boolean;
 }) {
+  const { t } = useTranslation('assistant');
   const { workspace, isLoading } = useThreadWorkspace(threadId);
+  const { data: thread } = useThread(threadId);
+  // 终端是 master 上的 pty，无法随执行环境切到远端；远端会话时明确提示，避免误解
+  const remoteEnv = !!thread?.metadata?.['executionEnvId'];
   const containerRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -194,5 +201,14 @@ export function TerminalView({
     );
   }
 
-  return <div ref={containerRef} className="min-h-0 flex-1 pl-1.5 pt-1.5" />;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {remoteEnv && (
+        <div className="border-border bg-muted/40 mx-1.5 mt-1.5 rounded border px-2 py-1 text-[11px] text-muted-foreground">
+          {t('executionEnv.terminalLocalOnly')}
+        </div>
+      )}
+      <div ref={containerRef} className="min-h-0 flex-1 pl-1.5 pt-1.5" />
+    </div>
+  );
 }

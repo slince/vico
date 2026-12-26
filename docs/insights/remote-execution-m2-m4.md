@@ -55,7 +55,22 @@ DI 容器 `register` 遇到重复 token 直接抛 `Duplicate registration`，没
 
 `RouterCommandExecutor.execute` 特意写成 `async`：目标解析失败要以 reject 抛给调用方，同步抛会绕过调用链上的 `await` / `finally`。
 
-### 3.5 取消
+### 3.5 文件树跟着执行环境走
+
+`vico/server/src/api/fs.ts` 原先直接 `node:fs` 读写本机磁盘，绕过了 `filesystem` token ——
+于是出现「agent 在 slave 上改文件、右侧文件树显示 master 的文件」这种自相矛盾。现在：
+
+- 所有 thread 维度的 fs 路由都经 `withThreadFs(threadId, …)`：按 `thread.metadata.executionEnvId`
+  包 `withExecutionEnv`，实现从 `filesystem` token（执行路由器门面）取，远端路径换算与
+  `ENV_OFFLINE` 都由路由层负责；
+- `ENV_OFFLINE` 映射成 **503**（不是 500）：它是「目标机器没连上」，前端据此提示启动 daemon；
+- `NOT_FOUND` / `ENOENT` → 404，`OUTSIDE_WORKSPACE` → 403；
+- 新增会话的 `/api/v1/fs/browse`（无 threadId）固定走本机——那时还没有会话，也就没有执行环境。
+
+**终端仍是本机**：`node-pty` 派生在 master 进程里，没法跟着会话切机器。远端会话时
+`TerminalView` 顶部显示一条明确提示，不做假装。
+
+### 3.6 取消
 
 `CommandExecutor.execute(command, options?: { signal })`。本地实现忽略；`bash-tool` 固定传 `ctx.signal`，`RemoteCommandExecutor` abort 时发 `bash.cancel`（复用 wire 请求 id，对应执行侧 `ProcessRunner` 的键）。
 
