@@ -13,9 +13,9 @@ const FRAME_TYPES = new Set([
   'hello-error',
   'req',
   'res',
-  'stream',
-  'stream-ack',
-  'stream-close',
+  'blob-open',
+  'blob-chunk',
+  'blob-end',
   'ping',
   'pong',
 ]);
@@ -62,7 +62,7 @@ export function decodeFrame(data: string): { ok: true; frame: Frame } | { ok: fa
     return { ok: false, error: { code: 'INTERNAL', message: `malformed frame: unknown type ${String(t)}` } };
   }
 
-  if ((t === 'req' || t === 'res' || t === 'stream' || t === 'stream-ack' || t === 'stream-close') && typeof parsed.id !== 'string') {
+  if ((t === 'req' || t === 'res' || t.startsWith('blob-')) && typeof parsed.id !== 'string') {
     return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: missing id' } };
   }
 
@@ -70,29 +70,33 @@ export function decodeFrame(data: string): { ok: true; frame: Frame } | { ok: fa
     return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: missing method' } };
   }
 
-  if (t === 'req' && parsed.stream !== undefined && typeof parsed.stream !== 'boolean') {
-    return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid stream flag' } };
+  if (t === 'req' && parsed.blob !== undefined && typeof parsed.blob !== 'boolean') {
+    return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid blob flag' } };
   }
 
-  // 流式分块：seq 为自增整数、chunk 为字符串、stream 只能是 stdout/stderr。
-  // 这里校验得严一点——分块数量多，一条坏帧足以让消费端错位。
-  if (t === 'stream') {
-    if (typeof parsed.seq !== 'number' || !Number.isInteger(parsed.seq) || parsed.seq < 0) {
-      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid stream seq' } };
-    }
-    if (typeof parsed.chunk !== 'string') {
-      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: stream chunk must be a string' } };
-    }
-    if (parsed.stream !== 'stdout' && parsed.stream !== 'stderr') {
-      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: unknown stream kind' } };
-    }
-    if (parsed.encoding !== undefined && parsed.encoding !== 'utf8' && parsed.encoding !== 'base64') {
-      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: unknown stream encoding' } };
+  // 载荷帧：长度必须是「非负整数」。字节块的 `len` 要和紧随其后的二进制消息严格对上，
+  // 差一个字节就会让后续所有消息错位，所以这里放行前先卡死。
+  if (t === 'blob-open' && parsed.bytes !== undefined) {
+    if (typeof parsed.bytes !== 'number' || !Number.isInteger(parsed.bytes) || parsed.bytes < 0) {
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid blob size' } };
     }
   }
 
-  if (t === 'stream-ack' && (typeof parsed.bytes !== 'number' || !Number.isInteger(parsed.bytes) || parsed.bytes < 0)) {
-    return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid ack bytes' } };
+  if (t === 'blob-chunk') {
+    const hasLen = parsed.len !== undefined;
+    const hasText = parsed.text !== undefined;
+    if (hasLen === hasText) {
+      return {
+        ok: false,
+        error: { code: 'INTERNAL', message: 'malformed frame: blob-chunk needs exactly one of len/text' },
+      };
+    }
+    if (hasLen && (typeof parsed.len !== 'number' || !Number.isInteger(parsed.len) || parsed.len < 0)) {
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid blob chunk length' } };
+    }
+    if (hasText && typeof parsed.text !== 'string') {
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: blob text must be a string' } };
+    }
   }
 
   return { ok: true, frame: parsed as Frame };

@@ -22,13 +22,13 @@ export interface MemoryPair {
 class MemoryEnd implements WireTransport {
   peer?: MemoryEnd;
 
-  private messageHandler?: (data: string) => void;
+  private messageHandler?: (data: string | Uint8Array) => void;
 
   private closeHandler?: (info: WireCloseInfo) => void;
 
   private closed = false;
 
-  send(data: string): void {
+  send(data: string | Uint8Array): void {
     if (this.closed) return;
     const target = this.peer;
     queueMicrotask(() => {
@@ -47,7 +47,7 @@ class MemoryEnd implements WireTransport {
     });
   }
 
-  onMessage(callback: (data: string) => void): void {
+  onMessage(callback: (data: string | Uint8Array) => void): void {
     this.messageHandler = callback;
   }
 
@@ -55,7 +55,7 @@ class MemoryEnd implements WireTransport {
     this.closeHandler = callback;
   }
 
-  private deliver(data: string): void {
+  private deliver(data: string | Uint8Array): void {
     this.messageHandler?.(data);
   }
 

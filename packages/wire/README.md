@@ -53,45 +53,56 @@ const result = await channel?.call('bash.exec', { cmd: 'ls' });
 
 - `protocol.ts`：`PROTOCOL_VERSION`、`Frame` 联合类型、`WIRE_METHODS` 方法表、各方法入参/出参、`WireErrorCode`。
 - `version-check.ts`：`checkVersion()`。双方版本必须完全相等，否则下发 `PROTOCOL_VERSION` 错误并断开（校验排在鉴权之前）。
-- `codec.ts`：`encodeFrame` / `decodeFrame`、base64 编解码。解码失败不抛异常，返回错误由通道下发关闭帧。
+- `codec.ts`：`encodeFrame` / `decodeFrame`（只管文本车道）；载荷帧的 `len` 严格校验。解码失败不抛异常，返回错误由通道下发关闭帧。
 - `channel.ts`：`WireChannel`，维护 `id → pending` 表、`maxInflight` 排队、`nextControl(predicate)` 控制帧等待，关闭时把在途请求统一以 `ENV_OFFLINE` 拒绝。
-- `transport.ts` / `ws-transport.ts`：`WireTransport` 四方法抽象与 WebSocket 实现。
+- `transport.ts` / `ws-transport.ts`：`WireTransport` 四方法抽象与 WebSocket 实现；`send` 收 `string | Uint8Array`，分别落到文本/二进制帧。
 - `server.ts`：`WireServer`，`verify` 注入鉴权，`register` / `get` / `list` / `accept` / `closeAll`，空闲超时缺省 30s。版本协商先于 `verify`：版本对不上时连鉴权都省了。
 
-## 流式调用
+## 载荷传输
 
-长命令（`npm run build` 跑一分钟那种）不能等跑完才回一帧，所以协议里有三种流式帧：
+长命令（`npm run build` 跑一分钟那种）不能等跑完才回一帧；`cat` 出来的二进制文件也不该
+base64 撑大三分之一。所以协议把「一帧消息」拆成两条车道：
+
+- **文本车道 = 协议**：JSON 帧，收发帧、路由、心跳都走这里；
+- **二进制车道 = 载荷**：只有大块内容，随 `blob-chunk` 的长度声明紧随其后到达。
+
+四个相关帧：
 
 | 帧 | 方向 | 作用 |
 | --- | --- | --- |
-| `req` + `stream: true` | 调用方 → 被调方 | 声明「我按流式收」 |
-| `stream` | 被调方 → 调用方 | 一块输出：`{id, seq, stream: 'stdout'\|'stderr', chunk, encoding?}` |
-| `stream-ack` | 调用方 → 被调方 | 累计已消费字节，用于流控 |
-| `stream-close` | 调用方 → 被调方 | 我这边不收了（消费端出错），你收尾回 `res` |
+| `req` + `blob: true` | 调用方 → 被调方 | 声明「我愿意收载荷」 |
+| `blob-open {id, bytes?}` | 被调方 → 调用方 | 载荷流开始，`bytes` 是总长度提示（可选） |
+| `blob-chunk {id, len}` + 一条二进制消息 | 被调方 → 调用方 | 一块内容，本体走二进制车道 |
+| `blob-chunk {id, text}` | 被调方 → 调用方 | 一块内容，文本内联（不必包成二进制） |
+| `blob-end {id}` | 被调方 → 调用方 | 载荷流结束，随后是正常的 `res` |
 
 用法：
 
 ```ts
-// 被调方：handler 拿到的 context 带 emit
+// 被调方：handler 拿到的 context 带 writeBlob
 channel.register('bash.exec', async (params, ctx) => {
-  for await (const chunk of childOutput) await ctx.emit(chunk);   // 窗口满会挂起
-  return { exitCode: 0, streamed: true };
+  ctx.writeBlob.open();
+  for await (const chunk of childOutput) ctx.writeBlob.write(chunk);  // string 或 Uint8Array
+  ctx.writeBlob.end();
+  return { exitCode: 0, truncated: false };   // 元数据仍在 res 里
 });
 
 // 调用方
-const result = await channel.callStream('bash.exec', { cmd }, {
-  onChunk: (chunk) => appendToUi(chunk.text),
+const result = await channel.callBlob('bash.exec', { cmd }, {
+  onChunk: (chunk) => appendToUi(chunk),       // string 或 Uint8Array
 });
 ```
 
 约定与取舍：
 
-- **最终结果仍走一次 `res`**：分块只是过程输出，汇总（退出码、耗时、`truncated`）在 `res` 里。
-- **流控是字节窗口**（`streamWindowBytes`，缺省 1 MiB）：未确认字节到窗口，被调方在 `emit` 上挂起，背压自然传导到生产侧（暂停读子进程）。`stream-ack` 带的是**累计**字节，丢一帧不会让计数漂移。
+- **最终结果仍走一次 `res`**：载荷只是过程内容，汇总（退出码、耗时、`truncated`）在 `res` 里。
+- **二进制不过 base64**：`Uint8Array` 走 ws 二进制帧，`len` 声明长度、本体紧跟着发。两条消息的先后由传输保证，所以载荷里不需要再带 id 头。
+- **多流并发**：一条连接上可以同时有多条载荷流（不同 `req id`），长度声明与本体成对出现，交错也不会串台。
+- **边界错误一律断连**：二进制消息前面没有 `blob-chunk {len}`，或实际长度与声明不符，都会 `close(1002)`——这两条是判断消息边界的唯一依据，放过去会让整条连接错位。
+- **一次调用一条载荷流**：`open` / `write` / `end` 的顺序固定；`handler` 忘了 `end` 时通道在 `res` 之前补发一条。
 - **超时是「无进展」**：每收到一块重置计时（缺省 30s），长命令没有总时长上限；硬上限由方法自己负责（如 `bash.exec` 的 `timeoutMs`）。
-- **同步/异步消费都支持**：`onChunk` 返回 Promise 会被 await，ack 跟着消费速度走。
-- **二进制**：`Uint8Array` 自动 base64（`encoding: 'base64'`）；文本走 utf8。传输层仍是文本帧——升级成 ws 二进制帧是后续优化，不影响这里的协议语义。
-- **迟到块直接丢**：调用超时/结束后再到的 `stream` 帧不会报错，与迟到 `res` 同一处理方式。
+- **不做流控**：没有 ack/窗口，被调方 `write` 是同步非阻塞的。代价是大块内容会堆在两侧的 ws 缓冲里，因此生产侧应自己分块（建议 64 KiB ~ 4 MiB），别把一整个几百 MB 的文件塞进一块。
+- **迟到块直接丢**：调用超时/结束后再到的载荷帧不会报错，与迟到 `res` 同一处理方式。
 
 ## 版本约定
 

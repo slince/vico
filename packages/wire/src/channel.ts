@@ -1,7 +1,7 @@
 // @vico/wire - 对称 RPC 通道：双端都可发 req 的请求/响应关联与超时控制
 
-import { decodeFrame, encodeFrame, toBase64 } from './codec.js';
-import type { Frame, StreamChunk, StreamKind, WireError, WireErrorCode } from './protocol.js';
+import { decodeFrame, encodeFrame } from './codec.js';
+import type { BlobChunk, Frame, WireError, WireErrorCode } from './protocol.js';
 import type { WireCloseInfo, WireTransport } from './transport.js';
 
 /** 默认单次调用超时（毫秒）。 */
@@ -10,13 +10,6 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 /** 默认单通道最大在途请求数。 */
 const DEFAULT_MAX_INFLIGHT = 8;
 
-/**
- * 流式调用的默认窗口（字节）。
- *
- * 被调方推流时，未确认字节达到窗口就停下等 `stream-ack`。1 MiB 够吃下一次
- * `ls -R` 之类的突发输出，又不会让一条 web ws 缓冲里堆几十 MB。
- */
-const DEFAULT_STREAM_WINDOW_BYTES = 1_048_576;
 
 /** 带错误码的通道异常，便于上层按 code 分流（如 TIMEOUT / OUTSIDE_WORKSPACE）。 */
 export class WireRpcError extends Error {
@@ -33,25 +26,27 @@ export class WireRpcError extends Error {
 /**
  * 方法处理器收到的调用上下文。
  *
- * 非流式请求里 `emit` 一律抛错；`aborted` 表示调用方已用 `stream-close` 要求收尾。
+ * `blob` 只在调用方声明了 `blob: true` 时可用；否则三个方法都抛错。
  */
 export interface WireCallContext {
   /** 本次调用 id */
   id: string;
-  /** 调用方是否声明了 `stream: true` */
-  stream: boolean;
-  /** 调用方是否已要求停止推流 */
-  readonly aborted: boolean;
+  /** 调用方是否声明了 `blob: true`（愿意接收载荷） */
+  blob: boolean;
   /**
-   * 推一块数据（仅流式请求可用）。
+   * 载荷回传：先 `open()`，再任意次 `write()`，最后 `end()`。
    *
-   * 窗口满时会挂起，直到调用方 ack；生产侧应 `await` 它，让背压自然传导
-   * （例如暂停读子进程 stdout）。
-   *
-   * @param chunk - 文本或二进制；二进制自动 base64 编码
-   * @param options.stream - 归到 stdout 还是 stderr，缺省 stdout
+   * 文本走内联 `blob-chunk`；`Uint8Array` 走二进制车道（不 base64）。
+   * 必须按这个顺序调用——`write` 之前没 `open` 会抛错，`res` 之前没 `end` 由通道补发。
    */
-  emit: (chunk: string | Uint8Array, options?: { stream?: StreamKind }) => Promise<void>;
+  writeBlob: {
+    /** 开一条载荷流；`bytes` 是总长度提示（可选） */
+    open: (options?: { bytes?: number }) => void;
+    /** 写一块载荷：字符串内联，字节走二进制车道 */
+    write: (chunk: BlobChunk) => void;
+    /** 结束载荷流 */
+    end: () => void;
+  };
 }
 
 /** 方法处理器：参数与返回值都是已解码的 JSON 结构。 */
@@ -60,15 +55,14 @@ export type WireHandler = (
   context: WireCallContext,
 ) => unknown | Promise<unknown>;
 
-/** 流式调用的接收选项。 */
-export interface CallStreamOptions {
-  /** 每收到一块就回调；返回 Promise 时会被 await，用于把消费速度反馈成 ack 节奏 */
-  onChunk: (chunk: StreamChunk) => void | Promise<void>;
+/** 载荷调用的接收选项。 */
+export interface CallBlobOptions {
+  /** 每收到一块就回调，按到达顺序调用（文本原样、字节为 `Uint8Array`） */
+  onChunk: (chunk: BlobChunk) => void;
   /**
-   * 无进展超时：每收到一块就重置。
+   * 无进展超时：每收到一块就重置，缺省用通道默认值。
    *
-   * 流式调用没有总时长上限（长命令本来就要跑很久），只保证「一直有进展」。
-   * 需要硬上限时由方法自身（如 `bash.exec` 的 `timeoutMs`）负责。
+   * 载荷调用没有总时长上限（大文件本来就要传很久），只保证「一直在动」。
    */
   idleTimeoutMs?: number;
   /** 拿到本次请求 id 后回调，供取消类接口引用 */
@@ -82,8 +76,7 @@ export interface WireChannelOptions {
   defaultTimeoutMs?: number;
   /** 单通道最大在途请求数，缺省 8；超出排队而非直接失败 */
   maxInflight?: number;
-  /** 流式调用窗口（字节），缺省 1 MiB；窗口越小背压越紧 */
-  streamWindowBytes?: number;
+
   /** 预注册的方法处理器 */
   handlers?: Record<string, WireHandler>;
 }
@@ -95,26 +88,20 @@ interface Pending {
   timer: NodeJS.Timeout;
 }
 
-/** 入站流（自己是被调方以外的调用方侧）消费状态。 */
-interface InStream {
-  onChunk: (chunk: StreamChunk) => void | Promise<void>;
-  /** 已消费字节（累计），直接回给对面做流控 */
+/** 入站载荷状态的消费侧（我是调用方）。 */
+interface InBlob {
+  onChunk: (chunk: BlobChunk) => void;
+  /** 是否已收到 blob-open */
+  opened: boolean;
+  /** 已收字节数，仅用于排障日志 */
   bytes: number;
-  /** 已要求对面收尾 */
-  closed: boolean;
 }
 
-/** 出站流（自己是被调方）的发送状态。 */
-interface OutStream {
-  /** 已发送字节（累计） */
-  sent: number;
-  /** 对面已确认字节（累计） */
-  acked: number;
-  nextSeq: number;
-  /** 调用方已要求停止 */
+/** 出站载荷状态的发送侧（我是被调方）。 */
+interface OutBlob {
+  opened: boolean;
   closed: boolean;
-  /** 等窗口的挂起者 */
-  waiters: (() => void)[];
+  bytes: number;
 }
 
 /**
@@ -134,13 +121,14 @@ export class WireChannel {
 
   private readonly maxInflight: number;
 
-  private readonly streamWindowBytes: number;
+  /** 入站载荷：`id → 消费状态`（我是调用方） */
+  private readonly inBlobs = new Map<string, InBlob>();
 
-  /** 入站流：`id → 消费状态`（我是调用方） */
-  private readonly inStreams = new Map<string, InStream>();
+  /** 出站载荷：`id → 发送状态`（我是被调方） */
+  private readonly outBlobs = new Map<string, OutBlob>();
 
-  /** 出站流：`id → 发送状态`（我是被调方） */
-  private readonly outStreams = new Map<string, OutStream>();
+  /** 已声明 `len` 但二进制消息还没到的那一块 */
+  private awaitingBinary?: { id: string; len: number };
 
   private readonly handlers = new Map<string, WireHandler>();
 
@@ -167,7 +155,7 @@ export class WireChannel {
     this.transport = options.transport;
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxInflight = Math.max(1, options.maxInflight ?? DEFAULT_MAX_INFLIGHT);
-    this.streamWindowBytes = Math.max(1, options.streamWindowBytes ?? DEFAULT_STREAM_WINDOW_BYTES);
+
     for (const [method, handler] of Object.entries(options.handlers ?? {})) {
       this.handlers.set(method, handler);
     }
@@ -241,31 +229,31 @@ export class WireChannel {
   }
 
   /**
-   * 发起一次流式调用。
+   * 发起一次带载荷的调用。
    *
-   * `req` 带 `stream: true`，被调方可以在最终 `res` 之前推任意多块；每块都会
-   * 交给 `onChunk`，返回后自动回 `stream-ack`。窗口（{@link WireChannelOptions.streamWindowBytes}）
-   * 满时被调方挂起，所以消费慢会自然把生产方压住，而不是把内存堆满。
+   * `req` 带 `blob: true`，被调方可以在最终 `res` 之前交回任意多块内容：文本块
+   * 内联在 `blob-chunk` 里，字节块走二进制车道（不经 base64）。块按到达顺序交给
+   * `onChunk`，调用方自己拼；最终 `res` 仍带元数据（退出码、耗时等）。
    *
-   * 超时语义是「无进展」：每收到一块就重置计时。长命令没有总上限，硬上限由方法
-   * 自己（如 `bash.exec` 的 `timeoutMs`）负责。
+   * 超时语义是「无进展」：每收到一块就重置计时。载荷可能很大，不做总时长上限，
+   * 硬上限由方法自己负责。
    *
    * @param method - 方法名
    * @param params - 方法参数
    * @param options - 消费回调与超时
    * @returns 最终结果（与普通 `call` 一致）
    */
-  async callStream<T = unknown>(
+  async callBlob<T = unknown>(
     method: string,
     params: unknown,
-    options: CallStreamOptions,
+    options: CallBlobOptions,
   ): Promise<T> {
     if (this.closedFlag) {
       throw new WireRpcError({ code: 'ENV_OFFLINE', message: 'channel closed' });
     }
     await this.acquireSlot();
 
-    const id = `s${++this.seq}`;
+    const id = `b${++this.seq}`;
     const idleTimeoutMs = options.idleTimeoutMs ?? this.defaultTimeoutMs;
     // 回调在发帧前触发：调用方可能立刻就发 cancel
     options.onRequestId?.(id);
@@ -273,34 +261,34 @@ export class WireChannel {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        this.inStreams.delete(id);
+        this.inBlobs.delete(id);
         this.releaseSlot();
         reject(
           new WireRpcError({
             code: 'RPC_TIMEOUT',
-            message: `stream ${method} made no progress for ${idleTimeoutMs}ms`,
+            message: `${method} made no progress for ${idleTimeoutMs}ms`,
           }),
         );
       }, idleTimeoutMs);
       timer.unref?.();
 
-      this.inStreams.set(id, { onChunk: options.onChunk, bytes: 0, closed: false });
+      this.inBlobs.set(id, { onChunk: options.onChunk, opened: false, bytes: 0 });
 
       this.pending.set(id, {
         resolve: (value) => {
-          this.inStreams.delete(id);
+          this.inBlobs.delete(id);
           this.releaseSlot();
           resolve(value as T);
         },
         reject: (error) => {
-          this.inStreams.delete(id);
+          this.inBlobs.delete(id);
           this.releaseSlot();
           reject(error);
         },
         timer,
       });
 
-      this.send({ t: 'req', id, method, params, stream: true });
+      this.send({ t: 'req', id, method, params, blob: true });
     });
   }
 
@@ -353,8 +341,13 @@ export class WireChannel {
     this.handleClose({ code, reason });
   }
 
-  /** 收到一帧：分发到 pending / handler / control。 */
-  private onMessage(data: string): void {
+  /** 收到一条消息：二进制走载荷车道，文本走协议车道。 */
+  private onMessage(data: string | Uint8Array): void {
+    if (typeof data !== 'string') {
+      this.handleBinary(data);
+      return;
+    }
+
     const decoded = decodeFrame(data);
     if (!decoded.ok) {
       // 协议层错误无法定位到具体调用，只能整体断开：继续使用会让双端认知漂移
@@ -374,22 +367,21 @@ export class WireChannel {
         else pending.reject(new WireRpcError(frame.error));
         break;
       }
-      case 'stream': {
-        this.handleStreamChunk(frame);
+      case 'blob-open': {
+        const sink = this.inBlobs.get(frame.id);
+        if (!sink) return; // 迟到或调用方没要载荷：丢弃，与迟到 res 同处理
+        sink.opened = true;
+        this.pending.get(frame.id)?.timer.refresh();
         break;
       }
-      case 'stream-ack': {
-        const out = this.outStreams.get(frame.id);
-        if (!out) return; // 迟到或已结束
-        out.acked = Math.max(out.acked, frame.bytes);
-        for (const wake of out.waiters.splice(0)) wake();
+      case 'blob-chunk': {
+        if ('text' in frame) this.deliverBlobText(frame.id, frame.text);
+        else this.awaitingBinary = { id: frame.id, len: frame.len };
         break;
       }
-      case 'stream-close': {
-        const out = this.outStreams.get(frame.id);
-        if (!out) return;
-        out.closed = true;
-        for (const wake of out.waiters.splice(0)) wake();
+      case 'blob-end': {
+        const sink = this.inBlobs.get(frame.id);
+        if (sink) this.pending.get(frame.id)?.timer.refresh();
         break;
       }
       case 'req': {
@@ -430,108 +422,122 @@ export class WireChannel {
       return;
     }
 
-    const out: OutStream = { sent: 0, acked: 0, nextSeq: 0, closed: false, waiters: [] };
-    if (frame.stream === true) this.outStreams.set(frame.id, out);
+    const out: OutBlob = { opened: false, closed: false, bytes: 0 };
+    const wantsBlob = frame.blob === true;
+    if (wantsBlob) this.outBlobs.set(frame.id, out);
 
     const context: WireCallContext = {
       id: frame.id,
-      stream: frame.stream === true,
-      get aborted() {
-        return out.closed;
-      },
-      emit: async (chunk, emitOptions) => {
-        if (frame.stream !== true) {
-          throw new WireRpcError({
-            code: 'INTERNAL',
-            message: `handler for ${frame.method} emitted a chunk on a non-stream request`,
+      blob: wantsBlob,
+      writeBlob: {
+        open: (options) => {
+          this.assertBlobAllowed(frame.method, wantsBlob, out);
+          if (out.opened) {
+            throw new WireRpcError({ code: 'INTERNAL', message: 'blob already opened' });
+          }
+          out.opened = true;
+          this.send({
+            t: 'blob-open',
+            id: frame.id,
+            ...(options?.bytes !== undefined ? { bytes: options.bytes } : {}),
           });
-        }
-        await this.waitForWindow(out);
-        if (out.closed) {
-          throw new WireRpcError({ code: 'CANCELLED', message: 'caller closed the stream' });
-        }
-
-        const binary = typeof chunk !== 'string';
-        const text = binary ? toBase64(chunk) : chunk;
-        out.sent += binary ? chunk.length : Buffer.byteLength(chunk, 'utf8');
-        this.send({
-          t: 'stream',
-          id: frame.id,
-          seq: out.nextSeq++,
-          stream: emitOptions?.stream ?? 'stdout',
-          chunk: text,
-          ...(binary ? { encoding: 'base64' as const } : {}),
-        });
+        },
+        write: (chunk) => {
+          this.assertBlobAllowed(frame.method, wantsBlob, out);
+          if (!out.opened) {
+            throw new WireRpcError({
+              code: 'INTERNAL',
+              message: 'write blob before opening it',
+            });
+          }
+          if (typeof chunk === 'string') {
+            out.bytes += Buffer.byteLength(chunk, 'utf8');
+            this.send({ t: 'blob-chunk', id: frame.id, text: chunk });
+            return;
+          }
+          out.bytes += chunk.length;
+          // 先声明长度，再发二进制本体：两条消息紧挨着，顺序由传输保证
+          this.send({ t: 'blob-chunk', id: frame.id, len: chunk.length });
+          this.sendRaw(chunk);
+        },
+        end: () => {
+          if (!out.opened || out.closed) return;
+          out.closed = true;
+          this.send({ t: 'blob-end', id: frame.id });
+        },
       },
     };
 
     try {
       const result = await handler(frame.params, context);
+      // handler 忘了 end：通道补一条，避免调用方永久「还没结束」
+      if (wantsBlob && out.opened && !out.closed) {
+        out.closed = true;
+        this.send({ t: 'blob-end', id: frame.id });
+      }
       this.send({ t: 'res', id: frame.id, ok: true, result });
     } catch (error) {
       this.send({ t: 'res', id: frame.id, ok: false, error: toWireError(error) });
     } finally {
-      this.outStreams.delete(frame.id);
+      this.outBlobs.delete(frame.id);
+    }
+  }
+
+  /** 载荷调用前置校验：没声明 `blob` 或已经收尾时不允许写。 */
+  private assertBlobAllowed(method: string, wantsBlob: boolean, out: OutBlob): void {
+    if (!wantsBlob) {
+      throw new WireRpcError({
+        code: 'INTERNAL',
+        message: `handler for ${method} wrote a blob, but the call was not opened with blob: true`,
+      });
+    }
+    if (out.closed) {
+      throw new WireRpcError({ code: 'INTERNAL', message: 'blob already ended' });
+    }
+  }
+
+  /** 交付一块文本载荷（内联在 `blob-chunk` 里）。 */
+  private deliverBlobText(id: string, text: string): void {
+    const sink = this.inBlobs.get(id);
+    if (!sink) return;
+    this.pending.get(id)?.timer.refresh();
+    sink.bytes += Buffer.byteLength(text, 'utf8');
+    try {
+      sink.onChunk(text);
+    } catch {
+      // 消费方自己出错不该影响协议：丢掉后续块的条件由调用方自己决定
     }
   }
 
   /**
-   * 收到一块流数据。
+   * 收到二进制消息：必须是某块载荷的本体。
    *
-   * 只认自己登记过的入站流：迟到块（调用已超时/结束）直接丢弃，与迟到 `res`
-   * 同一处理方式——这时再抛错只会让排障更难。
+   * 没有前置 `blob-chunk { len }` 或长度不符都视为协议错误——这两条是判断「后续
+   * 消息边界」的唯一依据，放过去会让整条连接的内容错位。
+   *
+   * @param data - 二进制内容
    */
-  private handleStreamChunk(frame: Extract<Frame, { t: 'stream' }>): void {
-    const stream = this.inStreams.get(frame.id);
-    if (!stream) return;
-    const pending = this.pending.get(frame.id);
-    // 有进展就不算超时：长命令的每一块都在刷新计时
-    pending?.timer.refresh();
+  private handleBinary(data: Uint8Array): void {
+    const awaiting = this.awaitingBinary;
+    if (!awaiting) {
+      this.close(1002, 'unexpected binary message');
+      return;
+    }
+    this.awaitingBinary = undefined;
 
-    const encoding = frame.encoding ?? 'utf8';
-    stream.bytes +=
-      encoding === 'base64'
-        ? Buffer.from(frame.chunk, 'base64').length
-        : Buffer.byteLength(frame.chunk, 'utf8');
+    if (data.length !== awaiting.len) {
+      this.close(1002, `binary chunk length mismatch: declared ${awaiting.len}, got ${data.length}`);
+      return;
+    }
 
-    // onChunk 同步抛错也要走同一条收尾路径：不能让它穿透 onMessage
-    const consumed = ((): Promise<void> | void => {
-      try {
-        return stream.onChunk({ seq: frame.seq, stream: frame.stream, text: frame.chunk, encoding });
-      } catch (error) {
-        return Promise.reject(error);
-      }
-    })();
-
-    void Promise.resolve(consumed)
-      .then(() => {
-        if (stream.closed) return;
-        this.send({ t: 'stream-ack', id: frame.id, bytes: stream.bytes });
-      })
-      .catch(() => {
-        // 消费方自己出错：要求对面收尾，但调用本身等待最终的 res（其中会带错误）
-        stream.closed = true;
-        this.send({ t: 'stream-close', id: frame.id, reason: 'consumer_error' });
-      });
-  }
-
-  /**
-   * 等到窗口可用。
-   *
-   * 未确认字节达到窗口就挂起，由 `stream-ack` 唤醒；通道关闭或调用方要求收尾时
-   * 立即以对应错误返回，避免生产侧无限挂住。
-   *
-   * @param out - 出站流状态
-   */
-  private async waitForWindow(out: OutStream): Promise<void> {
-    while (out.sent - out.acked >= this.streamWindowBytes) {
-      if (out.closed) {
-        throw new WireRpcError({ code: 'CANCELLED', message: 'caller closed the stream' });
-      }
-      if (this.closedFlag) {
-        throw new WireRpcError({ code: 'ENV_OFFLINE', message: 'channel closed' });
-      }
-      await new Promise<void>((resolve) => out.waiters.push(resolve));
+    const sink = this.inBlobs.get(awaiting.id);
+    if (!sink) return; // 调用已结束，丢弃
+    this.pending.get(awaiting.id)?.timer.refresh();
+    sink.bytes += data.length;
+    try {
+      sink.onChunk(data);
+    } catch {
+      // 同上：消费方抛错不影响协议层
     }
   }
 
@@ -545,12 +551,9 @@ export class WireChannel {
       pending.reject(new WireRpcError({ code: 'ENV_OFFLINE', message: info.reason ?? 'channel closed' }));
     }
     this.pending.clear();
-    this.inStreams.clear();
-    for (const [, out] of this.outStreams) {
-      out.closed = true;
-      for (const wake of out.waiters.splice(0)) wake();
-    }
-    this.outStreams.clear();
+    this.inBlobs.clear();
+    this.outBlobs.clear();
+    this.awaitingBinary = undefined;
 
     // 释放排队中的调用，让它们各自以「已关闭」失败，而不是永远挂着
     for (const wake of this.waiters.splice(0)) wake();
@@ -563,9 +566,20 @@ export class WireChannel {
 
   /** 发送一帧；底层已关闭时静默忽略（关闭语义由 handleClose 统一处理）。 */
   private send(frame: Frame): void {
+    this.sendRaw(encodeFrame(frame));
+  }
+
+  /**
+   * 原样发送一段数据（字符串走文本车道、字节走二进制车道）。
+   *
+   * 只有载荷本体需要绕过 `encodeFrame`；其余帧一律走 {@link send}。
+   *
+   * @param data - 已编码文本或原始字节
+   */
+  private sendRaw(data: string | Uint8Array): void {
     if (this.closedFlag) return;
     try {
-      this.transport.send(encodeFrame(frame));
+      this.transport.send(data);
     } catch {
       this.handleClose({ reason: 'send failed' });
     }
