@@ -114,12 +114,13 @@ export class WireChannel {
    * @param method - 方法名，取值见 `WIRE_METHODS`
    * @param params - 方法参数（可 JSON 序列化）
    * @param options.timeoutMs - 本次调用超时，缺省用通道默认值
+   * @param options.onRequestId - 拿到本次请求 id 后回调，供取消类接口（如 `bash.cancel`）引用
    * @returns 对端返回的结果
    */
   async call<T = unknown>(
     method: string,
     params?: unknown,
-    options?: { timeoutMs?: number },
+    options?: { timeoutMs?: number; onRequestId?: (id: string) => void },
   ): Promise<T> {
     if (this.closedFlag) {
       throw new WireRpcError({ code: 'ENV_OFFLINE', message: 'channel closed' });
@@ -128,6 +129,8 @@ export class WireChannel {
 
     const id = `c${++this.seq}`;
     const timeoutMs = options?.timeoutMs ?? this.defaultTimeoutMs;
+    // 回调在发帧前触发：调用方可能立刻就发 cancel（例如命令刚起就被中断）
+    options?.onRequestId?.(id);
 
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {

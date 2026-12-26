@@ -1,16 +1,18 @@
 // @vico/daemon - 执行侧方法处理器：把 wire 调用落到本机的 bash 与文件系统
 
-import { LocalCommandExecutor, parseCommand } from '@vico/bash';
+import { parseCommand } from '@vico/bash';
 import { localFilesystem } from '@vico/fs';
 import type { Filesystem } from '@vico/fs';
 import { fromBase64, toBase64, WIRE_METHODS, WireRpcError } from '@vico/wire';
 import type {
+  BashCancelParams,
   BashExecParams,
   BashExecResult,
   FsWriteFileParams,
   WireHandler,
 } from '@vico/wire';
 
+import { ProcessRunner } from './runner.js';
 import type { PathWhitelist } from './whitelist.js';
 
 /** 构造执行侧处理器的参数。 */
@@ -30,6 +32,8 @@ export interface ExecHandlerOptions {
   allowEnv?: boolean;
   /** 文件系统实现，缺省用进程级 `localFilesystem` */
   fs?: Filesystem;
+  /** 自定义进程运行器（测试注入用），缺省每个处理器表自带一个 */
+  runner?: ProcessRunner;
 }
 
 /**
@@ -43,21 +47,29 @@ export interface ExecHandlerOptions {
  */
 export function createExecHandlers(options: ExecHandlerOptions): Record<string, WireHandler> {
   const fs = options.fs ?? localFilesystem;
-  const executor = new LocalCommandExecutor({ command: '/bin/bash', args: (c) => ['-c', c] });
+  const runner = options.runner ?? new ProcessRunner();
   const defaultTimeoutMs = options.defaultTimeoutMs ?? 120_000;
 
   return {
-    [WIRE_METHODS.bashExec]: async (params): Promise<BashExecResult> => {
+    [WIRE_METHODS.bashExec]: async (params, context): Promise<BashExecResult> => {
       const input = params as BashExecParams;
       const cwd = options.whitelist.resolve(input.cwd ?? options.workspaceRoot);
 
+      // 用 parseCommand 只取「命令是否合法/超时默认值」的一致性，真正派发交给
+      // ProcessRunner——它持有 spawn 句柄，才能在收到 cancel 时真的把进程停掉
       const command = parseCommand(input.cmd, {
         cwd,
         timeout: input.timeoutMs ?? defaultTimeoutMs,
         ...(options.allowEnv ? { env: input.env } : {}),
       });
 
-      const result = await executor.execute(command);
+      // 调用 id 复用 wire 的请求 id：cancel 只需要带同一个 id 就能命中
+      const result = await runner.run(context.id, {
+        cmd: command.raw,
+        cwd,
+        timeoutMs: command.timeout,
+        ...(command.env ? { env: command.env } : {}),
+      });
 
       return {
         stdout: result.stdout,
@@ -65,7 +77,14 @@ export function createExecHandlers(options: ExecHandlerOptions): Record<string, 
         exitCode: result.exitCode,
         durationMs: result.durationMs,
         ...(result.timedOut ? { timedOut: true } : {}),
+        ...(result.cancelled ? { cancelled: true } : {}),
       };
+    },
+
+    [WIRE_METHODS.bashCancel]: async (params) => {
+      const { id } = params as BashCancelParams;
+      // 找不到目标不是错误：命令可能刚好跑完，取消是尽力而为的请求
+      return { ok: runner.cancel(id) };
     },
 
     [WIRE_METHODS.fsReadFile]: async (params) => {

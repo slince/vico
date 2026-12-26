@@ -37,7 +37,12 @@ npx vico-daemon \
 - `PathWhitelist`：多根白名单校验，越界抛 `OUTSIDE_WORKSPACE`。
 - `cli.ts`：`vico-daemon` 命令入口，处理 `SIGINT` / `SIGTERM` 优雅退出。
 
+## 取消
+
+`bash.cancel` 带的是 `bash.exec` 的**请求 id**，`ProcessRunner` 直接用它做键，所以不需要额外的映射协议。实现上没用 `@vico/bash` 的 `LocalCommandExecutor`——它把 `spawn` 句柄留在方法内部，外部拿不到，命令跑起来就停不掉。
+
+中断顺序是 `SIGTERM` → 3s 未退补 `SIGKILL`。结果里 `cancelled` 与 `timedOut` **互斥**：被取消的命令即便同样是信号终止，也不该告诉模型「你超时了」。`stop()` 会 `cancelAll()`，避免留下孤儿 shell。
+
 ## 已知限制
 
-- `bash.cancel` 尚未实现：第一版只支持超时终止，命令跑起来后无法中途打断。要做到「点了停止就真停」，daemon 侧需要自己持有 `spawn` 句柄，而不是复用 `LocalCommandExecutor`。
 - 输出不流式：一次性返回，超大输出由调用侧截断。

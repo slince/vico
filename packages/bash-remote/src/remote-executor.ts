@@ -47,9 +47,10 @@ export class RemoteCommandExecutor implements CommandExecutor {
    * 在远程执行一条命令。
    *
    * @param command - 待执行的命令（来自 `parseCommand`）
+   * @param options.signal - 中断信号；触发时向执行侧发 `bash.cancel`，等它返回中断结果
    * @returns 执行结果
    */
-  async execute(command: Command): Promise<CommandResult> {
+  async execute(command: Command, options?: { signal?: AbortSignal }): Promise<CommandResult> {
     const params: BashExecParams = {
       cmd: command.raw,
       ...(command.cwd ? { cwd: command.cwd } : {}),
@@ -57,13 +58,34 @@ export class RemoteCommandExecutor implements CommandExecutor {
       timeoutMs: command.timeout,
     };
 
+    const signal = options?.signal;
+    // 已经中断的请求不必再发出去执行
+    if (signal?.aborted) {
+      return { stdout: '', stderr: 'cancelled before start', exitCode: null, durationMs: 0, cancelled: true };
+    }
+
+    let requestId: string | undefined;
+    // abort 时才发 cancel：目标可能刚好结束，失败不值得覆盖原结果
+    const onAbort = (): void => {
+      if (!requestId) return;
+      void this.channel.call(WIRE_METHODS.bashCancel, { id: requestId }).catch(() => undefined);
+    };
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+
     let result: BashExecResult;
     try {
       result = await this.channel.call<BashExecResult>(WIRE_METHODS.bashExec, params, {
         timeoutMs: command.timeout + RPC_GRACE_MS,
+        // 拿到 id 才能发 cancel：这条 id 就是执行侧 ProcessRunner 的键
+        onRequestId: (id) => {
+          requestId = id;
+        },
       });
     } catch (error) {
       return mapRpcError(error);
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
     }
 
     const stdout = truncateOutput(result.stdout, this.maxOutputBytes);
@@ -75,6 +97,7 @@ export class RemoteCommandExecutor implements CommandExecutor {
       exitCode: result.exitCode,
       durationMs: result.durationMs,
       ...(result.timedOut ? { timedOut: true } : {}),
+      ...(result.cancelled ? { cancelled: true } : {}),
       ...(stdout.truncated || stderr.truncated ? { truncated: true } : {}),
     };
   }
@@ -105,7 +128,7 @@ function mapRpcError(error: unknown): CommandResult {
       };
     }
     if (error.code === 'CANCELLED') {
-      return { stdout: '', stderr: error.message, exitCode: null, durationMs: 0 };
+      return { stdout: '', stderr: error.message, exitCode: null, durationMs: 0, cancelled: true };
     }
   }
 

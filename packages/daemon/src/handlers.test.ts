@@ -72,6 +72,25 @@ describe('createExecHandlers', () => {
     expect((error as { code?: string }).code).toBe('NOT_FOUND');
   });
 
+  it('bash.cancel 用 exec 的请求 id 命中在途进程', async () => {
+    let execId = '';
+    const pending = client.call<{ cancelled?: boolean; durationMs: number }>(
+      WIRE_METHODS.bashExec,
+      { cmd: 'sleep 30' },
+      { timeoutMs: 60_000, onRequestId: (id) => (execId = id) },
+    );
+
+    // 等进程真的起来：取消打到「还没登记」的窗口会返回 ok: false
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await expect(client.call(WIRE_METHODS.bashCancel, { id: execId })).resolves.toEqual({
+      ok: true,
+    });
+
+    const result = await pending;
+    expect(result.cancelled).toBe(true);
+    expect(result.durationMs).toBeLessThan(10_000);
+  });
+
   it('fs.unlink 删除后 exists 为 false', async () => {
     const path = join(root, 'to-delete.txt');
     await client.call(WIRE_METHODS.fsWriteFile, { path, text: 'x' });

@@ -91,3 +91,50 @@ describe('RemoteCommandExecutor', () => {
     await expect(pending).rejects.toBeInstanceOf(WireRpcError);
   });
 });
+
+describe('RemoteCommandExecutor 取消', () => {
+  it('abort 后向执行侧发 cancel 并拿到中断结果', async () => {
+    const memory = createMemoryPair();
+    const client = new WireChannel({ transport: memory.a });
+    const server = new WireChannel({ transport: memory.b });
+
+    /** 执行侧挂起的调用：等 cancel 来才 resolve */
+    const waiting = new Map<string, () => void>();
+
+    server.register(WIRE_METHODS.bashExec, (_params, context) =>
+      new Promise((resolve) => {
+        waiting.set(context.id, () =>
+          resolve({ stdout: 'partial', stderr: '', exitCode: null, durationMs: 5, cancelled: true }),
+        );
+      }),
+    );
+    server.register(WIRE_METHODS.bashCancel, (params) => {
+      const { id } = params as { id: string };
+      waiting.get(id)?.();
+      return { ok: true };
+    });
+
+    const controller = new AbortController();
+    const executor = new RemoteCommandExecutor({ channel: client });
+    const pending = executor.execute(command(), { signal: controller.signal });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    controller.abort();
+
+    const result = await pending;
+    expect(result.cancelled).toBe(true);
+    expect(result.stdout).toBe('partial');
+  });
+
+  it('已 abort 的信号不再派发命令', async () => {
+    const { executor, client } = setup(() => {
+      throw new Error('should not be called');
+    });
+    const controller = new AbortController();
+    controller.abort();
+
+    const result = await executor.execute(command(), { signal: controller.signal });
+    expect(result.cancelled).toBe(true);
+    expect(client.closed).toBe(false);
+  });
+});

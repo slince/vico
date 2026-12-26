@@ -65,6 +65,8 @@ export interface CommandResult {
   exitCode: number | null;
   durationMs: number;
   timedOut?: boolean;
+  /** 被调用方主动中断（本地执行不会置位；远程执行器收到 CANCELLED 时置位） */
+  cancelled?: boolean;
   blocked?: boolean;
   blockReason?: string;
   /**

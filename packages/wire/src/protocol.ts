@@ -128,6 +128,8 @@ export interface BashExecResult {
   exitCode: number | null;
   durationMs: number;
   timedOut?: boolean;
+  /** 被 `bash.cancel` 主动中断 */
+  cancelled?: boolean;
   /** 调用侧判定截断时回填 */
   truncated?: boolean;
   /** 完整输出落在执行侧的路径（仅截断时出现） */

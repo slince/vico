@@ -8,6 +8,7 @@ import type { EnvInfo, WireChannel } from '@vico/wire';
 
 import { createExecHandlers } from './handlers.js';
 import type { ExecHandlerOptions } from './handlers.js';
+import { ProcessRunner } from './runner.js';
 import { PathWhitelist } from './whitelist.js';
 
 /** 默认重连退避：1s 起步，翻倍至 30s 封顶。 */
@@ -45,6 +46,9 @@ export class VicoDaemon {
   private readonly options: DaemonOptions;
 
   private readonly env: EnvInfo;
+
+  /** 在途进程表：停止 daemon 时要把它们一并收掉，避免留下孤儿 shell */
+  private readonly runner = new ProcessRunner();
 
   private channel?: WireChannel;
 
@@ -92,6 +96,7 @@ export class VicoDaemon {
   stop(): void {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
+    this.runner.cancelAll();
     this.channel?.close(1000, 'daemon stopped');
     this.channel = undefined;
   }
@@ -110,6 +115,7 @@ export class VicoDaemon {
         : {}),
       ...(this.options.allowEnv !== undefined ? { allowEnv: this.options.allowEnv } : {}),
       ...(this.options.fs ? { fs: this.options.fs } : {}),
+      runner: this.runner,
     });
 
     try {

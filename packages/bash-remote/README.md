@@ -22,6 +22,7 @@ if (result.truncated) console.warn('输出被截断，只看到头尾');
 - **截断而非无限传**：单条命令输出超过 `maxOutputBytes`（缺省 1MB）时，保留头尾各 1/4、中间插省略标记，并置 `truncated`。理由是编译错误与测试结论都在最后几行——砍掉尾巴等于砍掉最有用的信息。
 - **错误只映射执行侧明确表达的语义**：`TIMEOUT` → `timedOut`、`BLOCKED` → `blocked`、`CANCELLED` → 空结果。网络断连等一律抛出，不伪装成「命令失败」，否则模型会去重试一条根本没跑过的命令。
 - **RPC 超时留宽限**：调用侧超时取 `command.timeout + 5s`，避免对端还在跑、这边已经判死。
+- **可中断**：`execute(command, { signal })`，abort 时按 `onRequestId` 拿到的请求 id 向执行侧发 `bash.cancel`，等它返回带 `cancelled: true` 的真实结果（含已产出的部分输出）。已经 abort 的信号不会再派发命令。
 
 ## 模块
 
