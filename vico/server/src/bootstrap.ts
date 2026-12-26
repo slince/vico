@@ -15,6 +15,7 @@ import {
 } from './config/schemas.js';
 import type {ServerContainer, ServerServiceProvider, ServerTokens} from './tokens.js';
 import {servicesProvider} from './providers/services-provider.js';
+import {HubExecutionSource} from './services/exec/hub-execution-source.js';
 import {setContainer} from './container.js';
 import {runMigrations} from './db/run-migrations.js';
 import {getDb} from './db/db.js';
@@ -62,6 +63,17 @@ const serverProvider: ServerServiceProvider = {
 
     // MCP：DB 里的 server 清单覆盖 yaml 兜底配置并建连（无记录时保留 yaml 结果）
     await c.resolve('mcpServerManager').then((manager) => manager.sync());
+
+    // 执行环境：把 hub 的在线通道接给路由器。缺这个注入，远端 envId 一律按离线处理
+    // （等价「只能在本机执行」），因此失败必须显式记日志而不是静默跳过。
+    try {
+      const router = c.get('executionRouter');
+      router.setSource(
+        new HubExecutionSource({hub: c.get('execHub'), localWorkspaceRoot: c.get('workspace')}),
+      );
+    } catch (error) {
+      logger.warn({err: error}, 'Failed to wire remote execution source');
+    }
 
     logger.info('Vico agent framework initialized');
   },

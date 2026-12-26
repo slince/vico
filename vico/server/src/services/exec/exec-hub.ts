@@ -66,6 +66,11 @@ export class ExecHub {
     return this.server.get(envId);
   }
 
+  /** 按 envId 取握手时上报的环境信息（平台 / 家目录 / 工作区根）。 */
+  envOf(envId: string): EnvInfo | undefined {
+    return this.server.envOf(envId);
+  }
+
   /** 关闭所有连接（进程退出时调用）。 */
   closeAll(): void {
     this.server.closeAll(1001, 'server shutting down');

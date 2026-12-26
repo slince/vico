@@ -4,8 +4,9 @@
 import type {Agent, TurnOutput} from '@vico/agent';
 import type {ApprovalMode} from '@vico/tool';
 import type {ModelMessage, ReasoningEffort} from '@vico/model';
-import type {Thread} from '@vico/thread';
+import type {Thread, ThreadMetadata} from '@vico/thread';
 import {getMessageText, pickPrimaryUserMessage} from '@vico/model';
+import {EXECUTION_ENV_METADATA_KEY} from '@vico/utils';
 import {getAgent} from '../agent/get-agent.js';
 
 export interface ExecuteChatParams {
@@ -25,6 +26,14 @@ export interface ExecuteChatParams {
   approvalMode?: ApprovalMode;
   /** 客户端选择的工作区路径；新会话写入 thread.metadata，复用会话时若与已存工作区不符则回写 */
   workspace?: string;
+  /**
+   * 客户端选择的执行环境 id（`null` 表示本机）。
+   *
+   * 与 `workspace` 同构：新会话写进 `thread.metadata.executionEnvId`，复用会话时按当前
+   * 传参回写。工具执行层只认 metadata，因此「本轮从哪台机器执行」必须落到会话上，
+   * 否则下一轮没带这个参数就会悄悄回到本机。
+   */
+  executionEnvId?: string | null;
   /** 请求生命周期中断信号（客户端断开），透传给 agent 聚合，自动终止 LLM 调用 */
   signal?: AbortSignal;
 }
@@ -68,6 +77,7 @@ async function resolveThread(
   userId: string | undefined,
   messages: ModelMessage[],
   workspace?: string,
+  executionEnvId?: string | null,
 ): Promise<Thread> {
   if (threadId) {
     const existing = await agent.thread.getThread(threadId);
@@ -80,9 +90,23 @@ async function resolveThread(
     const needsTitle = !!title && (!existing.title || existing.title === 'New thread');
     // 工作区与当前传参不符时，按当前传参回写 thread.metadata.workspace
     const needsWorkspace = !!workspace && existing.metadata?.workspace !== workspace;
-    const nextMetadata = needsWorkspace ? { ...existing.metadata, workspace } : undefined;
+    // 执行环境同理：只有显式传了才回写，不传表示「沿用会话已记录的环境」
+    const storedEnvId =
+      typeof existing.metadata?.[EXECUTION_ENV_METADATA_KEY] === 'string'
+        ? (existing.metadata[EXECUTION_ENV_METADATA_KEY] as string)
+        : undefined;
+    const nextEnvId = executionEnvId === undefined ? storedEnvId : (executionEnvId ?? undefined);
+    const needsEnv = executionEnvId !== undefined && nextEnvId !== storedEnvId;
 
-    if (needsTitle || needsWorkspace) {
+    let nextMetadata: ThreadMetadata | undefined = needsWorkspace ? { ...existing.metadata, workspace } : undefined;
+    if (needsEnv) {
+      const merged = { ...(nextMetadata ?? existing.metadata) };
+      if (nextEnvId) merged[EXECUTION_ENV_METADATA_KEY] = nextEnvId;
+      else delete merged[EXECUTION_ENV_METADATA_KEY];
+      nextMetadata = merged;
+    }
+
+    if (needsTitle || needsWorkspace || needsEnv) {
       const patch: Partial<Pick<Thread, 'title' | 'metadata'>> = {};
       if (needsTitle) patch.title = title;
       if (nextMetadata) patch.metadata = nextMetadata;
@@ -93,17 +117,25 @@ async function resolveThread(
     return existing;
   }
   // 仅未传线程 ID 时才新建
-  return agent.createThread({ userId, title: deriveTitle(messages), workspace });
+  return agent.createThread({
+    userId,
+    title: deriveTitle(messages),
+    workspace,
+    ...(executionEnvId ? { metadata: { [EXECUTION_ENV_METADATA_KEY]: executionEnvId } } : {}),
+  });
 }
 
 /** 执行 Agent 对话 — 通过 agent.stream，自动处理新对话和暂停恢复 */
 export async function executeAgentChat(
   params: ExecuteChatParams,
 ): Promise<ExecuteChatResult> {
-  const { agentId, messages, threadId, runId, userId, model, reasoning, approvalMode, workspace, signal } = params;
+  const {
+    agentId, messages, threadId, runId, userId, model, reasoning, approvalMode,
+    workspace, executionEnvId, signal,
+  } = params;
 
   const agent = await getAgent(agentId);
-  const thread = await resolveThread(agent, threadId, userId, messages, workspace);
+  const thread = await resolveThread(agent, threadId, userId, messages, workspace, executionEnvId);
 
   const output = await agent.stream(messages, {
     thread, model, reasoning,

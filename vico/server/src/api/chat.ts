@@ -93,6 +93,7 @@ export function chatRoutes(app: Hono<{ Variables: Variables }>) {
       reasoning: toReasoningEffort(config?.reasoningEffort),
       approvalMode: toApprovalMode(config?.approvalMode),
       workspace: config?.workspace,
+      executionEnvId: config?.executionEnvId,
       signal,
     });
 
