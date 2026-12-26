@@ -13,10 +13,11 @@
  * 版本历史：
  * - 1：`req` / `res` 一问一答（`bash.exec`、`fs.*`），非流式；握手不校验版本。
  * - 2：握手校验版本。
- * - 3：新增载荷帧 `blob-open` / `blob-chunk` / `blob-end` 与二进制车道（大块结果不走 base64）。
- * - 4：载荷加 `blob-ack`（累计确认字节），给载荷流补上背压。
+ * - 3：新增二进制车道（大块内容不走 base64）。
+ * - 4：字节流加累计 ack，给流补上背压。
+ * - 5：流与 `req` 解耦成独立帧 `stream-*`，可双向、可多路、不占调用槽。
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 /** 通道角色：`daemon` 长期驻留并可被反向调用，`client` 为临时连接。 */
 export type WireRole = 'daemon' | 'client';
@@ -96,34 +97,35 @@ export interface WireError {
 }
 
 /**
- * 载荷分块：调用方拿到的内容，文本或字节。
+ * 一块流内容：文本或字节。
  *
- * 文本块内联在 `blob-chunk` 帧里；字节块本体走**二进制车道**（紧随其后的那条
- * 二进制消息），`blob-chunk` 只带长度。两条车道天然分开，载荷因此不需要 base64。
+ * 文本块内联在 `stream-chunk` 帧里；字节块本体走**二进制车道**（紧随其后的那条
+ * 二进制消息），`stream-chunk` 只带长度。两条车道天然分开，内容因此不需要 base64。
  */
-export type BlobChunk = string | Uint8Array;
+export type StreamChunk = string | Uint8Array;
 
 /**
  * 帧定义。握手之后两端完全对称，都可能发 `req`。
  *
- * 载荷传输：`req` 带 `blob: true` 时，被调方可以在最终 `res` 之前用
- * `blob-open` / `blob-chunk` / `blob-end` 交回大块内容（一次调用一条载荷流，
- * 不同调用之间可并发）。文本块内联；字节块的 `blob-chunk` 只声明 `len`，
- * 本体是紧随其后的一条二进制消息——顺序由传输保证，所以不需要在载荷里带 id。
+ * 字节流：`stream-open` / `stream-chunk` / `stream-end` 组成**一条单向字节流**，
+ * `stream-ack` 反向回确认。流名（`id`）由发起方自己决定，与 `req` / `res` 无关
+ * ——两端都能开流，一条连接上可以同时有多条，方向各自独立。文本块内联；字节块
+ * 的 `stream-chunk` 只声明 `len`，本体是紧随其后的一条二进制消息（顺序由传输
+ * 保证，所以内容里不需要再带 id）。
  *
- * 背压：调用方每消费完一块回一条 `blob-ack`（**累计**字节），被调方在未确认
+ * 背压：接收方每消费完一块回一条 `stream-ack`（**累计**字节），发送方在未确认
  * 字节达到窗口时挂起 `write`，压力自然传导到生产侧（暂停读子进程等）。
  */
 export type Frame =
   | { t: 'hello'; role: WireRole; version: number; token?: string; env?: EnvInfo }
   | { t: 'hello-ok'; envId: string; version: number }
   | { t: 'hello-error'; error: WireError }
-  | { t: 'req'; id: string; method: string; params: unknown; blob?: boolean }
-  | { t: 'blob-open'; id: string; bytes?: number }
-  | { t: 'blob-chunk'; id: string; len: number }
-  | { t: 'blob-chunk'; id: string; text: string }
-  | { t: 'blob-end'; id: string }
-  | { t: 'blob-ack'; id: string; bytes: number }
+  | { t: 'req'; id: string; method: string; params: unknown }
+  | { t: 'stream-open'; id: string; bytes?: number }
+  | { t: 'stream-chunk'; id: string; len: number }
+  | { t: 'stream-chunk'; id: string; text: string }
+  | { t: 'stream-end'; id: string }
+  | { t: 'stream-ack'; id: string; bytes: number }
   | { t: 'res'; id: string; ok: true; result: unknown }
   | { t: 'res'; id: string; ok: false; error: WireError }
   | { t: 'ping' }

@@ -58,53 +58,60 @@ const result = await channel?.call('bash.exec', { cmd: 'ls' });
 - `transport.ts` / `ws-transport.ts`：`WireTransport` 四方法抽象与 WebSocket 实现；`send` 收 `string | Uint8Array`，分别落到文本/二进制帧。
 - `server.ts`：`WireServer`，`verify` 注入鉴权，`register` / `get` / `list` / `accept` / `closeAll`，空闲超时缺省 30s。版本协商先于 `verify`：版本对不上时连鉴权都省了。
 
-## 载荷传输
+## 字节流
 
-长命令（`npm run build` 跑一分钟那种）不能等跑完才回一帧；`cat` 出来的二进制文件也不该
-base64 撑大三分之一。所以协议把「一帧消息」拆成两条车道：
+长命令不能等跑完才回一帧；`cat` 出来的二进制也不该 base64 撑大三分之一；终端这种
+长会话还要**双向**同时跑字节。所以协议有两层：
 
-- **文本车道 = 协议**：JSON 帧，收发帧、路由、心跳都走这里；
-- **二进制车道 = 载荷**：只有大块内容，随 `blob-chunk` 的长度声明紧随其后到达。
+- **调用**：`req` / `res` 一问一答，带结构化参数与结果；
+- **流**：`stream-*` 帧组成**一条单向字节流**，与调用完全解耦。
 
-四个相关帧：
+一条流四个帧：
 
 | 帧 | 方向 | 作用 |
 | --- | --- | --- |
-| `req` + `blob: true` | 调用方 → 被调方 | 声明「我愿意收载荷」 |
-| `blob-open {id, bytes?}` | 被调方 → 调用方 | 载荷流开始，`bytes` 是总长度提示（可选） |
-| `blob-chunk {id, len}` + 一条二进制消息 | 被调方 → 调用方 | 一块内容，本体走二进制车道 |
-| `blob-chunk {id, text}` | 被调方 → 调用方 | 一块内容，文本内联（不必包成二进制） |
-| `blob-end {id}` | 被调方 → 调用方 | 载荷流结束，随后是正常的 `res` |
-| `blob-ack {id, bytes}` | 调用方 → 被调方 | 累计已消费字节，用于流控 |
+| `stream-open {id, bytes?}` | 发起方 → 对端 | 开流，`bytes` 是总长度提示（可选） |
+| `stream-chunk {id, len}` + 一条二进制消息 | 发起方 → 对端 | 一块字节，本体走二进制车道 |
+| `stream-chunk {id, text}` | 发起方 → 对端 | 一块文本，内联即可 |
+| `stream-end {id}` | 发起方 → 对端 | 流结束 |
+| `stream-ack {id, bytes}` | 接收方 → 发起方 | 累计已消费字节，用于流控 |
 
-用法：
+要点：**流名 `id` 由发起方决定，与 `req` / `res` 无关**。两端都能开流，一条连接上
+可以同时有多条，方向互不相干——终端就是「客户端开一条输入流 + 服务端开一条输出流」。
+
+两种用法：
 
 ```ts
-// 被调方：handler 拿到的 context 带 writeBlob
+// 1) 长命令：用调用 id 当流名，处理器 ctx.openStream() 缺省就是它
 channel.register('bash.exec', async (params, ctx) => {
-  ctx.writeBlob.open();
-  for await (const chunk of childOutput) await ctx.writeBlob.write(chunk); // 窗口满会挂起
-  ctx.writeBlob.end();
-  return { exitCode: 0, truncated: false };   // 元数据仍在 res 里
+  const out = ctx.openStream();
+  for await (const chunk of childOutput) await out.write(chunk); // 窗口满会挂起
+  out.end();
+  return { exitCode: 0, truncated: false };                      // 元数据仍在 res 里
 });
 
-// 调用方
-const result = await channel.callBlob('bash.exec', { cmd }, {
-  onChunk: (chunk) => appendToUi(chunk),       // string 或 Uint8Array
+const result = await channel.call('bash.exec', { cmd }, {
+  onStream: (chunk) => appendToUi(chunk),                        // string 或 Uint8Array
 });
+
+// 2) 长会话（终端）：两边各自开流、各自监听，不经过 req/res
+channel.onStream((event) => {
+  if (event.type === 'chunk' && event.id === 'pty:out') term.write(event.chunk);
+});
+const input = channel.openStream({ id: 'pty:in' });
+await input.write(new Uint8Array([3]));   // Ctrl-C
 ```
 
 约定与取舍：
 
-- **最终结果仍走一次 `res`**：载荷只是过程内容，汇总（退出码、耗时、`truncated`）在 `res` 里。
-- **二进制不过 base64**：`Uint8Array` 走 ws 二进制帧，`len` 声明长度、本体紧跟着发。两条消息的先后由传输保证，所以载荷里不需要再带 id 头。
-- **多流并发**：一条连接上可以同时有多条载荷流（不同 `req id`），长度声明与本体成对出现，交错也不会串台。
-- **边界错误一律断连**：二进制消息前面没有 `blob-chunk {len}`，或实际长度与声明不符，都会 `close(1002)`——这两条是判断消息边界的唯一依据，放过去会让整条连接错位。
-- **一次调用一条载荷流**：`open` / `write` / `end` 的顺序固定；`handler` 忘了 `end` 时通道在 `res` 之前补发一条。用法错误（没 `open` 就 `write`、调用方没声明 `blob`）同步抛，不会变成没人 await 的 rejected promise。
-- **超时是「无进展」**：每收到一块重置计时（缺省 30s），长命令没有总时长上限；硬上限由方法自己负责（如 `bash.exec` 的 `timeoutMs`）。
-- **流控是字节窗口**（`blobWindowBytes`，缺省 1 MiB）：未确认字节到窗口，`write` 挂起等 `blob-ack`，背压自然传导到生产侧（暂停读子进程 → 管道满 → 子进程阻塞）。`blob-ack` 带**累计**消费字节，丢一帧不会让计数漂移。单块自身就大于窗口时放行（`inFlight === 0`），否则永远发不出去。
-- **消费慢就会压住生产**：`onChunk` 返回 Promise 会被 await 后再 ack，所以「渲染慢」会自然变成「生产慢」，不需要另设限流参数。
-- **迟到块直接丢**：调用超时/结束后再到的载荷帧不会报错，与迟到 `res` 同一处理方式。
+- **二进制不过 base64**：`Uint8Array` 走 ws 二进制帧，`len` 声明长度、本体紧跟着发。两条消息的先后由传输保证，所以内容里不需要再带 id 头。
+- **多流并发**：不同 `id` 的流可以随便交错，长度声明与本体成对出现，不会串台。
+- **边界错误一律断连**：二进制消息前面没有 `stream-chunk {len}`、实际长度与声明不符、没 `open` 过的流收到块，都 `close(1002)`——这几条是判断消息边界的唯一依据，放过去会让整条连接错位。
+- **流控是字节窗口，且按流各自算**（`streamWindowBytes`，缺省 1 MiB）：未确认字节到窗口，`write` 挂起等 `stream-ack`，背压自然传导到生产侧（暂停读子进程 → 管道满 → 子进程阻塞）。因为窗口是按流的，一条大输出不会把另一条流（例如终端输入）堵住。`stream-ack` 带**累计**字节，丢一帧不会让计数漂移；单块自身大于窗口时放行（`inFlight === 0`），否则永远发不出去。
+- **消费慢就会压住生产**：`onStream` / `onChunk` 返回 Promise 会被 await 后再 ack，所以「渲染慢」会自然变成「生产慢」，不需要另设限流参数。
+- **流不占调用槽**：`maxInflight` 只管 `req`，长会话开着不会挤掉普通调用。
+- **不设流级超时**：流自己不带 timer。要超时的是「这次调用」（`call` 的 `timeoutMs`，给了 `onStream` 时按「无进展」重置）；终端这类长会话的超时与回收由上层（pty 会话管理）负责。
+- **用法错误同步抛**：已 `end` 的流再 `write`、同名流重复 `open` 都同步 throw，不走「返回 rejected promise」那条路，避免 handler 忘 `await` 时静默丢错。
 
 ## 版本约定
 

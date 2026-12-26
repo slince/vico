@@ -13,10 +13,10 @@ const FRAME_TYPES = new Set([
   'hello-error',
   'req',
   'res',
-  'blob-open',
-  'blob-chunk',
-  'blob-end',
-  'blob-ack',
+  'stream-open',
+  'stream-chunk',
+  'stream-end',
+  'stream-ack',
   'ping',
   'pong',
 ]);
@@ -63,7 +63,7 @@ export function decodeFrame(data: string): { ok: true; frame: Frame } | { ok: fa
     return { ok: false, error: { code: 'INTERNAL', message: `malformed frame: unknown type ${String(t)}` } };
   }
 
-  if ((t === 'req' || t === 'res' || t.startsWith('blob-')) && typeof parsed.id !== 'string') {
+  if ((t === 'req' || t === 'res' || t.startsWith('stream-')) && typeof parsed.id !== 'string') {
     return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: missing id' } };
   }
 
@@ -71,38 +71,34 @@ export function decodeFrame(data: string): { ok: true; frame: Frame } | { ok: fa
     return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: missing method' } };
   }
 
-  if (t === 'req' && parsed.blob !== undefined && typeof parsed.blob !== 'boolean') {
-    return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid blob flag' } };
-  }
-
-  // 载荷帧：长度必须是「非负整数」。字节块的 `len` 要和紧随其后的二进制消息严格对上，
-  // 差一个字节就会让后续所有消息错位，所以这里放行前先卡死。
-  if (t === 'blob-open' && parsed.bytes !== undefined) {
+  // 流控帧：长度必须是「非负整数」。字节块的 `len` 要和紧随其后的二进制消息严格
+  // 对上，差一个字节就会让后续所有消息错位，所以这里放行前先卡死。
+  if (t === 'stream-open' && parsed.bytes !== undefined) {
     if (typeof parsed.bytes !== 'number' || !Number.isInteger(parsed.bytes) || parsed.bytes < 0) {
-      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid blob size' } };
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid stream size' } };
     }
   }
 
-  if (t === 'blob-ack') {
+  if (t === 'stream-ack') {
     if (typeof parsed.bytes !== 'number' || !Number.isInteger(parsed.bytes) || parsed.bytes < 0) {
-      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid blob ack bytes' } };
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid stream ack bytes' } };
     }
   }
 
-  if (t === 'blob-chunk') {
+  if (t === 'stream-chunk') {
     const hasLen = parsed.len !== undefined;
     const hasText = parsed.text !== undefined;
     if (hasLen === hasText) {
       return {
         ok: false,
-        error: { code: 'INTERNAL', message: 'malformed frame: blob-chunk needs exactly one of len/text' },
+        error: { code: 'INTERNAL', message: 'malformed frame: stream-chunk needs exactly one of len/text' },
       };
     }
     if (hasLen && (typeof parsed.len !== 'number' || !Number.isInteger(parsed.len) || parsed.len < 0)) {
-      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid blob chunk length' } };
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: invalid stream chunk length' } };
     }
     if (hasText && typeof parsed.text !== 'string') {
-      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: blob text must be a string' } };
+      return { ok: false, error: { code: 'INTERNAL', message: 'malformed frame: stream text must be a string' } };
     }
   }
 
