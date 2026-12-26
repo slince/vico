@@ -1,11 +1,9 @@
 // @vico/exec-hub - 把在线通道包装成执行路由器的远端来源
 
-import { isAbsolute, join, relative, resolve } from 'node:path';
-
 import { RemoteCommandExecutor } from '@vico/bash-remote';
 import type { ExecutionBinding, RemoteExecutionSource } from '@vico/execution';
 import { RemoteFilesystem } from '@vico/fs-remote';
-import type { EnvInfo, WireChannel } from '@vico/wire';
+import type { WireChannel } from '@vico/wire';
 
 import type { ExecHub } from './exec-hub.js';
 
@@ -13,14 +11,17 @@ import type { ExecHub } from './exec-hub.js';
 export interface HubExecutionSourceOptions {
   /** 连接中枢 */
   hub: ExecHub;
-  /** 本机工作区根（会话 workspace 都在它下面），用于换算远端路径 */
-  localWorkspaceRoot: string;
 }
 
 /**
  * 基于 hub 的远端执行来源。
  *
- * 只做三件事：按 `envId` 找通道、把「本机路径」换算成「执行侧路径」、按通道缓存绑定。
+ * 只做两件事：按 `envId` 找通道、按通道缓存绑定。**不做路径换算**——传进来的路径
+ * 原样发给执行侧，因为会话的 `workspace` 就是那台机器上的目录（切执行环境时由用户
+ * 重新选择），工具的 `cwd` 与文件路径都从它派生。曾经按「master 工作区相对位置」
+ * 换算过一轮，问题是它替用户猜：猜不中时把路径静默折到远端根目录，界面显示与实际
+ * 访问的目录不一致。宁可报错。
+ *
  * 找不到通道返回 `undefined`，由 `ExecutionRouter` 统一抛 `ENV_OFFLINE`——这里不自己
  * 决定错误文案，避免同一件事在两处有不同说法。
  *
@@ -30,14 +31,11 @@ export interface HubExecutionSourceOptions {
 export class HubExecutionSource implements RemoteExecutionSource {
   private readonly hub: ExecHub;
 
-  private readonly localWorkspaceRoot: string;
-
   /** `envId → 绑定`，通道变化即失效重建 */
   private readonly cache = new Map<string, { channel: WireChannel; binding: ExecutionBinding }>();
 
   constructor(options: HubExecutionSourceOptions) {
     this.hub = options.hub;
-    this.localWorkspaceRoot = options.localWorkspaceRoot;
   }
 
   /**
@@ -53,46 +51,18 @@ export class HubExecutionSource implements RemoteExecutionSource {
     const cached = this.cache.get(envId);
     if (cached && cached.channel === channel) return cached.binding;
 
-    const env = this.hub.envOf(envId);
-    const mapPath = (path: string): string => this.toRemotePath(path, env);
-
     const binding: ExecutionBinding = {
-      bash: new RemoteCommandExecutor({
-        channel,
-        ...(env ? { remapCwd: (cwd) => (cwd ? this.toRemotePath(cwd, env) : undefined) } : {}),
-      }),
-      fs: new RemoteFilesystem({ channel, mapPath }),
+      bash: new RemoteCommandExecutor({ channel }),
+      fs: new RemoteFilesystem({ channel }),
     };
 
     this.cache.set(envId, { channel, binding });
     return binding;
   }
-
-  /**
-   * 本机路径 → 执行侧路径。
-   *
-   * 约定两台机器的工作区是「同一份目录的镜像」：本机 workspace 下的相对位置，在远端
-   * 仍是 `workspaceRoot` 下的同一相对位置。落在本机 workspace 之外的路径（例如临时目录）
-   * 一律折到远端 `workspaceRoot`，而不是把本机绝对路径发过去——那个路径在远端多半不存在，
-   * 报错信息对用户毫无意义。
-   *
-   * @param path - 本机绝对路径
-   * @param env - 执行侧环境信息；缺失时只能原样透传
-   * @returns 执行侧绝对路径
-   */
-  private toRemotePath(path: string, env: EnvInfo | undefined): string {
-    if (!env?.workspaceRoot || !isAbsolute(path)) return path;
-
-    const root = resolve(this.localWorkspaceRoot);
-    const rel = relative(root, resolve(path));
-    const inside = rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-
-    return inside ? (rel === '' ? env.workspaceRoot : join(env.workspaceRoot, rel)) : env.workspaceRoot;
-  }
 }
 
 /**
- * 构造远端来源；`localWorkspaceRoot` 缺失时返回 `undefined`（等价只能本机执行）。
+ * 构造远端来源。
  *
  * @param options - 构造参数
  * @returns 远端来源

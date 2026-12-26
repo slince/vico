@@ -250,7 +250,7 @@ execChannelRoutes(app, upgradeWebSocket);   // GET /api/v1/exec/channel
 ## 十、非目标（第一版明确不做）
 
 - **流式输出**：`CommandResult` 契约不变，长任务看不到实时日志。
-- **模型侧路径感知**：不把远端路径注入 prompt 让模型自己拼（第一版仍然只靠白名单兜底）。注意实现上确实做了一层**装卸映射**：工具拿到的 `cwd` / fs 路径来自会话 workspace（master 本机路径），落到远端时按「本机 workspace 相对位置 → 远端 `workspaceRoot` 相对位置」换算（`HubExecutionSource` 的 `toRemotePath`），否则远端一个路径都不存在。这不是跨设备路径翻译，只是同一份工作区在两台机器上的位置对齐。
+- **路径换算**：不做任何换算，也不为了路径额外注入 prompt。会话的 `workspace` 就是**当前执行环境上那个目录**的绝对路径——它本来就会随会话进入系统提示（`Your current working directory is …`），模型据此产出的路径天然落在目标机器上。用户切了环境但没重选工作区，路径在那台机器上不存在就报错，不替他猜。
 - **断线续传 / 重放**：断了就 reject。
 - **跨设备文件搬运**：不自动把旧机器上的文件同步到新机器。
 - **跨设备会话**：会话仍跟随 loop host 的库。

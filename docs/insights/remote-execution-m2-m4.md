@@ -19,7 +19,7 @@ chat 请求 body.config.executionEnvId
 | --- | --- | --- |
 | 新增 `thread.execution_env_id` 列 | `thread.metadata.executionEnvId` | `thread.metadata` 本就是扩展位（`workspace` 就在里面，`resolveThread` 已有回写模式），免一次迁移；键常量 `EXECUTION_ENV_METADATA_KEY` 放 `@vico/utils`，写入方/读取方共用同一个字符串 |
 | `RoutingFilesystem` / `RoutingCommandExecutor` 放配置段所在包 | 新包 `@vico/execution` | boot 要注册路由器、server 要注入远端来源，两边都得依赖它；单独成包避免 boot ↔ server 互相引 |
-| 不做任何路径映射，靠 prompt 让模型拼远端路径 | `HubExecutionSource.toRemotePath` 按工作区相对位置换算 `cwd` / fs 路径 | 工具拿到的路径一律来自会话 workspace（本机绝对路径），远端那个路径根本不存在。映射口径是「同一份工作区在两台机器上的位置对齐」，不是跨设备任意路径翻译 |
+| 不做任何路径映射，靠 prompt 让模型拼远端路径 | 曾先做过一版按「工作区相对位置」换算（`toRemotePath`），**后删除** | 换算是在替用户猜：路径落在 master 工作区之外时会被静默折到远端根目录，界面说 A、实际访问 B。最终口径是不换算——会话 `workspace` 本身就是目标机器上的目录，模型由系统提示拿到它 |
 
 ## 三、关键实现点
 
@@ -47,7 +47,7 @@ const output = await withExecutionEnv(executionEnvIdOf(ctx), () => tool.execute(
 
 DI 容器 `register` 遇到重复 token 直接抛 `Duplicate registration`，没有覆盖机制。因此 `executionRouter` 是一个**可变持有者**：boot 建好路由器（本机侧 = `bash.backend` 决定的 local 或 SSH 执行器 + `localFilesystem`），server 在自己的 `boot` 钩子里 `setSource(new HubExecutionSource(...))`。不注入等价「只能本机执行」。
 
-`HubExecutionSource` 只做三件事：按 `envId` 找通道、换算路径、按「envId + 通道引用」缓存绑定（daemon 重连后通道对象变了就重建）。
+`HubExecutionSource` 只做两件事：按 `envId` 找通道、按「envId + 通道引用」缓存绑定（daemon 重连后通道对象变了就重建）。路径原样透传给执行侧，不做换算。
 
 ### 3.4 远端不可用必须显式报错
 
@@ -61,8 +61,8 @@ DI 容器 `register` 遇到重复 token 直接抛 `Duplicate registration`，没
 于是出现「agent 在 slave 上改文件、右侧文件树显示 master 的文件」这种自相矛盾。现在：
 
 - 所有 thread 维度的 fs 路由都经 `withThreadFs(threadId, …)`：按 `thread.metadata.executionEnvId`
-  包 `withExecutionEnv`，实现从 `filesystem` token（执行路由器门面）取，远端路径换算与
-  `ENV_OFFLINE` 都由路由层负责；
+  包 `withExecutionEnv`，实现从 `filesystem` token（执行路由器门面）取，
+  `ENV_OFFLINE` 由路由层统一处理；
 - `ENV_OFFLINE` 映射成 **503**（不是 500）：它是「目标机器没连上」，前端据此提示启动 daemon；
 - `NOT_FOUND` / `ENOENT` → 404，`OUTSIDE_WORKSPACE` → 403；
 - 新增会话的 `/api/v1/fs/browse`（无 threadId）固定走本机——那时还没有会话，也就没有执行环境。
@@ -75,14 +75,13 @@ DI 容器 `register` 遇到重复 token 直接抛 `Duplicate registration`，没
 两台机器各有一份工作区，文件**不会**同步。这一版不做同步（代价远大于收益），做法是把这件事
 在三个位置说清楚，而不是等用户撞上 ENOENT：
 
-- **执行环境选择器**：选中远端后，面板底部多一行说明——路径按相对工作区的位置换算、
-  本机文件不同步、终端仍在 master；
-- **文件树工具条**：远端会话时在路径前加一枚机器名徽标（悬停给出该机的 `workspaceRoot`），
+- **执行环境选择器**：选中远端后，面板底部多一行说明——工作区是那台机器上的目录，
+  切换后需确认路径存在、本机文件不同步、终端仍在 master；
+- **文件树工具条**：远端会话时在路径前加一枚机器名徽标（悬停给出该机的家目录），
   避免「路径是 master 的、内容是远端」看起来像 bug；
-- **错误文案**：远端会话下 `ENOENT` / `NOT_FOUND` 会在消息后补一句
-  「该路径已按远端机器的工作区换算；本机文件不会自动同步」。判定依据是
-  `thread.metadata.executionEnvId` 是否有值，**不看** `currentExecutionEnvId()`——
-  后者在 catch 块里已经出了 ALS 作用域。
+- **报错就是字面意思**：不做换算，所以 `ENOENT` 不再需要额外解释；唯一的补充是终端——
+  workspace 指向本机不存在的目录时，`api/ws/terminal.ts` 在 attach 前 `existsSync` 一次，
+  直接回一条可读原因（否则只有一句难懂的 spawn 失败）。
 
 ### 3.7 取消
 

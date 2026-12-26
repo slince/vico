@@ -67,7 +67,8 @@ async function threadExecutionEnvId(threadId: string): Promise<string | undefine
  * 在会话的执行环境里执行一段文件操作。
  *
  * 文件系统实现来自 `filesystem` token（执行路由器的门面），所以这里只要把会话的
- * envId 放进上下文，远端路径换算与「环境离线」的错误都由路由层处理。
+ * envId 放进上下文，「环境离线」的错误由路由层统一处理；路径不做任何换算，
+ * 会话 workspace 本来就是目标机器上的目录。
  *
  * @param threadId - 会话 id
  * @param run - 文件操作
@@ -98,23 +99,9 @@ export function fsErrorStatus(err: unknown): ContentfulStatusCode {
   return 500;
 }
 
-/**
- * 远端执行时的错误说明。
- *
- * 「文件不存在」在远端几乎总是同一个原因：两台机器各有一份工作区，文件不会自动同步。
- * 只回一句 ENOENT 会让用户以为是 bug，所以把这条背景补进文案。
- */
-function withRemoteHint(message: string, envId: string | undefined): string {
-  if (!envId) return message;
-  return `${message}（该路径已按远端机器的工作区换算；本机文件不会自动同步，远端机器上需单独存在）`;
-}
-
 /** 把异常转成响应体文案 */
-function fsErrorMessage(err: unknown, fallback: string, envId?: string): string {
-  const message = err instanceof Error ? err.message : fallback;
-  const code = (err as { code?: string } | undefined)?.code;
-  const missing = code === 'ENOENT' || /NOT_FOUND|no such file/i.test(message);
-  return missing ? withRemoteHint(message, envId) : message;
+function fsErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error ? err.message : fallback;
 }
 
 /**
@@ -177,7 +164,6 @@ export function fsRoutes(app: Hono<{ Variables: Variables }>) {
 
     const threadId = c.req.param('threadId');
     const subPath = c.req.query('path') || '';
-    const envId = await threadExecutionEnvId(threadId);
     const workspace = await getThreadWorkspace(threadId);
     if (!workspace) return c.json({ entries: [], path: '.' });
 
@@ -224,7 +210,7 @@ export function fsRoutes(app: Hono<{ Variables: Variables }>) {
       if ('error' in result) return c.json({ error: result.error }, 400);
       return c.json(result);
     } catch (err) {
-      return c.json({ error: fsErrorMessage(err, 'Failed to list directory', envId) }, fsErrorStatus(err));
+      return c.json({ error: fsErrorMessage(err, 'Failed to list directory') }, fsErrorStatus(err));
     }
   });
 
@@ -241,8 +227,6 @@ export function fsRoutes(app: Hono<{ Variables: Variables }>) {
 
     const threadId = c.req.param('threadId');
     const rawPath = c.req.query('path');
-    const envId = await threadExecutionEnvId(threadId);
-
     try {
       // 未显式给路径时按会话 workspace 起步：远端会话的 workspace 就是远端路径
       let absPath: string;
@@ -256,15 +240,10 @@ export function fsRoutes(app: Hono<{ Variables: Variables }>) {
       const result = await withThreadFs(threadId, (fs) =>
         listSubDirectories(fs, resolve(absPath)),
       );
-      if ('error' in result) {
-        return c.json({ error: withRemoteHint(result.error, envId) }, result.status);
-      }
+      if ('error' in result) return c.json({ error: result.error }, result.status);
       return c.json(result);
     } catch (err) {
-      return c.json(
-        { error: fsErrorMessage(err, 'Failed to browse directory', envId) },
-        fsErrorStatus(err),
-      );
+      return c.json({ error: fsErrorMessage(err, 'Failed to browse directory') }, fsErrorStatus(err));
     }
   });
 
@@ -308,7 +287,6 @@ export function fsRoutes(app: Hono<{ Variables: Variables }>) {
     const filePath = c.req.query('path');
     if (!filePath) return c.json({ error: 'path is required' }, 400);
 
-    const envId = await threadExecutionEnvId(threadId);
     const workspace = await getThreadWorkspace(threadId);
     if (!workspace) return c.json({ error: 'Workspace not configured' }, 404);
 
@@ -356,7 +334,7 @@ export function fsRoutes(app: Hono<{ Variables: Variables }>) {
         });
       });
     } catch (err) {
-      return c.json({ error: fsErrorMessage(err, 'Failed to read file', envId) }, fsErrorStatus(err));
+      return c.json({ error: fsErrorMessage(err, 'Failed to read file') }, fsErrorStatus(err));
     }
   });
 
@@ -377,7 +355,6 @@ export function fsRoutes(app: Hono<{ Variables: Variables }>) {
     }
 
     const { path: filePath, content } = raw as { path: string; content: string };
-    const envId = await threadExecutionEnvId(threadId);
     const workspace = await getThreadWorkspace(threadId);
     if (!workspace) return c.json({ error: 'Workspace not configured' }, 404);
 

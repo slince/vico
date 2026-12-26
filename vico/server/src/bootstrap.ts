@@ -68,9 +68,7 @@ const serverProvider: ServerServiceProvider = {
     // （等价「只能在本机执行」），因此失败必须显式记日志而不是静默跳过。
     try {
       const router = c.get('executionRouter');
-      router.setSource(
-        new HubExecutionSource({hub: c.get('execHub'), localWorkspaceRoot: c.get('workspace')}),
-      );
+      router.setSource(new HubExecutionSource({hub: c.get('execHub')}));
     } catch (error) {
       logger.warn({err: error}, 'Failed to wire remote execution source');
     }

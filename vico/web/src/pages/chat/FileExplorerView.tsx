@@ -88,7 +88,7 @@ export function FileExplorerView({ threadId }: { threadId: string }) {
       <div className="flex shrink-0 items-center gap-0.5 border-b px-2 py-1">
         {envId && (
           <span
-            title={`工具与文件读写在这台机器（${env?.workspaceRoot ?? '远端工作区'}）上；路径按相对工作区的位置换算，本机文件不会自动同步。`}
+            title={`文件读写发生在这台机器上（家目录 ${env?.home ?? '未知'}）；工作区是它自己的目录，本机文件不会自动同步。`}
             className="bg-muted text-muted-foreground flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px]"
           >
             <MonitorIcon className="size-3" />

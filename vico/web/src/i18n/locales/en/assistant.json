@@ -393,6 +393,6 @@
     "hint": "Only online devices are selectable",
     "refresh": "Refresh environments",
     "terminalLocalOnly": "This thread runs tools on a remote machine, but the terminal still runs on this host.",
-    "remotePathNote": "Tools run in that machine's own workspace: paths are remapped by relative position, local files are not synced, and the terminal still runs on this host."
+    "remotePathNote": "The workspace is a directory on that machine: after switching, make sure the path exists there. Files are not synced across machines, and the terminal still runs on this host."
   }
 }

@@ -6,6 +6,7 @@
  * TerminalSessionManager；本文件只做路由注册、sessionKey 拼接与 workspace 解析，
  * 把连接事件转发给会话句柄。
  */
+import { existsSync } from 'node:fs';
 import { Hono } from 'hono';
 import type { UpgradeWebSocket } from 'hono/ws';
 
@@ -54,6 +55,18 @@ export function terminalRoutes(
           // 会话未绑定工作区时不允许开终端（否则 shell 会落到进程 homedir，语义不明）
           if (!cwd) {
             ws.send(JSON.stringify({ type: 'exit', data: 'workspace not bound' }));
+            ws.close();
+            return;
+          }
+          // 路径可能绑到了远端机器的目录（终端只在 master 跑），直接派生 shell 只会拿到
+          // 一句难懂的 spawn 失败，这里提前说清楚
+          if (!existsSync(cwd)) {
+            ws.send(
+              JSON.stringify({
+                type: 'exit',
+                data: `工作区路径在本机不存在：${cwd}\n可能是切到远端执行环境时绑定了那台机器的目录，请重新选择工作区。`,
+              }),
+            );
             ws.close();
             return;
           }

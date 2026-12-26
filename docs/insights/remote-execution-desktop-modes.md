@@ -86,6 +86,7 @@ agent 定义读哪一份、token 归谁。每个问题都会长出一套双写�
 ## 已知限制
 
 - 终端（`node-pty`）仍在 master 上派生，不跟着执行环境走；远端会话时 `TerminalView` 顶部有明确提示。
-- 跨机不搬文件：slave 的 `workspaceRoot` 是它自己的 `$HOME`，master 侧的 workspace 路径按相对位置映射。
+- 跨机不搬文件：slave 的工作区是它自己的目录；会话 workspace 不做换算，切到远端后要选那台机器上真实存在的路径，选错直接报错。
+- 终端只在 master 跑：workspace 指向本机不存在的目录时，终端会先给出明确提示再断开。
 - daemon 上报的 `online` 只代表 `connectWire()` 返回，连接中途断开由 daemon 自己退避重连，
   界面上的状态文字因此写「已启动」而不是「在线」。
