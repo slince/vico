@@ -3,24 +3,18 @@
 /**
  * 当前协议版本。
  *
- * 每次新增/改动帧结构都要 +1。双端在 `hello` 里各报一个区间
- * `[minVersion, version]`，握手时取交集：有交集才继续，否则下发
- * `PROTOCOL_VERSION` 错误并关闭连接——不允许「连上了但每条请求都失败」
- * 这种半死状态，那样只会让排障变成猜谜。
- */
-export const PROTOCOL_VERSION = 2;
-
-/**
- * 本实现仍能正常工作的最低协议版本。
+ * 每次新增/改动帧结构都要 +1。握手时双方版本必须**完全相等**，否则下发
+ * `PROTOCOL_VERSION` 错误并关闭连接——不允许「连上了但每条请求都失败」这种
+ * 半死状态，那样只会让排障变成猜谜。
  *
- * 写新帧时不改它（新帧只在新版本里用），只有真的不再兼容旧版报文时
- * 才抬高——抬高意味着旧版对方直接连不上，属于破坏性变更。
+ * 不做区间协商、不保留旧版兼容：这是新产品，master 与 daemon 一起升级，没有
+ * 长期共存的旧端。真需要灰度时再引入协商，比现在预留一套用不上的规则干净。
  *
  * 版本历史：
- * - 1：`req` / `res` 一问一答（`bash.exec`、`fs.*`），非流式。
- * - 2：握手带区间协商（本版新增），帧集合与 v1 相同，因此 `minVersion` 仍为 1。
+ * - 1：`req` / `res` 一问一答（`bash.exec`、`fs.*`），非流式；握手不校验版本。
+ * - 2：握手校验版本（当前版本；后续加 pty 帧族时在此继续 +1）。
  */
-export const MIN_PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** 通道角色：`daemon` 长期驻留并可被反向调用，`client` 为临时连接。 */
 export type WireRole = 'daemon' | 'client';
@@ -99,22 +93,9 @@ export interface WireError {
   message: string;
 }
 
-/**
- * 帧定义。握手之后两端完全对称，都可能发 `req`。
- *
- * `hello` 的版本字段：`version` 是发送方最高支持的协议版本，`minVersion` 是它
- * 仍能正常工作的最低版本（缺省视为与 `version` 相同，兼容不认识该字段的旧实现）。
- */
+/** 帧定义。握手之后两端完全对称，都可能发 `req`。 */
 export type Frame =
-  | {
-      t: 'hello';
-      role: WireRole;
-      version: number;
-      /** 发送方最低可接受版本；缺省时按 `version` 处理 */
-      minVersion?: number;
-      token?: string;
-      env?: EnvInfo;
-    }
+  | { t: 'hello'; role: WireRole; version: number; token?: string; env?: EnvInfo }
   | { t: 'hello-ok'; envId: string; version: number }
   | { t: 'hello-error'; error: WireError }
   | { t: 'req'; id: string; method: string; params: unknown }

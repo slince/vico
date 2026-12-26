@@ -51,15 +51,15 @@ const result = await channel?.call('bash.exec', { cmd: 'ls' });
 
 ## 模块
 
-- `protocol.ts`：`PROTOCOL_VERSION` / `MIN_PROTOCOL_VERSION`、`Frame` 联合类型、`WIRE_METHODS` 方法表、各方法入参/出参、`WireErrorCode`。
-- `version-negotiation.ts`：`negotiateVersion()`。双端各报一个区间 `[minVersion, version]`，握手取交集；无交集下发 `PROTOCOL_VERSION` 错误并断开。`hello-ok` 回的是协商后的版本（可能低于本端最高版本）。
+- `protocol.ts`：`PROTOCOL_VERSION`、`Frame` 联合类型、`WIRE_METHODS` 方法表、各方法入参/出参、`WireErrorCode`。
+- `version-check.ts`：`checkVersion()`。双方版本必须完全相等，否则下发 `PROTOCOL_VERSION` 错误并断开（校验排在鉴权之前）。
 - `codec.ts`：`encodeFrame` / `decodeFrame`、base64 编解码。解码失败不抛异常，返回错误由通道下发关闭帧。
 - `channel.ts`：`WireChannel`，维护 `id → pending` 表、`maxInflight` 排队、`nextControl(predicate)` 控制帧等待，关闭时把在途请求统一以 `ENV_OFFLINE` 拒绝。
 - `transport.ts` / `ws-transport.ts`：`WireTransport` 四方法抽象与 WebSocket 实现。
 - `server.ts`：`WireServer`，`verify` 注入鉴权，`register` / `get` / `list` / `accept` / `closeAll`，空闲超时缺省 30s。版本协商先于 `verify`：版本对不上时连鉴权都省了。
 
-## 版本升级约定
+## 版本约定
 
-- 加新帧 / 改帧结构：`PROTOCOL_VERSION` +1，`MIN_PROTOCOL_VERSION` 不动（新帧只在新版本里用）。
-- 真的不再兼容旧报文：才抬高 `MIN_PROTOCOL_VERSION`，等于旧版对方直接连不上。
+- 加新帧 / 改帧结构：`PROTOCOL_VERSION` +1。没有区间协商，master 与 daemon 一起升级——这是新产品，不存在需要长期共存的旧端。
+- 版本不一致即拒绝连接，不会出现「连上了但每条请求都失败」。
 - 可选能力走 `EnvInfo.capabilities`（`ENV_CAPABILITY`），不靠版本号表达：同一版协议下不同 daemon 可以只实现一部分能力，上层据此决定是否露出入口。

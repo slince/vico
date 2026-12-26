@@ -3,7 +3,7 @@
 import { WireChannel, WireRpcError } from './channel.js';
 import type { WireHandler } from './channel.js';
 import { PROTOCOL_VERSION } from './protocol.js';
-import { negotiateVersion } from './version-negotiation.js';
+import { checkVersion } from './version-check.js';
 import type { EnvInfo, Frame, WireError } from './protocol.js';
 import type { WireTransport } from './transport.js';
 
@@ -131,10 +131,10 @@ export class WireServer {
 
     const hello = await waitHello(channel);
 
-    // 版本协商在鉴权之前：版本对不上时，连「你能不能连」都不用谈
-    const negotiation = negotiateVersion(hello.version, hello.minVersion);
-    if (!negotiation.ok) {
-      const error: WireError = { code: 'PROTOCOL_VERSION', message: negotiation.message };
+    // 版本校验在鉴权之前：版本对不上时，连「你能不能连」都不用谈
+    const version = checkVersion(hello.version);
+    if (!version.ok) {
+      const error: WireError = { code: 'PROTOCOL_VERSION', message: version.message };
       channel.sendControl({ t: 'hello-error', error });
       channel.close(1008, error.message);
       throw new WireRpcError(error);
@@ -156,8 +156,7 @@ export class WireServer {
     }
 
     const envId = verdict.env?.envId ?? hello.env?.envId ?? 'client';
-    // 回协商后的版本（可能低于本端最高版本）：调用方据此决定能否使用新帧
-    channel.sendControl({ t: 'hello-ok', envId, version: negotiation.version });
+    channel.sendControl({ t: 'hello-ok', envId, version: PROTOCOL_VERSION });
 
     if (verdict.env) {
       this.registry.set(envId, { channel, env: verdict.env, ownerId: peer.ownerId ?? null });
