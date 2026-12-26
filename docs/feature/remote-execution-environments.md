@@ -256,6 +256,7 @@ execChannelRoutes(app, upgradeWebSocket);   // GET /api/v1/exec/channel
 - **跨设备会话**：会话仍跟随 loop host 的库。
 - **stdio MCP 转移到远端**：MCP 连接仍在 loop host 进程内。
 - **多环境并发**：一条会话同时只绑一个 env。
+- **技能（skills）跨机下发**：`~/vico/agents/{id}/skills` 由**每台 slave 各自维护**，master 不做统一分发。理由：技能目录里放的是脚本与本地依赖，天然跟机器强绑定；统一分发只会把「A 机装了 B 机缺的依赖」变成新的故障来源。代价是同一 agent 在不同机器上能力可能不一致——这是有意接受的，会话记录里能看到执行环境，排查时据此定位。
 
 ## 十一、落地顺序
 
