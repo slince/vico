@@ -9,6 +9,8 @@
  * 注意：运行期不回退 agent.workspace —— 兜底只发生在创建会话那一刻（见 LoopAgent.createThread），
  * 之后只认 metadata，否则前端文件树 / 终端会呈现出「已绑定」的假象。
  */
+import { EXECUTION_ENV_METADATA_KEY } from '@vico/utils';
+
 import { getThreadStore } from './utils.js';
 
 /**
@@ -22,4 +24,17 @@ export async function getThreadWorkspace(threadId: string): Promise<string> {
   const thread = await store.getThread(threadId);
   const bound = thread?.metadata?.workspace as string | undefined;
   return bound || '';
+}
+
+/**
+ * 获取线程绑定的执行环境 id。
+ *
+ * 与 `@vico/tool` 的 `executionEnvIdOf` 同一口径：只认非空字符串；空值表示「本机」。
+ */
+export async function getThreadExecutionEnvId(threadId: string): Promise<string | undefined> {
+  const store = getThreadStore();
+
+  const thread = await store.getThread(threadId);
+  const value = thread?.metadata?.[EXECUTION_ENV_METADATA_KEY];
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }

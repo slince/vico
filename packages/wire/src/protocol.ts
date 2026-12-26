@@ -54,8 +54,8 @@ export interface EnvInfo {
 export const ENV_CAPABILITY = {
   bash: 'bash',
   fs: 'fs',
-  /** 远端 pty 会话（交互式终端）。帧族尚未实现，当前 daemon 只上报 bash/fs */
-  screen: 'screen',
+  /** 远端 pty 会话（交互式终端）：能开 `pty.*` 并跑 `pty.in/pty.out` 字节流 */
+  pty: 'pty',
 } as const;
 
 /**
@@ -148,6 +148,10 @@ export const WIRE_METHODS = {
   fsStat: 'fs.stat',
   fsUnlink: 'fs.unlink',
   envInfo: 'env.info',
+  ptyAttach: 'pty.attach',
+  ptyDetach: 'pty.detach',
+  ptyResize: 'pty.resize',
+  ptyClose: 'pty.close',
 } as const;
 
 /** 方法名类型。 */
@@ -216,4 +220,95 @@ export interface FsStat {
   isSymbolicLink: boolean;
   size: number;
   mtimeMs: number;
+}
+
+// ── 远端 pty 会话 ──
+
+/**
+ * `pty.attach` 入参。
+ *
+ * `sid` 由调用方生成并负责其生命周期（建议 `${threadId}:${terminalId}`）；
+ * 执行侧没有这个 `sid` 就派生 shell，有就复用——所以重连不需要单独的「打开」方法。
+ */
+export interface PtyAttachParams {
+  /** 会话标识，执行侧按它登记 pty 进程 */
+  sid: string;
+  /** shell 初始工作目录；缺省为执行侧 homedir */
+  cwd?: string;
+  cols?: number;
+  rows?: number;
+}
+
+/** `pty.attach` 出参。 */
+export interface PtyAttachResult {
+  sid: string;
+  /** 当前屏幕的完整序列化内容，调用方直接回放给终端 UI */
+  snapshot: string;
+  /** 本次接管的输出流代号，每次 attach 自增；旧的输出流随即作废 */
+  gen: number;
+  cols: number;
+  rows: number;
+  /** true 表示本次新建了 shell，false 表示复用了保活中的会话 */
+  created: boolean;
+}
+
+/** `pty.resize` 入参。 */
+export interface PtyResizeParams {
+  sid: string;
+  cols: number;
+  rows: number;
+}
+
+/** `pty.detach` / `pty.close` 入参。 */
+export interface PtySessionParams {
+  sid: string;
+}
+
+/** 输出流的名字：`pty.out:<sid>:<gen>`，由执行侧开、调用方收。 */
+export function ptyOutputStreamId(sid: string, gen: number): string {
+  return `pty.out:${sid}:${gen}`;
+}
+
+/** 输入流的名字：`pty.in:<sid>`，由调用方开、执行侧收。 */
+export function ptyInputStreamId(sid: string): string {
+  return `pty.in:${sid}`;
+}
+
+/** 从输出流名里解析出 `{ sid, gen }`，不是终端流时返回 `undefined`。 */
+export function parsePtyOutputStreamId(id: string): { sid: string; gen: number } | undefined {
+  if (!id.startsWith('pty.out:')) return undefined;
+  const rest = id.slice('pty.out:'.length);
+  const split = rest.lastIndexOf(':');
+  if (split <= 0) return undefined;
+  const gen = Number(rest.slice(split + 1));
+  if (!Number.isInteger(gen)) return undefined;
+  return { sid: rest.slice(0, split), gen };
+}
+
+/**
+ * 退出流的名字：`pty.exit:<sid>:<gen>`。
+ *
+ * 会话结束时执行侧开一条一次性流，只写一个 JSON 块 `{ code, message? }` 就结束——
+ * 退出码与原因走独立流，不污染终端字节流（类比 HTTP trailer）。
+ */
+export function ptyExitStreamId(sid: string, gen: number): string {
+  return `pty.exit:${sid}:${gen}`;
+}
+
+/** 从退出流名里解析出 `{ sid, gen }`，不是终端流时返回 `undefined`。 */
+export function parsePtyExitStreamId(id: string): { sid: string; gen: number } | undefined {
+  if (!id.startsWith('pty.exit:')) return undefined;
+  const rest = id.slice('pty.exit:'.length);
+  const split = rest.lastIndexOf(':');
+  if (split <= 0) return undefined;
+  const gen = Number(rest.slice(split + 1));
+  if (!Number.isInteger(gen)) return undefined;
+  return { sid: rest.slice(0, split), gen };
+}
+
+/** 从输入流名里解析出 `sid`，不是终端流时返回 `undefined`。 */
+export function parsePtyInputStreamId(id: string): string | undefined {
+  if (!id.startsWith('pty.in:')) return undefined;
+  const sid = id.slice('pty.in:'.length);
+  return sid || undefined;
 }

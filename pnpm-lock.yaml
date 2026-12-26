@@ -652,9 +652,15 @@ importers:
       '@vico/fs':
         specifier: workspace:*
         version: link:../fs
+      '@vico/terminal':
+        specifier: workspace:*
+        version: link:../terminal
       '@vico/wire':
         specifier: workspace:*
         version: link:../wire
+      pino:
+        specifier: 'catalog:'
+        version: 10.4.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

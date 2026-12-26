@@ -39,4 +39,9 @@ export class TerminalSessionManager {
   destroySession(sessionKey: string): void {
     this.sessions.get(sessionKey)?.destroy();
   }
+
+  /** 销毁全部会话（进程退出时调用，避免留下孤儿 shell） */
+  destroyAll(): void {
+    for (const key of [...this.sessions.keys()]) this.destroySession(key);
+  }
 }

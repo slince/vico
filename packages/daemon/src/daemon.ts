@@ -2,12 +2,17 @@
 
 import { hostname, platform, homedir } from 'node:os';
 
-import { WireRpcError } from '@vico/wire';
+import { TerminalSessionManager } from '@vico/terminal';
+import pino from 'pino';
+import { ENV_CAPABILITY, WireRpcError } from '@vico/wire';
 import { connectWire } from '@vico/wire/client';
 import type { EnvInfo, WireChannel } from '@vico/wire';
+import type { Logger } from 'pino';
 
 import { createExecHandlers } from './handlers.js';
 import type { ExecHandlerOptions } from './handlers.js';
+import { createPtyHandlers } from './pty.js';
+import type { PtyHandlers } from './pty.js';
 import { ProcessRunner } from './runner.js';
 import { PathWhitelist } from './whitelist.js';
 
@@ -40,6 +45,10 @@ export interface DaemonOptions extends Omit<ExecHandlerOptions, 'whitelist'> {
   reconnect?: boolean;
   /** 首次建连是否允许失败（轮询场景下 daemon 不该因为 hub 还没起来就退出） */
   retryInitial?: boolean;
+  /** 是否提供远端 pty（交互式终端）能力，缺省 `true` */
+  pty?: boolean;
+  /** 日志器，缺省用进程级 pino（级别取 `VICO_DAEMON_LOG_LEVEL`） */
+  logger?: Logger;
 }
 
 /**
@@ -70,15 +79,29 @@ export class VicoDaemon {
   /** 心跳定时器（长连接存活期间才有值） */
   private heartbeatTimer?: ReturnType<typeof setInterval>;
 
+  /** 日志器 */
+  private readonly logger: Logger;
+
+  /** pty 会话管理器（进程级，跨重连保留） */
+  private readonly terminals: TerminalSessionManager;
+
+  /** 当前连接上的 pty 处理器（每次建连重建，pty 会话本身不重建） */
+  private ptyHandlers?: PtyHandlers;
+
   constructor(options: DaemonOptions) {
     this.options = options;
+    this.logger = options.logger ?? pino({ name: 'vico-daemon', level: process.env.VICO_DAEMON_LOG_LEVEL ?? 'info' });
+    this.terminals = new TerminalSessionManager(this.logger);
     this.env = {
       envId: options.envId ?? `host:${hostname()}`,
       name: options.name ?? hostname(),
       platform: platform(),
       home: homedir(),
       workspaceRoot: options.workspaceRoot,
-      capabilities: ['bash', 'fs'],
+      capabilities:
+        options.pty === false
+          ? [ENV_CAPABILITY.bash, ENV_CAPABILITY.fs]
+          : [ENV_CAPABILITY.bash, ENV_CAPABILITY.fs, ENV_CAPABILITY.pty],
       version: '0.1.0',
     };
   }
@@ -110,6 +133,9 @@ export class VicoDaemon {
     if (this.timer) clearTimeout(this.timer);
     this.stopHeartbeat();
     this.runner.cancelAll();
+    // 收掉所有 pty，别在退出后留下孤儿 shell
+    this.ptyHandlers?.dispose();
+    this.ptyHandlers = undefined;
     this.channel?.close(1000, 'daemon stopped');
     this.channel = undefined;
   }
@@ -131,20 +157,25 @@ export class VicoDaemon {
       runner: this.runner,
     });
 
+    const pty = createPtyHandlers({ manager: this.terminals, whitelist });
+    this.ptyHandlers = pty;
+
     try {
       const channel = await connectWire({
         url: this.options.hubUrl,
         role: 'daemon',
         token: this.options.token,
         env: this.env,
-        handlers,
+        handlers: { ...handlers, ...pty.handlers },
       });
 
+      pty.bind(channel);
       this.channel = channel;
       this.reconnectAttempts = 0;
       this.startHeartbeat(channel);
 
       channel.onClose(() => {
+        pty.unbind();
         this.stopHeartbeat();
         this.channel = undefined;
         if (!this.stopped) this.scheduleReconnect();

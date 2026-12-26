@@ -5,11 +5,8 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef } from 'react';
 
-import { useTranslation } from 'react-i18next';
-
 import { WorkspaceRequired } from '@/components/file-explorer/WorkspaceRequired';
 import { useThreadWorkspace } from '@/hooks/use-thread-workspace';
-import { useThread } from '@/hooks/use-thread';
 
 /** 终端浅色主题 — 白底深字，贴合管理后台的明亮风格 */
 const LIGHT_THEME: ITheme = {
@@ -41,8 +38,9 @@ const LIGHT_THEME: ITheme = {
  *
  * 基于 xterm 渲染，通过 WebSocket 连接后端 pty（每个终端由 `terminalId` 区分）：
  * - 用户输入 → ws 发送原始字符串；xterm 尺寸变化 → ws 发送 `{"type":"resize",cols,rows}`
- * - 后端统一推送 JSON 帧：`snapshot`（完整屏幕回放）/ `output`（增量输出）/ `exit`（进程退出），
- *   非 JSON 兜底按原始输出 `term.write` 处理
+ * - 后端推送：`{"type":"snapshot"}` 完整屏幕回放、二进制增量输出、`{"type":"exit"}` 进程退出
+ *   （带 `message` 时一并显示——远端 spawn 失败、工作区不存在这类原因都靠它）
+ * - pty 可能跑在本机，也可能跑在会话绑定的远端执行环境里，前端不区分
  *
  * 所有终端视图在面板内同时挂载、CSS 切换可见性，因此 xterm 实例只在挂载时创建一次；
  * WebSocket 延迟到首次激活该 tab 时才建立，避免未使用终端也派生 shell 进程。
@@ -58,11 +56,7 @@ export function TerminalView({
   terminalId: string;
   active: boolean;
 }) {
-  const { t } = useTranslation('assistant');
   const { workspace, isLoading } = useThreadWorkspace(threadId);
-  const { data: thread } = useThread(threadId);
-  // 终端是 master 上的 pty，无法随执行环境切到远端；远端会话时明确提示，避免误解
-  const remoteEnv = !!thread?.metadata?.['executionEnvId'];
   const containerRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -133,7 +127,7 @@ export function TerminalView({
           const data = ev.data;
           // 后端统一发送 JSON 帧：snapshot（完整屏幕）/ output（增量）/ exit（进程退出）
           if (typeof data === 'string') {
-            let frame: { type?: string; data?: string } | null = null;
+            let frame: { type?: string; data?: string; code?: number; message?: string } | null = null;
             try {
               frame = JSON.parse(data);
             } catch { /* 兼容旧后端：非 JSON 按原始输出处理 */ }
@@ -147,7 +141,9 @@ export function TerminalView({
               return;
             }
             if (frame?.type === 'exit') {
-              term.write('\r\n[进程已退出]\r\n');
+              // 退出原因（spawn 失败、工作区不存在……）优先显示，否则只说「已退出」
+              const reason = frame.message ? `：${frame.message}` : '';
+              term.write(`\r\n[进程已退出${reason}]\r\n`);
               return;
             }
             term.write(data);
@@ -203,11 +199,6 @@ export function TerminalView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {remoteEnv && (
-        <div className="border-border bg-muted/40 mx-1.5 mt-1.5 rounded border px-2 py-1 text-[11px] text-muted-foreground">
-          {t('executionEnv.terminalLocalOnly')}
-        </div>
-      )}
       <div ref={containerRef} className="min-h-0 flex-1 pl-1.5 pt-1.5" />
     </div>
   );

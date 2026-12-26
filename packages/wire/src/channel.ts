@@ -230,8 +230,12 @@ export class WireChannel {
   }
 
   /** 注册关闭回调。 */
-  onClose(listener: (info: WireCloseInfo) => void): void {
+  onClose(listener: (info: WireCloseInfo) => void): () => void {
     this.closeListeners.push(listener);
+    return () => {
+      const index = this.closeListeners.indexOf(listener);
+      if (index >= 0) this.closeListeners.splice(index, 1);
+    };
   }
 
   /**
@@ -303,8 +307,13 @@ export class WireChannel {
    *
    * @param listener - 事件监听；多个监听按注册顺序调用
    */
-  onStream(listener: (event: WireStreamEvent) => void | Promise<void>): void {
+  onStream(listener: (event: WireStreamEvent) => void | Promise<void>): () => void {
     this.streamListeners.push(listener);
+    // 返回注销函数：同一条通道上会挂多个消费者（例如每个终端一个），不能只加不减
+    return () => {
+      const index = this.streamListeners.indexOf(listener);
+      if (index >= 0) this.streamListeners.splice(index, 1);
+    };
   }
 
   /**

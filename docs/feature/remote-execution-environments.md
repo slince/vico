@@ -123,6 +123,10 @@ fs.exists     { path }                          → { exists }
 fs.stat       { path }                          → { stat: FileStat }
 fs.unlink     { path }                          → { ok }
 env.info      {}                                → { platform, home, workspaceRoot, capabilities[], version }
+pty.attach    { sid, cwd?, cols?, rows? }      → { sid, snapshot, gen, cols, rows, created }
+pty.resize    { sid, cols, rows }              → { ok }
+pty.detach    { sid }                          → { ok }
+pty.close     { sid }                          → { ok }
 ```
 
 ### 6.3 错误码
@@ -173,6 +177,32 @@ type WireError = { code: string; message: string };
 - 超限时**保留头部 + 尾部各 1/4，中间省略**，并在结果里标 `truncated: true`。
 - 完整输出由 daemon 落到 `<workspace>/.tmp/exec/<id>.log`，把路径放进 `overflowPath`，让模型自己去读。
 - 尾部保留是必要的：编译错误、测试结论几乎都在最后几行。
+
+### 6.8 字节流与远端终端（pty）
+
+`req` / `res` 只承载结构化一问一答；**大块内容与长会话走独立的 `stream-*` 帧**，两条线互不占用：
+
+- `stream-open{id}` / `stream-chunk{id,len}`+二进制 / `stream-chunk{id,text}` / `stream-end{id}` / `stream-ack{id,bytes}`。
+- 流名 `id` 由发起方决定，与 `req` 无关；两端都能开流，一条连接上可同时多条、方向互不相干。
+- 背压是**每流独立的字节窗口**（缺省 1 MiB）+ 累计 ack；窗口满则 `write` 挂起，压力顺着「暂停读 pty → 管道满 → 子进程阻塞」传下去。
+- 边界错误（裸二进制、长度不符、未知流）一律 `close(1002)`。
+
+终端建在流之上，方法表见 6.2。三类流的命名由 `@vico/wire` 统一提供：
+
+| 流 | 谁开 | 内容 |
+|---|---|---|
+| `pty.in:<sid>` | 调用方 | 用户输入（文本或字节） |
+| `pty.out:<sid>:<gen>` | 执行侧 | pty 输出，`gen` 每次 attach 自增，旧的自动作废 |
+| `pty.exit:<sid>:<gen>` | 执行侧 | 一次性，一个 JSON 块 `{ code, message? }` |
+
+几个刻意的取舍：
+
+- **`pty.attach` 兼新建与接管**：`sid` 不存在就 spawn，存在就复用并回放屏幕快照，重连不需要额外「打开」方法。
+- **屏幕真相在执行侧**：daemon 持有 pty + headless 屏幕，master 只是转发字节，自身不存终端状态。master 重启不杀终端。
+- **单 attach**：同一个 `sid` 只承认最新一代输出流，第二个 attach 顶掉第一个（不支持多人同看同一终端）。
+- **退出走独立流**：终端字节流保持原样透传，退出码与原因不塞进数据里（类比 HTTP trailer）。
+- **保活**：浏览器断开只是 `pty.detach`，pty 不杀；无连接 30 分钟后由执行侧空闲回收。
+- 能力上报用 `pty`（旧名 `screen` 已废弃），没有该能力的执行环境不提供终端入口。
 
 ## 七、生命周期
 

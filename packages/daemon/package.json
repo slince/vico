@@ -16,7 +16,9 @@
   "dependencies": {
     "@vico/bash": "workspace:*",
     "@vico/fs": "workspace:*",
-    "@vico/wire": "workspace:*"
+    "@vico/wire": "workspace:*",
+    "@vico/terminal": "workspace:*",
+    "pino": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

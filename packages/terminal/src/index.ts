@@ -3,7 +3,7 @@
 export {
   TerminalSession,
   type TerminalFollower,
-  type TerminalFrame,
   type TerminalAttachOptions,
+  type TerminalAttachResult,
 } from './terminal-session.js';
 export { TerminalSessionManager } from './terminal-session-manager.js';
