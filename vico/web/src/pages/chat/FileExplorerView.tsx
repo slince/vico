@@ -1,6 +1,6 @@
 'use client';
 
-import { FolderSync, RefreshCw } from 'lucide-react';
+import { FolderSync, MonitorIcon, RefreshCw } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 
 import { FileExplorer, type FileExplorerRef } from '@/components/file-explorer/FileExplorer';
@@ -9,6 +9,7 @@ import { WorkspaceRequired } from '@/components/file-explorer/WorkspaceRequired'
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useThreadWorkspace } from '@/hooks/use-thread-workspace';
+import { useThreadExecutionEnv } from '@/hooks/use-thread-execution-env';
 import { useFileExplorerStore } from '@/stores/fileExplorerStore';
 
 /**
@@ -22,6 +23,8 @@ import { useFileExplorerStore } from '@/stores/fileExplorerStore';
 export function FileExplorerView({ threadId }: { threadId: string }) {
   const openFile = useFileExplorerStore((s) => s.openFile);
   const { workspace, isLoading, bind } = useThreadWorkspace(threadId);
+  // 远端会话：文件读写落在别台机器上，工具条必须标出来，否则路径和内容对不上会像 bug
+  const { envId, env } = useThreadExecutionEnv(threadId);
 
   // 目录树命令式句柄，供刷新 / 切换目录后触发重载
   const explorerRef = useRef<FileExplorerRef>(null);
@@ -83,6 +86,15 @@ export function FileExplorerView({ threadId }: { threadId: string }) {
     <>
       {/* 工具条：工作目录路径 + 切换目录 / 刷新 */}
       <div className="flex shrink-0 items-center gap-0.5 border-b px-2 py-1">
+        {envId && (
+          <span
+            title={`工具与文件读写在这台机器（${env?.workspaceRoot ?? '远端工作区'}）上；路径按相对工作区的位置换算，本机文件不会自动同步。`}
+            className="bg-muted text-muted-foreground flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px]"
+          >
+            <MonitorIcon className="size-3" />
+            {env?.name ?? envId}
+          </span>
+        )}
         <span className="min-w-0 flex-1 truncate px-1 font-mono text-[10px] text-muted-foreground/70">
           {cwd}
         </span>

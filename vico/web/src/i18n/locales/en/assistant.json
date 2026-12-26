@@ -392,6 +392,7 @@
     "empty": "No device connected yet — create one in Settings → General",
     "hint": "Only online devices are selectable",
     "refresh": "Refresh environments",
-    "terminalLocalOnly": "This thread runs tools on a remote machine, but the terminal still runs on this host."
+    "terminalLocalOnly": "This thread runs tools on a remote machine, but the terminal still runs on this host.",
+    "remotePathNote": "Tools run in that machine's own workspace: paths are remapped by relative position, local files are not synced, and the terminal still runs on this host."
   }
 }

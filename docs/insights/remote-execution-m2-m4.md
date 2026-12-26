@@ -70,7 +70,21 @@ DI 容器 `register` 遇到重复 token 直接抛 `Duplicate registration`，没
 **终端仍是本机**：`node-pty` 派生在 master 进程里，没法跟着会话切机器。远端会话时
 `TerminalView` 顶部显示一条明确提示，不做假装。
 
-### 3.6 取消
+### 3.6 跨机文件不搬，就明说
+
+两台机器各有一份工作区，文件**不会**同步。这一版不做同步（代价远大于收益），做法是把这件事
+在三个位置说清楚，而不是等用户撞上 ENOENT：
+
+- **执行环境选择器**：选中远端后，面板底部多一行说明——路径按相对工作区的位置换算、
+  本机文件不同步、终端仍在 master；
+- **文件树工具条**：远端会话时在路径前加一枚机器名徽标（悬停给出该机的 `workspaceRoot`），
+  避免「路径是 master 的、内容是远端」看起来像 bug；
+- **错误文案**：远端会话下 `ENOENT` / `NOT_FOUND` 会在消息后补一句
+  「该路径已按远端机器的工作区换算；本机文件不会自动同步」。判定依据是
+  `thread.metadata.executionEnvId` 是否有值，**不看** `currentExecutionEnvId()`——
+  后者在 catch 块里已经出了 ALS 作用域。
+
+### 3.7 取消
 
 `CommandExecutor.execute(command, options?: { signal })`。本地实现忽略；`bash-tool` 固定传 `ctx.signal`，`RemoteCommandExecutor` abort 时发 `bash.cancel`（复用 wire 请求 id，对应执行侧 `ProcessRunner` 的键）。
 

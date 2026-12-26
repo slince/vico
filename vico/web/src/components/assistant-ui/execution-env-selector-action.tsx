@@ -182,6 +182,12 @@ export function ExecutionEnvSelectorAction() {
           </CommandList>
         </Command>
 
+        {remoteSelected && (
+          <div className="border-border text-muted-foreground border-t px-2.5 py-2 text-[11px] leading-relaxed">
+            {t("executionEnv.remotePathNote")}
+          </div>
+        )}
+
         <div className="border-border flex items-center justify-between gap-2 border-t px-2.5 py-2">
           <span className="text-muted-foreground truncate text-[11px]">
             {loading
