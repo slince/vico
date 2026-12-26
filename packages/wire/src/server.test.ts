@@ -24,6 +24,30 @@ async function handshake(channel: WireChannel, hello: Extract<Frame, { t: 'hello
 }
 
 describe('WireServer', () => {
+  it('旧版对方（只会 v1）仍能连上，hello-ok 回协商出的版本', async () => {
+    const server = new WireServer({ verify: () => ({ ok: true, env: ENV }), handlers: {} });
+    const memory = createMemoryPair();
+    const accepted = server.accept(memory.b);
+    accepted.catch(() => undefined);
+    const daemon = new WireChannel({ transport: memory.a });
+
+    const reply = await handshake(daemon, { t: 'hello', role: 'daemon', version: 1, env: ENV });
+    expect(reply).toMatchObject({ t: 'hello-ok', version: 1 });
+  });
+
+  it('版本区间无交集时下发 PROTOCOL_VERSION 并拒绝连接', async () => {
+    const server = new WireServer({ verify: () => ({ ok: true, env: ENV }), handlers: {} });
+    const memory = createMemoryPair();
+    const accepted = server.accept(memory.b);
+    accepted.catch(() => undefined);
+    const daemon = new WireChannel({ transport: memory.a });
+
+    const reply = await handshake(daemon, { t: 'hello', role: 'daemon', version: 99, minVersion: 50 });
+    expect(reply).toMatchObject({ t: 'hello-error', error: { code: 'PROTOCOL_VERSION' } });
+    await expect(accepted).rejects.toBeInstanceOf(WireRpcError);
+    expect(server.list()).toEqual([]);
+  });
+
   it('daemon 握手后按 envId 登记，可被反向调用', async () => {
     const server = new WireServer({ verify: () => ({ ok: true, env: ENV }), handlers: {} });
     const memory = createMemoryPair();

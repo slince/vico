@@ -3,7 +3,7 @@
 import WebSocket from 'ws';
 
 import { WireChannel, WireRpcError } from './channel.js';
-import { PROTOCOL_VERSION } from './protocol.js';
+import { MIN_PROTOCOL_VERSION, PROTOCOL_VERSION } from './protocol.js';
 import type { EnvInfo, Frame, WireRole } from './protocol.js';
 import type { WireHandler } from './channel.js';
 import { webSocketTransport } from './ws-transport.js';
@@ -66,6 +66,7 @@ export async function connectWire(options: ConnectWireOptions): Promise<WireChan
     t: 'hello',
     role: options.role,
     version: PROTOCOL_VERSION,
+    minVersion: MIN_PROTOCOL_VERSION,
     ...(options.token ? { token: options.token } : {}),
     ...(options.env ? { env: options.env } : {}),
   });
