@@ -20,6 +20,7 @@ import { getResolvedLanguage } from '@/i18n';
 
 // 5. 页面内组件
 import BrowserAccessCard from './BrowserAccessCard';
+import ExecutionDevicesCard from './ExecutionDevicesCard';
 
 /** 支持的语言列表，标签以各语言本机名称显示 */
 const LANGUAGES = [
@@ -87,6 +88,8 @@ export default function GeneralSettings() {
       </Card>
 
       <BrowserAccessCard />
+
+      <ExecutionDevicesCard />
 
       <Card>
         <CardHeader>

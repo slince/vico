@@ -21,7 +21,22 @@
     "lanAccessCopied": "Address copied",
     "lanAccessCopyFailed": "Copy failed",
     "lanAccessNotice": "Any device on the same network can open these addresses and must sign in. They stop working after you quit Vico.",
-    "lanAccessRestarting": "Switching listen address, restarting local server…"
+    "lanAccessRestarting": "Switching listen address, restarting local server…",
+    "execDevices": "Execution devices",
+    "execDevicesDesc": "Run the daemon on a machine that should execute commands, connecting with the token below. Once connected you can switch the execution environment in the composer.",
+    "execDevicesNamePlaceholder": "Device name, e.g. My MacBook",
+    "execDevicesCreate": "New device",
+    "execDevicesEmpty": "No devices registered yet.",
+    "execDevicesOnline": "Online",
+    "execDevicesOffline": "Offline",
+    "execDevicesRevokedBadge": "Revoked",
+    "execDevicesRevoke": "Revoke",
+    "execDevicesRevoked": "Device revoked; the token is no longer valid",
+    "execDevicesCommandTitle": "Run on that machine",
+    "execDevicesCopy": "Copy",
+    "execDevicesCopied": "Copied",
+    "execDevicesCopyFailed": "Copy failed",
+    "execDevicesTokenOnce": "The token is shown only once; revoke and create a new one if lost."
   },
   "users": {
     "tab": "Users",

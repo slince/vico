@@ -382,5 +382,15 @@
   "feedback": {
     "helpful": "有幫助",
     "notHelpful": "沒有幫助"
+  },
+  "executionEnv": {
+    "trigger": "選擇執行環境",
+    "group": "工具在哪台機器上執行",
+    "local": "本機",
+    "localDesc": "用這台伺服器自己的檔案與指令",
+    "loading": "正在載入…",
+    "empty": "還沒有裝置連上來，去「設定 → 一般」新增裝置",
+    "hint": "只有在線裝置可選",
+    "refresh": "重新整理環境列表"
   }
 }

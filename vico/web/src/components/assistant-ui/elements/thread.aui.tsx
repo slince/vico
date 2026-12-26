@@ -83,6 +83,7 @@ import {ComposerSlashCommands} from "@/components/assistant-ui/composer-slash-co
 import {ContextDisplayAction} from "@/components/assistant-ui/context-display-action";
 import {ModelSelectorAction} from "@/components/assistant-ui/model-selector-action";
 import {WorkspaceSelectorAction} from "@/components/assistant-ui/workspace-selector-action";
+import {ExecutionEnvSelectorAction} from "@/components/assistant-ui/execution-env-selector-action";
 import {useChat} from "@/providers/chat-provider";
 import {useSystemNoticeStore} from "@/stores/system-notice-store";
 
@@ -587,6 +588,7 @@ const ComposerAction: FC = () => {
       <div className="flex items-center gap-1.5">
         <AgentSelectorAction />
         <WorkspaceSelectorAction />
+        <ExecutionEnvSelectorAction />
         <ModelSelectorAction />
         <ApprovalModeSelectorAction />
         <ContextDisplayAction />

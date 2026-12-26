@@ -21,7 +21,22 @@
     "lanAccessCopied": "位址已複製",
     "lanAccessCopyFailed": "複製失敗",
     "lanAccessNotice": "同一區域網路內的裝置都能開啟這些位址，需要登入後使用；結束 Vico 後位址失效。",
-    "lanAccessRestarting": "正在切換監聽位址，本機服務重新啟動中…"
+    "lanAccessRestarting": "正在切換監聽位址，本機服務重新啟動中…",
+    "execDevices": "執行環境裝置",
+    "execDevicesDesc": "在需要執行指令的機器上執行 daemon，用下面的 token 連上本機；連上後可在對話框裡把執行環境切到那台機器。",
+    "execDevicesNamePlaceholder": "裝置名稱，如「我的 MacBook」",
+    "execDevicesCreate": "新增裝置",
+    "execDevicesEmpty": "還沒有登記任何裝置。",
+    "execDevicesOnline": "線上",
+    "execDevicesOffline": "離線",
+    "execDevicesRevokedBadge": "已撤銷",
+    "execDevicesRevoke": "撤銷",
+    "execDevicesRevoked": "已撤銷該裝置，token 立即失效",
+    "execDevicesCommandTitle": "在該機器上執行",
+    "execDevicesCopy": "複製",
+    "execDevicesCopied": "已複製",
+    "execDevicesCopyFailed": "複製失敗",
+    "execDevicesTokenOnce": "token 只顯示這一次，撤銷後需重新建立。"
   },
   "users": {
     "tab": "使用者管理",

@@ -21,7 +21,22 @@
     "lanAccessCopied": "地址已复制",
     "lanAccessCopyFailed": "复制失败",
     "lanAccessNotice": "同一局域网内的设备都能打开这些地址，需要登录后使用；退出 Vico 后地址失效。",
-    "lanAccessRestarting": "正在切换监听地址，本地服务重启中…"
+    "lanAccessRestarting": "正在切换监听地址，本地服务重启中…",
+    "execDevices": "执行环境设备",
+    "execDevicesDesc": "在需要执行命令的机器上运行 daemon，用下面的 token 连上本机；连上后可在对话框里把执行环境切到那台机器。",
+    "execDevicesNamePlaceholder": "设备名称，如「我的 MacBook」",
+    "execDevicesCreate": "新建设备",
+    "execDevicesEmpty": "还没有登记任何设备。",
+    "execDevicesOnline": "在线",
+    "execDevicesOffline": "离线",
+    "execDevicesRevokedBadge": "已吊销",
+    "execDevicesRevoke": "吊销",
+    "execDevicesRevoked": "已吊销该设备，token 立即失效",
+    "execDevicesCommandTitle": "在该机器上运行",
+    "execDevicesCopy": "复制",
+    "execDevicesCopied": "已复制",
+    "execDevicesCopyFailed": "复制失败",
+    "execDevicesTokenOnce": "token 只显示这一次，吊销后需重新创建。"
   },
   "users": {
     "tab": "用户管理",

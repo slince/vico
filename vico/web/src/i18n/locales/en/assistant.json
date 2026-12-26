@@ -382,5 +382,15 @@
   "feedback": {
     "helpful": "Helpful",
     "notHelpful": "Not helpful"
+  },
+  "executionEnv": {
+    "trigger": "Select execution environment",
+    "group": "Where tools run",
+    "local": "This machine",
+    "localDesc": "Use this server’s own files and commands",
+    "loading": "Loading…",
+    "empty": "No device connected yet — create one in Settings → General",
+    "hint": "Only online devices are selectable",
+    "refresh": "Refresh environments"
   }
 }
